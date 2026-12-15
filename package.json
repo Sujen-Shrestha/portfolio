@@ -11,6 +11,7 @@
     "deploy": "npm run build && rsync -az --delete dist/ knightmare@192.168.1.152:/var/www/portfolio/"
   },
   "dependencies": {
+    "@fontsource-variable/ibm-plex-sans": "^5.3.1",
     "@vscode/codicons": "^0.0.36",
     "@xterm/addon-fit": "^0.10.0",
     "@xterm/xterm": "^5.5.0",

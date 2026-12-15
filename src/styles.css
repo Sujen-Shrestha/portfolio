@@ -599,3 +599,6 @@ button.status-item:hover { background: color-mix(in srgb, currentColor 12%, tran
 .webpage-url { flex: 1; min-width: 0; height: 24px; background: var(--input); color: var(--input-fg); border: 1px solid var(--input-border); border-radius: 4px; padding: 0 8px; font-size: 12px; outline: none; }
 .webpage-url:focus { border-color: var(--focus); }
 .webpage-frame { flex: 1; width: 100%; border: 0; background: var(--editor); }
+
+/* Running as an app window on the desktop: the desktop window frame owns these controls. */
+html.embedded .window-controls { display: none; }

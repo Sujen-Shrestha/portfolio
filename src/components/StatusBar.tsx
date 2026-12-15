@@ -73,7 +73,7 @@ export default function StatusBar() {
             {lang === "python" && <span className="status-item hide-sm" title="Selected Python interpreter">3.12.3 ('portfolio': venv)</span>}
           </>
         )}
-        <button className="status-item" title="Switch user: go back to the login screen (try the simple view)" onClick={switchUser}>
+        <button className="status-item" title="Back to the desktop" onClick={switchUser}>
           <Icon name="account" /> root
         </button>
         <button className="status-item" title="Chat" onClick={A.toggleChat}>

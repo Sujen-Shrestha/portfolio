@@ -13,8 +13,8 @@ const isPy = () => !!A.activePath()?.endsWith(".py");
 const editorFocused = () => !!ed.getEditor()?.hasTextFocus();
 
 export const commands: Command[] = [
-  { id: "workbench.action.switchUser", category: "Session", title: "Switch User / Log Out", run: switchUser },
-  { id: "workbench.action.openSimpleView", category: "Session", title: "Open Simple (Recruiter) View", run: () => goTo("guest") },
+  { id: "workbench.action.switchUser", category: "Session", title: "Back to Desktop", run: switchUser },
+  { id: "workbench.action.openFullScreenView", category: "Session", title: "Open VS Code Full Screen", run: () => goTo("root") },
   { id: "workbench.action.showCommands", category: "View", title: "Show All Commands", keys: ["f1", "ctrl+shift+p"], run: () => A.openQuick("commands") },
   { id: "workbench.action.quickOpen", category: "Go", title: "Go to File...", keys: ["ctrl+p", "ctrl+e"], run: () => A.openQuick("files") },
   { id: "workbench.action.gotoLine", category: "Go", title: "Go to Line/Column...", keys: ["ctrl+g"], run: () => A.openQuick("line", ":") },
