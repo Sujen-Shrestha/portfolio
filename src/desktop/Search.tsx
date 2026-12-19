@@ -4,6 +4,7 @@ import { guides } from "../data/guides";
 import { AppIcon, type AppIconName } from "./AppIcon";
 import { APPS, type AppId } from "./apps";
 import { barrelRoll, findEgg, frogRain, nextHint, toast } from "./eggs";
+import { track } from "../analytics";
 
 type Item = {
   key: string;
@@ -41,7 +42,7 @@ function buildIndex({ open, toggleTheme }: Omit<Props, "onClose">): Item[] {
     })),
     ...projects.map((p) => ({
       key: `project:${p.title}`, group: "Projects", title: p.title, subtitle: p.description,
-      icon: "projects" as const, keywords: p.tech.join(" "), run: () => external(p.url),
+      icon: "projects" as const, keywords: p.tech.join(" "), run: () => { track("outbound_clicked", { target: "github", url: p.url }); external(p.url); },
     })),
     ...experience.map((r) => ({
       key: `role:${r.company}:${r.start}`, group: "Experience", title: r.title, subtitle: `${r.company} · ${r.period}`,
@@ -52,13 +53,13 @@ function buildIndex({ open, toggleTheme }: Omit<Props, "onClose">): Item[] {
       icon: "skills" as const, run: () => open("skills"),
     })),
     { key: "a:theme", group: "Actions", title: "Toggle dark mode", icon: "about", keywords: "theme light night", run: toggleTheme },
-    { key: "a:cv", group: "Actions", title: "Download CV", icon: "resume", keywords: "resume pdf", run: () => { location.href = "/resume.pdf"; } },
+    { key: "a:cv", group: "Actions", title: "Download CV", icon: "resume", keywords: "resume pdf", run: () => { track("cv_downloaded", { source: "search" }); location.href = "/resume.pdf"; } },
     {
       key: "a:email", group: "Actions", title: "Copy email address", subtitle: profile.email, icon: "contact",
-      run: () => navigator.clipboard?.writeText(profile.email).then(() => toast("Email address copied")),
+      run: () => { track("contact_clicked", { method: "copy_email", source: "search" }); navigator.clipboard?.writeText(profile.email).then(() => toast("Email address copied")); },
     },
-    { key: "a:github", group: "Links", title: "GitHub", subtitle: profile.github, icon: "github", run: () => external(profile.github) },
-    { key: "a:linkedin", group: "Links", title: "LinkedIn", subtitle: "sujen-shrestha", icon: "linkedin", run: () => external(profile.linkedin) },
+    { key: "a:github", group: "Links", title: "GitHub", subtitle: profile.github, icon: "github", run: () => { track("outbound_clicked", { target: "github", url: profile.github }); external(profile.github); } },
+    { key: "a:linkedin", group: "Links", title: "LinkedIn", subtitle: "sujen-shrestha", icon: "linkedin", run: () => { track("contact_clicked", { method: "linkedin", source: "search" }); external(profile.linkedin); } },
     { key: "a:eggs", group: "Actions", title: "Easter eggs", subtitle: "How many have you found?", icon: "trash", keywords: "secret hint egg", run: () => toast(nextHint()) },
     // Secrets: only appear when you type them.
     {
@@ -113,8 +114,18 @@ export default function Search({ onClose, open, toggleTheme }: Props) {
     listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
   }, [active]);
 
+  // Log searches people give up on too: they show what visitors expected to find.
+  const chosen = useRef(false);
+  const lastQuery = useRef("");
+  lastQuery.current = q;
+  useEffect(() => () => {
+    if (!chosen.current && lastQuery.current) track("search_abandoned", { query: lastQuery.current });
+  }, []);
+
   const choose = (item: Item | undefined) => {
     if (!item) return;
+    chosen.current = true;
+    track("search_result_chosen", { query: q, result: item.title, group: item.group, rank: results.indexOf(item) + 1 });
     onClose();
     item.run();
   };

@@ -3,6 +3,7 @@ import { education, experience, profile, projects, skills } from "../data/profil
 import { guides, guideUrl, type Guide } from "../data/guides";
 import { AppIcon, type AppIconName } from "./AppIcon";
 import { findEgg, playOnce, toast } from "./eggs";
+import { track } from "../analytics";
 
 export type AppId = "about" | "experience" | "projects" | "guides" | "skills" | "resume" | "contact" | "vscode" | "trash";
 
@@ -139,6 +140,7 @@ function Skills() {
 function Contact() {
   const [copied, setCopied] = useState(false);
   const copy = () => {
+    track("contact_clicked", { method: "copy_email", source: "contact" });
     navigator.clipboard?.writeText(profile.email).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
@@ -206,6 +208,7 @@ function Guides({ arg, theme }: AppCtx) {
   const [slug, setSlug] = useState<string | undefined>(arg);
   useEffect(() => setSlug(arg), [arg]);
   const guide = guides.find((g) => g.slug === slug);
+  useEffect(() => { if (guide) track("guide_opened", { slug: guide.slug, title: guide.title }); }, [guide]);
   if (guide) return <GuideReader guide={guide} theme={theme} onBack={() => setSlug(undefined)} />;
   const sorted = [...guides].sort((a, b) => b.date.localeCompare(a.date));
   return (

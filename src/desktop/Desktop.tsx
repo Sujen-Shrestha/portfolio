@@ -5,6 +5,7 @@ import { AppIcon } from "./AppIcon";
 import { APPS, LEFT_ICONS, RIGHT_ICONS, type AppId, type LinkDef } from "./apps";
 import { CalendarWidget, ClockWidget, useNow } from "./Widgets";
 import Search from "./Search";
+import { track } from "../analytics";
 import { TOAST_EVENT, consoleHello, findEgg, listenForSecretKeys } from "./eggs";
 import Window, { BAR_H, MIN_H, MIN_W, type WinState } from "./Window";
 
@@ -70,7 +71,8 @@ export default function Desktop() {
     });
   }, []);
 
-  const open = useCallback((id: AppId, arg?: string) => {
+  /** Show a window without counting it (the welcome window). */
+  const show = useCallback((id: AppId, arg?: string) => {
     setArgs((a) => (a[id] === arg ? a : { ...a, [id]: arg }));
     setWins((ws) => {
       if (ws.some((w) => w.id === id)) return ws.map((w) => (w.id === id ? { ...w, min: false, z: ++z.current } : w));
@@ -78,6 +80,11 @@ export default function Desktop() {
     });
     setFocused(id);
   }, []);
+
+  const open = useCallback((id: AppId, arg?: string) => {
+    track("app_opened", { app: id, ...(arg ? { arg } : {}) });
+    show(id, arg);
+  }, [show]);
 
   const close = useCallback((id: AppId) => {
     setWins((ws) => ws.filter((w) => w.id !== id));
@@ -108,6 +115,7 @@ export default function Desktop() {
       if ((e.key === "k" && (e.metaKey || e.ctrlKey)) || (e.key === "/" && !typing)) {
         e.preventDefault();
         setSearchOpen((o) => !o);
+        track("search_opened", { via: e.key === "/" ? "slash" : "shortcut" });
       }
     };
     window.addEventListener("keydown", onKey);
@@ -130,7 +138,7 @@ export default function Desktop() {
   };
 
   // Welcome window on first load.
-  useEffect(() => open("about"), [open]);
+  useEffect(() => show("about"), [show]);
 
   // VS Code (in its iframe) asks to be closed via "Back to Desktop" / logout.
   useEffect(() => {
@@ -186,7 +194,7 @@ export default function Desktop() {
           {MENU.map((id) => <button key={id} onClick={() => open(id)}>{APPS[id].title}</button>)}
           <button onClick={() => open("vscode")}>VS Code</button>
         </nav>
-        <button className="search-btn" onClick={() => setSearchOpen(true)} aria-label="Search" aria-keyshortcuts="Control+K">
+        <button className="search-btn" onClick={() => { setSearchOpen(true); track("search_opened", { via: "button" }); }} aria-label="Search" aria-keyshortcuts="Control+K">
           <svg viewBox="0 0 24 24" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
           <span>Search…</span>
           <kbd>{isMac ? "⌘" : "Ctrl"} K</kbd>

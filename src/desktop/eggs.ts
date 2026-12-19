@@ -4,6 +4,8 @@
  * directly because they are short-lived overlays, not app state.
  */
 
+import { track } from "../analytics";
+
 export const EGGS = {
   konami: { label: "Frog rain", hint: "Old-school gamers know a certain code: ↑ ↑ ↓ ↓ ← → ← → B A" },
   ribbit: { label: "Ribbit", hint: "The frog in the top-left corner likes attention. Click it. A lot." },
@@ -32,6 +34,7 @@ export function findEgg(id: EggId) {
   const found = foundEggs();
   if (found.has(id)) return;
   found.add(id);
+  track("easter_egg_found", { egg: id, found: found.size, total: EGG_IDS.length });
   try { localStorage.setItem(KEY, JSON.stringify([...found])); } catch { /* private mode */ }
   const all = found.size === EGG_IDS.length;
   toast(`🥚 Easter egg ${found.size}/${EGG_IDS.length}: ${EGGS[id].label}${all ? ". You found them all! Now you have to hire me." : ""}`);
