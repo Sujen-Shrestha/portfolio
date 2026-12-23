@@ -1,15 +1,18 @@
 import atlasUrl from "./assets/atlas.webp";
 import bustedUrl from "./assets/busted.webp";
+import firstUrl from "./assets/first.webp";
 import gangUrl from "./assets/gang.webp";
+import lastUrl from "./assets/last.webp";
 import logoUrl from "./assets/logo.webp";
 import logoNeUrl from "./assets/logo-ne.webp";
+import middleUrl from "./assets/middle.webp";
 import pokharaUrl from "./assets/place-pokhara.webp";
 import portraitsUrl from "./assets/portraits.webp";
 import wreckUrl from "./assets/wreck.webp";
 import { setSheet } from "./render/sprites";
 import type { Language } from "./text";
 
-export const ART = { gang: gangUrl, busted: bustedUrl, wreck: wreckUrl, portraits: portraitsUrl };
+export const ART = { gang: gangUrl, busted: bustedUrl, wreck: wreckUrl, first: firstUrl, middle: middleUrl, last: lastUrl, portraits: portraitsUrl };
 export const LOGO: Record<Language, string> = { en: logoUrl, ne: logoNeUrl };
 /** Each map has its own painted loading scene. */
 export const PLACE_ART: Record<string, string> = { pokhara: pokharaUrl };

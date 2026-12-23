@@ -1,7 +1,7 @@
 # Painting prompts
 
 Paste each prompt into Gemini or ChatGPT, one at a time and in the same chat so the characters stay alike.
-Save the pictures in one folder as `menu.png`, `pokhara.png`, `busted.png` and `wreck.png`, then run
+Save the pictures in one folder as `menu.png`, `pokhara.png`, `busted.png`, `wreck.png`, `first.png`, `middle.png` and `last.png`, then run
 `python3 tools/sprites/paint.py <that folder>`. It crops, shrinks and installs whichever ones it finds.
 The small portraits on the results screen are cut from `menu` and `busted`; if you repaint those, adjust `FACES` in `paint.py`.
 Titles are drawn by the game, so keep the pictures free of writing, and keep the bottom fifth calm.
@@ -17,9 +17,8 @@ Original hand-painted 1990s video game box-art caricature, airbrushed gouache lo
 
 **wreck**: A young racer in a dented red helmet, plasters on the face, clutches their head and wails beside a smoking heap of a red motorbike with a wheel rolling away and springs popping out. Behind, three rival racers laugh and point from a tea stall while a goat chews the seat. Mountain highway at dusk.
 
-## Finish screens (not in the game yet)
+## Finish screens
 
-Save as `first.png`, `middle.png` and `last.png`. `paint.py` does not install these until the results screen uses them.
 The hero is always the same young racer: red helmet pushed up, blue jacket with an orange sun on the chest, red motorbike.
 
 **first** (1st place): The young racer in a blue jacket with an orange sun on the chest, red helmet pushed up on the head, stands on the seat of a dusty red motorbike, roaring with joy, holding a huge dented brass trophy overhead. Marigold garlands pile up to the chin, red tika smeared on the forehead, banknotes and flower petals raining down. A cheering crowd in Dhaka topis beats madal drums; the bandana bruiser with the curled moustache sulks with folded arms and the white yeti claps. Golden sunset behind Machhapuchhre, prayer flags, low heroic camera.

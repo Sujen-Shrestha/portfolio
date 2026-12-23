@@ -528,3 +528,15 @@ test("menu buttons carry icons, and each language its flag", async ({ page }) =>
   await expect(toggle(page, "नेपाली").locator('svg[data-icon="flag-ne"]')).toBeVisible();
   await expect(toggle(page, "English").locator('svg[data-icon="flag-en"]')).toBeVisible();
 });
+
+test("the winner's painting shows, with the card clear of the racer's face", async ({ page }) => {
+  await edit(page, /data\/pokhara\.ts/, "const LENGTH = 7e3", "const LENGTH = 160");
+  await edit(page, /sim\/rivals\.ts/, "pace: 33.4", "pace: 4");
+  await race(page);
+  await page.keyboard.down("w");
+  await expect(game(page)).toHaveAttribute("data-state", "over", { timeout: 25_000 });
+  await expect(game(page).locator(".sr-art")).toHaveAttribute("src", /first/);
+  const all = (await game(page).boundingBox())!, card = (await game(page).locator(".sr-card").boundingBox())!;
+  expect((card.y - all.y) / all.height).toBeGreaterThan(0.5);
+  expect(card.y + card.height).toBeLessThanOrEqual(all.y + all.height);
+});

@@ -25,7 +25,8 @@ export const Portrait = ({ look }: { look: string }) => (
 );
 
 /** Every ending has a painting of its own; the lake one is Pokhara's. */
-const SCENES: Record<Result["outcome"], string> = { finished: ART.gang, busted: ART.busted, wrecked: ART.wreck, crushed: ART.wreck, drowned: PLACE_ART.pokhara };
+const SCENES: Record<Exclude<Result["outcome"], "finished">, string> = { busted: ART.busted, wrecked: ART.wreck, crushed: ART.wreck, drowned: PLACE_ART.pokhara };
+export const endingArt = (outcome: Result["outcome"], place: number) => (outcome !== "finished" ? SCENES[outcome] : place === 1 ? ART.first : place <= 5 ? ART.middle : ART.last);
 
 export function Results({ r, save, persistent, onAgain, onMenu }: { r: Result; save: Save; persistent: boolean; onAgain: () => void; onMenu: () => void }) {
   const won = r.outcome === "finished" && r.place <= PRIZES.length;
@@ -34,8 +35,8 @@ export function Results({ r, save, persistent, onAgain, onMenu }: { r: Result; s
   const nameOf = (look: string) => (look === "player" ? t.you : nameIn(l, RIVALS.find((x) => x.look === look)!));
   return (
     <div className="sr-scene">
-      <img className="sr-art" src={SCENES[r.outcome]} alt="" />
-      <div className={`sr-sheet clear ${r.outcome === "wrecked" || r.outcome === "crushed" || r.outcome === "busted" ? "low aside" : r.outcome === "finished" ? "" : "low"}`}>
+      <img className="sr-art" src={endingArt(r.outcome, r.place)} alt="" />
+      <div className={`sr-sheet clear ${r.outcome === "wrecked" || r.outcome === "crushed" || r.outcome === "busted" ? "low aside" : r.outcome === "finished" ? "low strip" : "low"}`}>
         <div className="sr-card">
           <h2>{title}</h2>
           {r.outcome === "finished" && <ol className="sr-top">{r.top.map((look, i) => <li key={look} className={look === "player" ? "me" : ""}><Portrait look={look} /><b>{n(i + 1)}</b> {nameOf(look)}</li>)}</ol>}

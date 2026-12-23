@@ -72,6 +72,9 @@
 .sr-sheet.clear { background: rgba(26, 10, 46, .3); }
 @container (min-width: 800px) { .sr-sheet.aside { justify-items: end; padding-right: 3cqw; } .aside .sr-card { max-width: 44cqw; box-sizing: border-box; padding: 3cqh 3cqw; } .aside .sr-card h2 { font-size: clamp(24px, 7cqh, 46px); } }
 .sr-sheet.low { align-items: end; padding-bottom: 4cqh; }
+/* After a finish: a low, wide card that leaves the painting in view. */
+.sr-sheet.strip { background: none; padding-bottom: 2.5cqh; } .sr-art:has(+ .strip) { inset: 0 -3% -6%; object-position: 50% 0; transform-origin: 50% 0; }
+@container (min-width: 700px) { .strip .sr-card { display: grid; grid-template-columns: auto auto; gap: 0 3cqw; align-items: center; max-width: 94cqw; padding: 2.6cqh 3cqw; } .strip .sr-card h2 { font-size: clamp(22px, 6.5cqh, 44px); margin: 0; } .strip .sr-card p { margin: 0; } .strip .sr-top { grid-column: 2; grid-row: 1 / span 2; margin: 0; } .strip .sr-actions { grid-column: 1 / -1; margin-top: 1.6cqh; } .strip .sr-face { width: clamp(40px, 11cqh, 72px); } }
 .sr-top { list-style: none; display: flex; gap: 16px; justify-content: center; margin: 0 0 12px; padding: 0; font-size: 13px; } .sr-top li { width: 92px; } .sr-top .me { color: var(--hot); font-weight: 700; }
 .sr-face { display: block; width: clamp(48px, 13cqh, 84px); aspect-ratio: 1; margin: 0 auto 4px; border-radius: 14px; border: 3px solid var(--ink); background-size: 900% 100%; } .me .sr-face { border-color: var(--hot); }
 
