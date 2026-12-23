@@ -107,8 +107,8 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
     const y = segs[a.i].y + (segs[b.i].y - segs[a.i].y) * t;
     const q = project(cam, a.bend + (b.bend - a.bend) * t + it.x, y, it.z, W, H);
     if (!q || q.sx < -W || q.sx > W * 2) return;
-    // Fade out whatever slips behind the camera instead of filling the screen with it.
-    const d = it.z - cam.z, solid = it.id === "player" ? 1 : Math.min(1, (d - 1.6) / 1.2);
+    // Fade whatever is between the camera and the player, so neither the bike nor the road is hidden.
+    const d = it.z - cam.z, solid = it.id === "player" ? 1 : Math.min(it.z < cam.z + BEHIND - 0.6 ? 0.5 : 1, (d - 1.6) / 1.2);
     if (solid <= 0) return;
     c.globalAlpha = solid;
     if (it.shadow) {

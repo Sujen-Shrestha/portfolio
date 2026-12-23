@@ -5,16 +5,23 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BIKES } from "../data/bikes";
 import { POKHARA } from "../data/pokhara";
 import { createKeyboard } from "../input/keyboard";
-import { loadAssets } from "../load";
+import { createAudio } from "../audio/audio";
+import { loadAssets, loadPlace } from "../load";
 import { createLoop } from "../loop";
 import { createScene, type Scene } from "../render/scene";
-import { createRace, step } from "../sim/race";
+import { loadSave, raceSeconds, settle, writeSave } from "../save";
+import { createRace, position, step } from "../sim/race";
 import type { RaceState } from "../sim/types";
 import { Hud, readHud, type HudData } from "./Hud";
-import { Controls, Paused, Sheet } from "./Overlays";
+import { Loading, PlaceLoading } from "./Loading";
+import { Menu } from "./Menu";
+import { Paused, Sheet } from "./Overlays";
+import { readResult, Results, type Result } from "./Results";
+import { track } from "../../analytics";
 
-type Screen = "loading" | "failed" | "menu" | "racing" | "paused" | "over";
+type Screen = "loading" | "failed" | "menu" | "place" | "racing" | "paused" | "over";
 const LINGER = 110; // ticks of aftermath before the results
+const PLACE_MS = 1300; // long enough to enjoy the painting
 
 export default function Game({ active }: { active: boolean }) {
   const root = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null);
@@ -23,12 +30,24 @@ export default function Game({ active }: { active: boolean }) {
   const race = useRef<RaceState | null>(null), scene = useRef<Scene | null>(null);
   const keys = useRef<ReturnType<typeof createKeyboard> | null>(null);
   const loop = useRef<ReturnType<typeof createLoop> | null>(null);
+  const [progress, setProgress] = useState(0);
+  const [{ save, persistent }, setSaved] = useState(loadSave);
+  const [result, setResult] = useState<Result | null>(null);
+  const audio = useRef<ReturnType<typeof createAudio> | null>(null);
+  const alive = useRef(true), focused = useRef(active), saveRef = useRef(save);
   const now = useRef(screen);
   now.current = screen;
+  focused.current = active;
+  saveRef.current = save;
+
+  const keep = useCallback((next: typeof save) => {
+    const ok = writeSave(next);
+    setSaved({ save: next, persistent: ok });
+  }, []);
 
   const load = useCallback(() => {
     setScreen("loading");
-    loadAssets(() => {}).then(() => setScreen("menu"), () => setScreen("failed"));
+    loadAssets(setProgress).then(() => setScreen("menu"), () => setScreen("failed"));
   }, []);
   useEffect(load, [load]);
 
@@ -38,6 +57,9 @@ export default function Game({ active }: { active: boolean }) {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const sc = (scene.current = createScene(canvas.current!, { reducedMotion }));
     const kb = (keys.current = createKeyboard(el));
+    const au = (audio.current = createAudio());
+    au.setMuted(saveRef.current.muted);
+    alive.current = true;
     let quality = 1, after = 0;
 
     const fit = () => {
@@ -51,21 +73,28 @@ export default function Game({ active }: { active: boolean }) {
         sc.notice(s);
         if (s.tick % 6 === 0) setHud(readHud(s));
         after = s.phase === "over" ? after + 1 : 0;
-        if (after > LINGER) setScreen("over");
+        au.update(s);
+        if (after !== LINGER) return;
+        const before = saveRef.current, next = settle(before, s), done = readResult(s, before, next);
+        keep(next);
+        setResult(done);
+        setScreen("over");
+        if (done.outcome === "busted") track("game_busted", { map: s.map.id });
+        else track("game_race_finished", { map: s.map.id, outcome: done.outcome, position: position(s, "player"), seconds: raceSeconds(s) });
       },
       draw(alpha) { if (race.current) sc.draw(race.current, alpha); },
       onSlow() { if (quality > 0.5) { quality = Math.max(0.5, quality * 0.75); fit(); } },
     }));
     const ro = new ResizeObserver(fit);
     ro.observe(el);
-    return () => { lp.stop(); kb.dispose(); ro.disconnect(); sc.dispose(); race.current = null; };
-  }, []);
+    return () => { lp.stop(); kb.dispose(); ro.disconnect(); sc.dispose(); au.dispose(); race.current = null; alive.current = false; };
+  }, [keep]);
 
   const pause = useCallback(() => { keys.current?.clear(); if (now.current === "racing") setScreen("paused"); }, []);
 
   useEffect(() => {
-    if (screen === "racing") { loop.current?.start(); root.current?.focus({ preventScroll: true }); }
-    return () => loop.current?.stop();
+    if (screen === "racing") { loop.current?.start(); audio.current?.resume(); root.current?.focus({ preventScroll: true }); }
+    return () => { loop.current?.stop(); audio.current?.pause(); };
   }, [screen]);
 
   // Pause whenever the player's attention goes elsewhere.
@@ -90,11 +119,24 @@ export default function Game({ active }: { active: boolean }) {
     return () => { el.removeEventListener("focusout", out); el.removeEventListener("keydown", key); window.removeEventListener("blur", pause); document.removeEventListener("visibilitychange", hide); };
   }, [pause]);
 
-  const play = () => {
+  const play = async () => {
+    audio.current?.resume(); // the click that lets the browser play sound
+    setScreen("place");
+    setProgress(0.15);
+    const hold = new Promise((r) => setTimeout(r, PLACE_MS));
+    await loadPlace(POKHARA.id);
+    if (alive.current) setProgress(1);
+    await hold;
+    if (!alive.current) return;
+    begin();
+  };
+  const begin = () => {
     race.current = createRace({ map: POKHARA, seed: Date.now() | 0, playerBike: BIKES.commuter });
     setHud(readHud(race.current));
-    setScreen("racing");
+    track("game_race_started", { map: POKHARA.id });
+    setScreen(focused.current && document.hasFocus() ? "racing" : "paused");
   };
+  const mute = () => { audio.current?.setMuted(!save.muted); keep({ ...save, muted: !save.muted }); };
   const fullscreen = () => { if (document.fullscreenElement) document.exitFullscreen(); else root.current?.requestFullscreen?.().catch(() => {}); };
 
   return (
@@ -102,11 +144,12 @@ export default function Game({ active }: { active: boolean }) {
       <canvas ref={canvas} aria-label="Race view" />
       {hud && (screen === "racing" || screen === "paused") && <Hud d={hud} />}
       {screen === "racing" && <button className="sr-corner" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={fullscreen} aria-label="Full screen" title="Full screen">⛶</button>}
-      {screen === "loading" && <Sheet title="Loading" nepali="सडक राजा"><p>Warming up the engines…</p></Sheet>}
+      {screen === "loading" && <Loading progress={progress} />}
       {screen === "failed" && <Sheet title="Couldn't load the game art" nepali="ओहो!"><button className="sr-btn hot" onClick={load}>Retry</button></Sheet>}
-      {screen === "menu" && <Sheet title="Sadak Raja" nepali="सडक राजा"><button className="sr-btn hot" onClick={play}>Play</button><Controls /></Sheet>}
-      {screen === "paused" && <Paused onResume={() => setScreen("racing")} onRestart={play} onQuit={() => setScreen("menu")} />}
-      {screen === "over" && <Sheet title="Race over" nepali="समाप्त"><button className="sr-btn hot" onClick={play} autoFocus>Race again</button></Sheet>}
+      {screen === "menu" && <Menu save={save} persistent={persistent} onPlay={play} onMute={mute} />}
+      {screen === "place" && <PlaceLoading map={POKHARA} progress={progress} />}
+      {screen === "paused" && <Paused onResume={() => setScreen("racing")} onRestart={begin} onQuit={() => setScreen("menu")} />}
+      {screen === "over" && result && <Results r={result} save={save} persistent={persistent} onAgain={begin} onMenu={() => setScreen("menu")} />}
     </div>
   );
 }

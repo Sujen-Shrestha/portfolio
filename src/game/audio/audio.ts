@@ -1,0 +1,106 @@
+import { heatLevel } from "../sim/police";
+import type { RaceState } from "../sim/types";
+
+const BEAT = 60 / 110;
+// A madal phrase in sixteenths: D = low head, t = high head, - = rest.
+const MADAL = "D--tD-t-D-tt-Dt-D--tD-t-DtDt-tDt";
+// An original tune in a major pentatonic, as semitones above A4; null rests. One note per eighth.
+const TUNE = [0, null, 2, 4, 7, null, 4, 2, 0, 2, 4, null, 2, null, null, null, 7, null, 9, 7, 4, null, 7, 4, 2, 4, 2, 0, -3, null, null, null];
+
+/** All sound is synthesised. Nothing plays until resume() is called from a click or key press. */
+export function createAudio() {
+  let ctx: AudioContext | null = null, master: GainNode, noise: AudioBuffer, muted = false;
+  let engine: { a: OscillatorNode; b: OscillatorNode; g: GainNode; f: BiquadFilterNode }, wind: GainNode, siren: { o: OscillatorNode; g: GainNode };
+  let nextNote = 0, count = 0, lastHorn = 0;
+
+  function build() {
+    const c = (ctx = new AudioContext());
+    master = c.createGain();
+    master.gain.value = muted ? 0 : 0.55;
+    master.connect(c.createDynamicsCompressor()).connect(c.destination);
+    noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
+    const d = noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+
+    const osc = (type: OscillatorType, to: AudioNode) => { const o = c.createOscillator(); o.type = type; o.connect(to); o.start(); return o; };
+    const quiet = (to: AudioNode) => { const g = c.createGain(); g.gain.value = 0; g.connect(to); return g; };
+    const g = quiet(master), f = c.createBiquadFilter();
+    f.type = "lowpass"; f.connect(g);
+    engine = { a: osc("sawtooth", f), b: osc("square", f), g, f };
+    wind = quiet(master);
+    const src = c.createBufferSource(), band = c.createBiquadFilter();
+    src.buffer = noise; src.loop = true; band.type = "bandpass"; band.frequency.value = 900; band.Q.value = 0.5;
+    src.connect(band).connect(wind); src.start();
+    const sg = quiet(master);
+    siren = { o: osc("triangle", sg), g: sg };
+    nextNote = c.currentTime + 0.1;
+  }
+
+  const tone = (type: OscillatorType, from: number, to: number, len: number, vol: number, at = ctx!.currentTime) => {
+    const o = ctx!.createOscillator(), g = ctx!.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(from, at); o.frequency.exponentialRampToValueAtTime(to, at + len);
+    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+    o.connect(g).connect(master); o.start(at); o.stop(at + len + 0.02);
+  };
+  const hiss = (freq: number, len: number, vol: number, at = ctx!.currentTime) => {
+    const s = ctx!.createBufferSource(), f = ctx!.createBiquadFilter(), g = ctx!.createGain();
+    s.buffer = noise; f.type = "lowpass"; f.frequency.setValueAtTime(freq, at); f.frequency.exponentialRampToValueAtTime(120, at + len);
+    g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+    s.connect(f).connect(g).connect(master); s.start(at, Math.random() * 0.4, len);
+  };
+  /** A breathy flute, like a bansuri. */
+  const flute = (semi: number, at: number, len: number) => {
+    const o = ctx!.createOscillator(), v = ctx!.createOscillator(), vg = ctx!.createGain(), g = ctx!.createGain();
+    o.frequency.value = 440 * 2 ** (semi / 12); v.frequency.value = 5.5; vg.gain.value = 5;
+    v.connect(vg).connect(o.frequency);
+    g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(0.075, at + 0.05); g.gain.linearRampToValueAtTime(0.0001, at + len);
+    o.connect(g).connect(master);
+    for (const n of [o, v]) { n.start(at); n.stop(at + len + 0.02); }
+  };
+  function music(now: number) {
+    if (nextNote < now - 0.5) nextNote = now + 0.05; // after a pause, pick up from here
+    while (nextNote < now + 0.15) {
+      const m = MADAL[count % MADAL.length];
+      if (m === "D") { tone("sine", 150, 62, 0.26, 0.34, nextNote); hiss(500, 0.03, 0.08, nextNote); }
+      if (m === "t") { tone("sine", 420, 300, 0.09, 0.15, nextNote); hiss(2600, 0.025, 0.07, nextNote); }
+      if (count % 2 === 0 && Math.floor(count / 64) % 2) { const n = TUNE[(count / 2) % TUNE.length]; if (n !== null) flute(n, nextNote, BEAT * 0.62); }
+      nextNote += BEAT / 4;
+      count++;
+    }
+  }
+
+  return {
+    resume() { if (!ctx) build(); void ctx!.resume(); },
+    pause() { void ctx?.suspend(); },
+    update(s: RaceState) {
+      if (!ctx || ctx.state !== "running") return;
+      const t = ctx.currentTime, p = s.riders[0], pace = p.speed / p.bike.topSpeed, riding = p.mode === "riding";
+      // Pitch climbs through each of five gears, then drops.
+      const gear = Math.min(4.99, pace * 5), rpm = 48 + Math.floor(gear) * 7 + (gear % 1) * 46;
+      engine.a.frequency.setTargetAtTime(rpm, t, 0.04);
+      engine.b.frequency.setTargetAtTime(rpm * 0.502, t, 0.04);
+      engine.f.frequency.setTargetAtTime(260 + pace * 900, t, 0.05);
+      engine.g.gain.setTargetAtTime(riding ? 0.09 + pace * 0.05 : 0.03, t, 0.06);
+      wind.gain.setTargetAtTime(pace * pace * 0.09, t, 0.1);
+      const chasing = heatLevel(s.heat) > 0 && s.pursuers.length > 0;
+      siren.o.frequency.setTargetAtTime(s.tick % 60 < 30 ? 720 : 960, t, 0.02);
+      siren.g.gain.setTargetAtTime(chasing ? 0.025 + heatLevel(s.heat) * 0.012 : 0, t, 0.2);
+      music(t);
+
+      for (const e of s.events) {
+        const mine = e.rider === "player" || e.other === "player";
+        if (e.type === "hit") { const v = mine ? 1 : 0.25; hiss(e.kind === "punch" ? 1800 : 1100, 0.12, 0.5 * v); tone("sine", e.kind === "punch" ? 190 : 120, 45, 0.16, 0.6 * v); if (e.kind === "weapon") tone("square", 900, 300, 0.07, 0.1 * v); }
+        if (e.type === "crash") { const v = e.rider === "player" ? 1 : 0.3; hiss(3200, 0.7, 0.7 * v); tone("sine", 100, 32, 0.4, 0.7 * v); tone("square", 1400, 500, 0.12, 0.08 * v, t + 0.1); }
+        if (e.type === "steal") { tone("triangle", 660, 990, 0.1, 0.25); tone("triangle", 990, 1320, 0.16, 0.25, t + 0.1); }
+        if (e.rider !== "player") continue;
+        if (e.type === "finish") [0, 4, 7, 12].forEach((n, i) => flute(n, t + i * 0.12, 0.35));
+        if (e.type === "busted") { tone("square", 1900, 1700, 0.5, 0.1); tone("square", 1950, 1750, 0.5, 0.1, t + 0.55); }
+      }
+      const close = s.vehicles.some((v) => v.speed < 0 && v.z > p.z && v.z - p.z < 70 && Math.abs(v.x - p.x) < 1.8);
+      if (close && riding && t - lastHorn > 1.4) { lastHorn = t; for (const f of [392, 494]) { tone("square", f, f, 0.16, 0.07); tone("square", f, f, 0.34, 0.07, t + 0.2); } }
+    },
+    setMuted(m: boolean) { muted = m; if (ctx) master.gain.setTargetAtTime(m ? 0 : 0.55, ctx.currentTime, 0.02); },
+    dispose() { void ctx?.close(); ctx = null; },
+  };
+}

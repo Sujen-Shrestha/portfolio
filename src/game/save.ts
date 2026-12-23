@@ -1,0 +1,58 @@
+import { position } from "./sim/race";
+import { COUNTDOWN, TICKS, type RaceState } from "./sim/types";
+
+/** Money in rupees; best times in seconds by map id. */
+export type Save = { version: 1; money: number; best: Record<string, number>; muted: boolean };
+
+const KEY = "sadak-raja:save";
+export const PRIZES = [5000, 3000, 1500];
+export const FINE = 1000;
+const blank = (): Save => ({ version: 1, money: 0, best: {}, muted: false });
+
+const amount = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
+const store = (s?: Storage) => s ?? window.localStorage; // reading the property itself can throw
+
+function read(storage?: Storage): Record<string, unknown> | null {
+  const raw = store(storage).getItem(KEY);
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw);
+    return v && typeof v === "object" ? v : null;
+  } catch { return null; }
+}
+const newer = (v: Record<string, unknown> | null) => typeof v?.version === "number" && v.version > 1;
+
+/** persistent is false when progress cannot be kept: storage is blocked, or belongs to a newer game. */
+export function loadSave(storage?: Storage): { save: Save; persistent: boolean } {
+  try {
+    const v = read(storage);
+    if (newer(v)) return { save: blank(), persistent: false };
+    const best = v?.best && typeof v.best === "object" ? Object.entries(v.best).filter(([, t]) => amount(t)) : [];
+    return { save: { version: 1, money: amount(v?.money) ? v.money : 0, best: Object.fromEntries(best), muted: v?.muted === true }, persistent: true };
+  } catch { return { save: blank(), persistent: false }; }
+}
+
+export function writeSave(save: Save, storage?: Storage): boolean {
+  try {
+    if (newer(read(storage))) return false;
+    store(storage).setItem(KEY, JSON.stringify(save));
+    return true;
+  } catch { return false; }
+}
+
+export const raceSeconds = (s: RaceState) => (s.riders[0].finishTick === null ? null : (s.riders[0].finishTick - COUNTDOWN) / TICKS);
+
+export function settle(save: Save, s: RaceState): Save {
+  const mode = s.riders[0].mode, time = raceSeconds(s);
+  if (mode === "busted") return { ...save, money: Math.max(0, save.money - FINE) };
+  if (mode !== "finished" || time === null) return save;
+  const old = save.best[s.map.id];
+  return {
+    ...save,
+    money: save.money + (PRIZES[position(s, "player") - 1] ?? 0),
+    best: old !== undefined && old <= time ? save.best : { ...save.best, [s.map.id]: time },
+  };
+}
+
+export const rupees = (n: number) => `Rs ${n.toLocaleString("en-IN")}`;
+export const fineText = (change: number) => (change < 0 ? `Fine paid: ${rupees(-change)}` : "Nothing in your purse to fine. Lucky you.");

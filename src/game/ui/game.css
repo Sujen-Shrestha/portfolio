@@ -30,12 +30,31 @@
 .sr-stats { left: 16px; bottom: 14px; width: clamp(110px, 24cqw, 220px); display: grid; gap: 5px; }
 .sr-bar span { font-size: clamp(12px, 2.3cqh, 15px); line-height: 1.1; } .sr-bar i { display: block; height: clamp(8px, 1.8cqh, 13px); background: rgba(26, 15, 43, .7); border: 2px solid var(--ink); border-radius: 8px; overflow: hidden; }
 .sr-bar b { display: block; height: 100%; background: #4fd37a; transition: width .15s; } .sr-bar.frame b { background: #7fb6ff; } .sr-bar.foe b { background: #ff8a3d; } .sr-bar.low b { background: #ff3b3b; }
-.sr-weapon { font-size: 14px; } .sr-foe { left: 50%; bottom: 14px; width: clamp(110px, 20cqw, 190px); transform: translateX(-50%); text-align: center; }
+.sr-weapon { font-size: 14px; } .sr-foe { left: 50%; top: 26px; width: clamp(110px, 20cqw, 190px); transform: translateX(-50%); text-align: center; }
 .sr-speed { right: 16px; bottom: 10px; text-align: right; } .sr-speed b { font-size: clamp(28px, 9cqh, 60px); line-height: 1; font-weight: 400; } .sr-speed span { margin-left: 5px; } .sr-speed small { display: block; font-size: clamp(12px, 2.3cqh, 15px); }
 .sr-warn { top: 21%; left: 50%; transform: translateX(-50%); background: var(--hot); color: var(--ink); text-shadow: none; border: 3px solid var(--ink); border-radius: 8px; padding: 4px 16px; font-size: clamp(15px, 4cqh, 26px); white-space: nowrap; }
 .sr-count { top: 28%; left: 0; right: 0; text-align: center; font-size: clamp(60px, 26cqh, 180px); line-height: 1; color: var(--hot); -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; animation: sr-pop .35s ease-out; }
 @keyframes sr-pop { from { transform: scale(1.9); opacity: 0; } }
 .sr-corner { position: absolute; top: 10px; right: 10px; width: 34px; height: 34px; border-radius: 8px; border: 2px solid var(--ink); background: rgba(46, 21, 82, .75); color: #fff4e2; font-size: 17px; cursor: pointer; }
 
-@container (max-height: 330px) { .sr-keys, .sr-foe, .sr-weapon { display: none; } .sr-card { padding: 10px 18px 14px; } .sr-card h2 { margin-bottom: 6px; } .sr-actions { gap: 6px; flex-wrap: nowrap; } .sr-btn { padding: .45em .7em .4em; white-space: nowrap; } }
+/* Painted scenes: loading, menu, places, results. */
+.sr-scene { position: absolute; inset: 0; overflow: hidden; }
+.sr-art { position: absolute; inset: -3%; width: 106%; height: 106%; object-fit: cover; object-position: 50% 40%; animation: sr-drift 14s ease-in-out infinite alternate; }
+@keyframes sr-drift { from { transform: scale(1) translate(-.8%, .6%); } to { transform: scale(1.05) translate(.8%, -.8%); } }
+.sr-logo { position: absolute; top: 2.5cqh; left: 50%; width: min(36cqw, 46cqh); transform: translateX(-50%); filter: drop-shadow(0 6px 0 rgba(20, 8, 36, .55)); }
+.sr-foot { position: absolute; inset: auto 0 0; padding: 9cqh 5cqw 5cqh; text-align: center; background: linear-gradient(transparent, rgba(22, 7, 44, .93) 45%); }
+.sr-sign { margin: 0 0 12px; font: 400 clamp(15px, 4cqh, 27px)/1.3 "Yatra One", sans-serif; color: var(--hot); } .sr-sign small { display: block; font: 500 clamp(12px, 2.4cqh, 16px)/1.4 "IBM Plex Sans Variable", system-ui, sans-serif; color: #fff4e2; }
+.sr-load { position: relative; height: 18px; max-width: 560px; margin: 8px auto 4px; border: 3px solid var(--ink); border-radius: 12px; background: repeating-linear-gradient(90deg, #ffc83d 0 18px, transparent 18px 36px) center / 100% 2px no-repeat, #463f60; }
+.sr-load i { display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg, var(--red), var(--hot)); transition: width .25s; }
+.sr-load b { position: absolute; top: 50%; width: 26px; height: 26px; margin: -13px; border-radius: 50%; background: var(--red); border: 3px solid #fff; box-shadow: 0 0 0 3px var(--ink); transition: left .25s; }
+.sr-place-name { margin: 0 0 12px; font: 400 clamp(34px, 14cqh, 96px)/1 "Yatra One", sans-serif; color: var(--hot); text-shadow: 0 4px 0 var(--ink); } .sr-place-name small { display: block; font-size: .32em; color: #fff4e2; margin-top: .3em; }
+.sr-btn.big { font-size: clamp(18px, 5cqh, 32px); } .sr-menu .sr-actions { align-items: stretch; }
+.sr-purse { color: var(--hot); font-weight: 600; } .sr-foot .sr-purse { margin: 10px 0 0; } .sr-note { font-size: 13px; opacity: .85; margin: 4px 0 8px; } .sr-menu .sr-keys { grid-template-columns: repeat(6, auto); gap: 8px 16px; margin-top: 10px; font-size: 13px; }
+.sr-sheet.clear { background: rgba(26, 10, 46, .3); }
+.sr-sheet.low { align-items: end; padding-bottom: 4cqh; }
+.sr-top { list-style: none; display: flex; gap: 16px; justify-content: center; margin: 0 0 12px; padding: 0; font-size: 13px; } .sr-top li { width: 92px; } .sr-top .me { color: var(--hot); font-weight: 700; }
+.sr-face { display: block; width: clamp(48px, 13cqh, 84px); aspect-ratio: 1; margin: 0 auto 4px; border-radius: 14px; border: 3px solid var(--ink); background-size: 900% 100%; } .me .sr-face { border-color: var(--hot); }
+
+@container (max-width: 700px) { .sr-menu .sr-keys { grid-template-columns: repeat(3, auto); } }
+@container (max-height: 330px) { .sadak .sr-keys, .sr-foe, .sr-weapon, .sr-top, .sr-sign small, .sr-menu .sr-purse { display: none; } .sr-foot { padding-bottom: 8px; } .sr-card { padding: 10px 18px 14px; } .sr-card h2 { margin-bottom: 6px; } .sr-actions { gap: 6px; flex-wrap: nowrap; } .sr-btn { padding: .45em .7em .4em; white-space: nowrap; } }
 @media (prefers-reduced-motion: reduce) { .sadak * { animation: none !important; transition: none !important; } }

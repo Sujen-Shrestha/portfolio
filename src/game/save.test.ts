@@ -1,0 +1,67 @@
+import { expect, test } from "vitest";
+import { fineText, loadSave, settle, writeSave, type Save } from "./save";
+import { createRace } from "./sim/race";
+import { BIKES } from "./data/bikes";
+import { POKHARA } from "./data/pokhara";
+import { COUNTDOWN } from "./sim/types";
+
+const KEY = "sadak-raja:save";
+const memory = (init?: string) => {
+  const m = new Map<string, string>(init === undefined ? [] : [[KEY, init]]);
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) } as unknown as Storage;
+};
+const blocked = { getItem() { throw new Error("denied"); }, setItem() { throw new Error("denied"); } } as unknown as Storage;
+const fresh: Save = { version: 1, money: 0, best: {}, muted: false };
+
+function result(place: number, seconds = 150) {
+  const s = createRace({ map: POKHARA, seed: 1, playerBike: BIKES.commuter });
+  const t = COUNTDOWN + seconds * 60;
+  Object.assign(s.riders[0], { mode: "finished", finishTick: t });
+  for (let i = 1; i < place; i++) Object.assign(s.riders[i], { mode: "finished", finishTick: t - i });
+  return s;
+}
+
+test("the top three win Rs 5000, 3000 and 1500, and nobody else wins", () => {
+  expect([1, 2, 3, 4].map((p) => settle(fresh, result(p)).money)).toEqual([5000, 3000, 1500, 0]);
+});
+test("a bust costs Rs 1000 but never more than you have", () => {
+  const s = result(1);
+  Object.assign(s.riders[0], { mode: "busted", finishTick: null });
+  expect(settle({ ...fresh, money: 2500 }, s).money).toBe(1500);
+  expect(settle({ ...fresh, money: 400 }, s).money).toBe(0);
+});
+test("best time improves only when faster, and only on a finish", () => {
+  const one = settle(fresh, result(5, 150));
+  expect(one.best.pokhara).toBe(150);
+  expect(settle(one, result(5, 160)).best.pokhara).toBe(150);
+  expect(settle(one, result(5, 140)).best.pokhara).toBe(140);
+  const s = result(5, 100);
+  Object.assign(s.riders[0], { mode: "wrecked", finishTick: null });
+  expect(settle(one, s).best.pokhara).toBe(150);
+});
+test("a save survives a round trip", () => {
+  const st = memory();
+  expect(writeSave({ ...fresh, money: 900, muted: true }, st)).toBe(true);
+  expect(loadSave(st)).toEqual({ save: { ...fresh, money: 900, muted: true }, persistent: true });
+});
+test("blocked storage still gives a playable save", () => {
+  expect(loadSave(blocked)).toEqual({ save: fresh, persistent: false });
+  expect(writeSave(fresh, blocked)).toBe(false);
+});
+test("damaged saves reset instead of crashing", () => {
+  for (const bad of ["{oops", "null", "[]", '"hi"', '{"version":1,"money":"lots","best":7,"muted":3}', '{"version":1,"money":-5,"best":{"pokhara":"x"}}']) {
+    expect(loadSave(memory(bad)), bad).toEqual({ save: fresh, persistent: true });
+  }
+});
+test("a save from a newer version is left untouched", () => {
+  const st = memory('{"version":2,"money":77}');
+  expect(loadSave(st)).toEqual({ save: fresh, persistent: false });
+  expect(writeSave({ ...fresh, money: 5 }, st)).toBe(false);
+  expect(st.getItem(KEY)).toBe('{"version":2,"money":77}');
+});
+
+test("the fine reads sensibly, even with an empty purse", () => {
+  expect(fineText(-1000)).toBe("Fine paid: Rs 1,000");
+  expect(fineText(-400)).toBe("Fine paid: Rs 400");
+  expect(fineText(0)).toBe("Nothing in your purse to fine. Lucky you.");
+});

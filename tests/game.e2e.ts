@@ -128,3 +128,88 @@ test("a blocked download offers Retry and leaves the desktop working", async ({ 
   await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Projects" }).click();
   await expect(page.getByRole("dialog", { name: "Projects" })).toBeVisible();
 });
+
+test("the loading screen reports real progress, then the menu", async ({ page }) => {
+  let release = () => {};
+  const gate = new Promise<void>((r) => { release = r; });
+  await page.route(/atlas\.webp$/, async (r) => { await gate; await r.continue(); });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Sadak Raja" }).first().click();
+  const bar = game(page).getByRole("progressbar");
+  await expect(bar).toBeVisible();
+  await expect.poll(async () => Number(await bar.getAttribute("aria-valuenow"))).toBeGreaterThan(20);
+  expect(Number(await bar.getAttribute("aria-valuenow"))).toBeLessThan(100);
+  release();
+  await expect(game(page)).toHaveAttribute("data-state", "menu");
+});
+
+test("missing art offers Retry, and Retry works", async ({ page }) => {
+  await page.route(/atlas\.webp$/, (r) => r.abort());
+  await page.goto("/");
+  await page.getByRole("button", { name: "Sadak Raja" }).first().click();
+  await expect(game(page)).toHaveAttribute("data-state", "failed", { timeout: 10_000 });
+  await page.unroute(/atlas\.webp$/);
+  await game(page).getByRole("button", { name: "Retry" }).click();
+  await expect(game(page)).toHaveAttribute("data-state", "menu", { timeout: 10_000 });
+});
+
+test("Play shows Pokhara's own painting for at least 1.2 s before the race", async ({ page }) => {
+  await open(page);
+  const t = Date.now();
+  await game(page).getByRole("button", { name: /^Play/ }).click();
+  await expect(game(page)).toHaveAttribute("data-state", "place");
+  await expect(game(page).getByText("पोखरा")).toBeVisible();
+  await expect(game(page).getByText("Pokhara Lakeside")).toBeVisible();
+  await expect(game(page)).toHaveAttribute("data-state", "racing", { timeout: 10_000 });
+  expect(Date.now() - t).toBeGreaterThan(1200);
+});
+
+test("the mute choice is remembered", async ({ page }) => {
+  await open(page);
+  await game(page).getByRole("button", { name: "Mute sound" }).click();
+  await open(page);
+  await expect(game(page).getByRole("button", { name: "Turn sound on" })).toBeVisible();
+});
+
+test("the game plays, and says so, when the browser blocks saving", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, "localStorage", { get() { throw new Error("denied"); } }));
+  await open(page);
+  await expect(game(page).getByText("Progress won't be saved in this browser")).toBeVisible();
+});
+
+/** Serve a source file with one edit, to reach an ending without riding 5 km. */
+async function edit(page: Page, file: RegExp, from: string, to: string) {
+  await page.route(file, async (r) => {
+    const res = await r.fetch(), body = await res.text();
+    expect(body).toContain(from);
+    await r.fulfill({ response: res, body: body.replace(from, to) });
+  });
+}
+const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("sadak-raja:save") ?? "null"));
+
+test("finishing shows the result, pays the prize and can go again", async ({ page }) => {
+  await edit(page, /data\/pokhara\.ts/, "const LENGTH = 5200", "const LENGTH = 160");
+  await edit(page, /sim\/rivals\.ts/, "pace: 35.3", "pace: 4");
+  await race(page);
+  await page.keyboard.down("ArrowUp");
+  await expect(game(page)).toHaveAttribute("data-state", "over", { timeout: 25_000 });
+  await expect(game(page).getByText("You won")).toBeVisible();
+  const s = await saved(page);
+  expect(s.money).toBe(5000);
+  expect(s.best.pokhara).toBeGreaterThan(3);
+  await page.screenshot({ path: "test-results/won.png" });
+  await page.keyboard.press("Enter");
+  await expect(game(page)).toHaveAttribute("data-state", "racing");
+});
+
+test("being caught by the police ends the race with a fine", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("sadak-raja:save", '{"version":1,"money":2500,"best":{},"muted":true}'));
+  await edit(page, /sim\/police\.ts/, "[1200, 3200]", "[10, 3200]");
+  await edit(page, /sim\/race\.ts/, "-5.6", "-3");
+  await race(page);
+  await expect(game(page)).toHaveAttribute("data-state", "over", { timeout: 15_000 });
+  await expect(game(page).getByText("Busted")).toBeVisible();
+  await expect.poll(async () => (await saved(page)).money).toBe(1500);
+  await page.screenshot({ path: "test-results/busted.png" });
+});
+

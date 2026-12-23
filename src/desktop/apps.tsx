@@ -294,7 +294,7 @@ export const APPS: Record<AppId, AppDef> = {
       />
     ),
   },
-  sadak: { id: "sadak", title: "Sadak Raja", icon: "sadak", size: [1024, 720], bleed: true, render: ({ active }) => <Sadak active={active} /> },
+  sadak: { id: "sadak", title: "Sadak Raja", icon: "sadak", size: [1024, 650], bleed: true, render: ({ active }) => <Sadak active={active} /> },
   trash: { id: "trash", title: "Trash", icon: "trash", size: [560, 340], bleed: true, render: () => <Trash /> },
 };
 
