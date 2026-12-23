@@ -583,3 +583,21 @@ for (const map of ["Chitwan", "Prithvi", "Kathmandu", "Mustang", "Sindhuli"]) te
   await expect.poll(() => speed(page), { timeout: 10_000 }).toBeGreaterThan(30);
   expect(errors).toEqual([]);
 });
+
+test("after the line the camera pulls back for a couple of seconds, then everyone's time is listed", async ({ page }) => {
+  await edit(page, /data\/pokhara\.ts/, "const LENGTH = 7e3", "const LENGTH = 160");
+  await edit(page, /sim\/rivals\.ts/, "pace: 33.4", "pace: 6");
+  await race(page);
+  await page.keyboard.down("w");
+  await expect.poll(async () => (await saved(page))?.money, { timeout: 20_000, intervals: [30] }).toBe(5000);
+  const crossed = Date.now();
+  await expect(game(page).locator(".sr-dash")).toHaveCount(0);
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: "test-results/pullback.png" });
+  await expect(game(page)).toHaveAttribute("data-state", "over", { timeout: 6_000 });
+  expect(Date.now() - crossed).toBeGreaterThan(1900);
+  const rows = game(page).locator(".sr-top li");
+  await expect(rows).toHaveCount(8);
+  await expect(rows.first()).toContainText("You");
+  for (const row of await rows.all()) await expect(row).toContainText(/\d:\d\d\.\d|Did not finish/);
+});

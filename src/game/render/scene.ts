@@ -4,6 +4,7 @@ import { brakeLit, gust, signalLit, TUMBLE } from "../sim/riding";
 import { DT, halfOf, SEG, type RaceState } from "../sim/types";
 import { createBackdrop } from "./backdrop";
 import { createEffects } from "./effects";
+import { pullBack } from "./outro";
 import { project, type Camera } from "./project";
 import { DRAW, drawStrip, layRoad, type Slice } from "./road";
 import { groundAt, waterLevel } from "./terrain";
@@ -18,7 +19,7 @@ const BIG = new Set(["stupa", "barahi", "falls", "museum", "temple", "viewpoint"
 const AFLOAT = new Set(["boat", "barahi"]);
 const SPANS = new Set(["jhulunge", "truss"]); // bridges that leave the road at its own height
 
-type Item = { z: number; x: number; y: number; name: string; flip: boolean; shadow: number; /** Tells one sign from the next. */ seed?: number; turn?: number; lamps?: { side: number; brake: number; lean: number }; swing?: { side: number; power: number; arc: boolean } };
+type Item = { z: number; x: number; y: number; name: string; flip: boolean; shadow: number; /** Tells one sign from the next. */ seed?: number; turn?: number; lamps?: { side: number; brake: number; lean: number; /** Where the indicator sits: out from the middle, and up. */ at?: [number, number] }; swing?: { side: number; power: number; arc: boolean } };
 
 export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: boolean }) {
   const c = canvas.getContext("2d", { alpha: false })!;
@@ -53,7 +54,9 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
     rush += (want - rush) * Math.min(1, dt * 4);
     tilt += ((opts.reducedMotion ? 0 : -p.lean * 0.028 * Math.min(1, pace * 1.5)) - tilt) * (1 - Math.exp(-dt * 5));
     const slope = sample(state.map, pz + 12).slope;
-    const cam: Camera = { x: camX, y: camY + 2.25, z: pz - BEHIND - pace * 0.7, focal: 0.8 - 0.14 * Math.min(1, pace), horizon: 0.335 + slope * 0.75 };
+    // Past the line the camera lets the rider go: back, up, and looking down on the road.
+    const far = p.mode === "finished" && !opts.reducedMotion ? pullBack(p.modeTicks - 1 + alpha) : 0;
+    const cam: Camera = { x: camX, y: camY + 2.25 + far * 7, z: pz - BEHIND - pace * 0.7 - far * 17, focal: 0.8 - 0.14 * Math.min(1, pace), horizon: 0.335 + slope * 0.75 - far * 0.07 };
 
     const theme = THEMES[state.map.theme];
     if (!backdrop || painted !== state.map.theme) { painted = state.map.theme; backdrop = createBackdrop(theme); }
@@ -121,7 +124,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
       for (const pr of state.map.segments[i]?.props ?? []) add(null, { z: i * SEG + 1, x: pr.x, y: 0, name: pr.kind, flip: pr.x < 0 && !NO_MIRROR.has(pr.kind), shadow: BIG.has(pr.kind) ? 0 : 1.2, seed: i });
     }
     add(null, { z: state.map.length, x: 0, y: 0, name: "gate", flip: false, shadow: 0 });
-    for (const v of state.vehicles) add(null, { z: ahead(v.z, v.speed) - v.l / 2, x: v.x, y: 0, name: vehicleFrame(v, state.tick, halfOf(state.map), state.map.animals), flip: false, shadow: v.w * 0.62, seed: v.id });
+    for (const v of state.vehicles) add(null, { z: ahead(v.z, v.speed) - v.l / 2, x: v.x, y: 0, name: vehicleFrame(v, state.tick, halfOf(state.map), state.map.animals), flip: false, shadow: v.w * 0.62, seed: v.id, lamps: v.aim !== undefined && Math.floor(state.tick / 16) % 2 === 0 ? { side: Math.sign(v.aim - v.x), brake: 0, lean: 0, at: [v.w * 0.42, 0.85] } : undefined });
     for (const r of state.riders) {
       if (r.fallen && !r.starting) add(r.id + ":bike", { z: ahead(r.fallen.z, r.fallen.speed), x: r.fallen.x, y: r.fallen.y, name: bikeFrame(r), flip: false, shadow: 0.9 });
       if (r.mode === "wrecked" && r.x < -(state.map.segments[Math.floor(r.z / SEG)]?.lake ?? 99)) continue; // under water
@@ -179,7 +182,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
         c.restore();
       };
       if (it.lamps.brake) glow(0, it.lamps.brake, Math.max(2, q.scale * 0.22), "#fff0e6", "#ff2418", "rgba(255,20,20,0)", 1.7);
-      if (it.lamps.side) glow(it.lamps.side * 0.25, 0.66, Math.max(2, q.scale * 0.24), "#fff3c4", "#ffae1f", "rgba(255,140,20,0)");
+      if (it.lamps.side) glow(it.lamps.side * (it.lamps.at?.[0] ?? 0.25), it.lamps.at?.[1] ?? 0.66, Math.max(2, q.scale * (it.lamps.at ? 0.4 : 0.24)), "#fff3c4", "#ffae1f", "rgba(255,140,20,0)");
     }
     if (it.swing?.arc) { // the blur of the blow
       const r = q.scale * 1.25, cx = q.sx + it.swing.side * q.scale * 0.25, cy = q.sy - (it.y + 1.5) * q.scale;

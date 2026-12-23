@@ -27,7 +27,10 @@ export function drive(state: RaceState, r: Rider, speed: number, wantX: number |
     const t = Math.max(0, gap - l) / Math.max(1, r.speed - v);
     if (r.speed - v > 0.5 && t < LOOKAHEAD) hazards.push({ t, x, half });
   };
-  for (const v of state.vehicles) if (v.z > r.z - 10 && v.z < r.z + 170 && v.kind !== "pedestrian") add(v.z, v.x, v.speed, v.w / 2 + 0.75, v.l / 2 + 1);
+  for (const v of state.vehicles) if (v.z > r.z - 10 && v.z < r.z + 170 && v.kind !== "pedestrian") {
+    add(v.z, v.x, v.speed, v.w / 2 + 0.75, v.l / 2 + 1);
+    if (v.aim !== undefined) add(v.z, v.aim, v.speed, v.w / 2 + 0.75, v.l / 2 + 1); // they read the indicator
+  }
   for (const o of state.riders) if (o !== r && o !== ram && o.mode === "crashed") add(o.z, o.x, o.speed, 0.9, 1);
   for (const o of state.riders) if (o !== r && o.fallen && !(o === ram && o.fallen.z - o.z > 6)) add(o.fallen.z, o.fallen.x, o.fallen.speed, 1, 1);
   // Someone much slower dead ahead.

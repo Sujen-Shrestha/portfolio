@@ -4,20 +4,20 @@ import { ART, PLACE_ART } from "../load";
 import { bestKey, fineText, PRIZES, rupees, raceSeconds, type Save } from "../save";
 import { position } from "../sim/race";
 import { SEG, type Edge, type RaceState } from "../sim/types";
+import type { Standing } from "../sim/standings";
 import { nameIn } from "../text";
 import { useText } from "./lang";
 import { clock } from "./Menu";
 
-export type Result = { outcome: "finished" | "busted" | "wrecked" | "drowned" | "crushed"; place: number; seconds: number | null; change: number; record: boolean; top: string[]; map: string; edge: Edge };
+export type Result = { outcome: "finished" | "busted" | "wrecked" | "drowned" | "crushed"; place: number; seconds: number | null; change: number; record: boolean; /** Everyone in finishing order; filled in once the others' times are known. */ table: Standing[]; map: string; edge: Edge };
 const FACES = ["player", "police", "chiya", "thule", "baje", "momo", "yeti", "hero", "dai"]; // order in portraits.webp
 
 export function readResult(s: RaceState, before: Save, after: Save): Result {
-  const top = s.riders.filter((r) => r.kind !== "police").sort((a, b) => position(s, a.id) - position(s, b.id)).slice(0, 3);
   return {
     map: s.map.id, edge: s.map.edge ?? "lake",
     outcome: s.riders[0].mode === "wrecked" && s.riders[0].x < -(s.map.segments[Math.floor(s.riders[0].z / SEG)]?.lake ?? 99) ? "drowned" : s.riders[0].mode === "wrecked" && s.riders[0].frame > 0 ? "crushed" : (s.riders[0].mode as Result["outcome"]), place: position(s, "player"), seconds: raceSeconds(s), change: after.money - before.money,
     record: before.best[bestKey(s.map, s.level)] !== undefined && after.best[bestKey(s.map, s.level)] < before.best[bestKey(s.map, s.level)],
-    top: top.map((r) => lookOf(r.id)),
+    table: [],
   };
 }
 
@@ -40,7 +40,7 @@ export function Results({ r, save, persistent, onAgain, onMaps, onMenu }: { r: R
       <div className={`sr-sheet clear ${r.outcome === "wrecked" || r.outcome === "crushed" || r.outcome === "busted" ? "low aside" : r.outcome === "finished" ? "low strip" : "low"}`}>
         <div className="sr-card">
           <h2>{title}</h2>
-          {r.outcome === "finished" && <ol className="sr-top">{r.top.map((look, i) => <li key={look} className={look === "player" ? "me" : ""}><Portrait look={look} /><b>{n(i + 1)}</b> {nameOf(look)}</li>)}</ol>}
+          {r.outcome === "finished" && <ol className="sr-top">{r.table.map(({ id, seconds }, i) => <li key={id} className={id === "player" ? "me" : ""}><b>{n(i + 1)}</b><Portrait look={lookOf(id)} /><span>{nameOf(lookOf(id))}<time>{seconds === null ? t.dnf : n(clock(seconds))}</time></span></li>)}</ol>}
           <p>
             {r.seconds !== null && <>{t.time} {n(clock(r.seconds))}{r.record && <strong> · {t.newBest}</strong>}<br /></>}
             {r.outcome === "busted" ? fineText(r.change, l) : r.outcome === "finished" ? (won ? `${t.prize}: ${rupees(r.change, l)}` : t.tryTop3) : r.outcome === "drowned" ? t.drownedWhy[r.edge] : t[`${r.outcome}Why`]}

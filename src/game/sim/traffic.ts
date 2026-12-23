@@ -8,16 +8,19 @@ const SIZE: Record<VehicleKind, { w: number; l: number }> = {
   tractor: { w: 1.9, l: 4 }, cow: { w: 1.1, l: 2.2 }, pedestrian: { w: 0.6, l: 0.6 },
 };
 const MIX: VehicleKind[] = ["micro", "taxi", "truck", "bus", "tempo", "microbus", "coach", "taxi", "jeep", "micro", "tractor", "bus", "truck"];
+const LANES = [0.25, 0.72], SINGLE = 0.54; // lane centres, as fractions of half the road
+const CRUISE = 13, OVERTAKE = 4; // m/s, and the extra while out in the middle
+const WARN = 50, SWERVE = 120; // ticks of indicating, then of moving across
 const CLEAR = 85; // metres around the player where nothing may appear
 
 /** Fill the whole route at the start; vehicles then circulate, so none pop into view. */
 export function placeTraffic(state: RaceState) {
   const end = state.map.length + 300;
   let id = 1;
-  const add = (kind: VehicleKind, z: number, x: number, speed: number) => state.vehicles.push({ id: id++, kind, z, x, speed, ...SIZE[kind] });
+  const add = (kind: VehicleKind, z: number, x: number, speed: number) => state.vehicles.push({ id: id++, kind, z, x, speed, ...SIZE[kind], from: undefined, aim: undefined, turn: undefined, wait: undefined });
   const half = halfOf(state.map), { mix, gap, cows } = state.map.traffic ?? { mix: MIX, gap: 1, cows: 1 }, spread = RULES[state.level].spread * gap, herd = RULES[state.level].spread / cows;
   // Two lanes each way on a highway, one on a city street.
-  const lane = () => (half >= 6 ? half * (next(state) < 0.5 ? 0.25 : 0.72) : half * 0.54);
+  const lane = () => (half >= 6 ? half * LANES[next(state) < 0.5 ? 0 : 1] : half * SINGLE);
   const pick = () => mix[Math.floor(next(state) * mix.length)];
   // Traffic keeps left, so the right-hand lane is oncoming.
   for (let z = 190; z < end; z += spread * (130 + next(state) * 120)) add(pick(), z, -lane(), 13);
@@ -32,10 +35,52 @@ export function stepTraffic(state: RaceState) {
   for (const v of state.vehicles) {
     if (v.kind === "pedestrian") { dodge(state, v); continue; }
     if (inTheWay(state, v)) continue;
+    if (v.speed) changeLane(state, v);
     v.z += v.speed * DT;
     if (v.speed > 0 && v.z > end && Math.abs(pz) > CLEAR) v.z = 0;
     else if (v.speed < 0 && v.z < 0 && Math.abs(end - pz) > CLEAR) v.z = end;
   }
+}
+
+/** Drivers wander between the lanes on their own side; where there is only one, they pull out to the middle for a while. */
+function changeLane(state: RaceState, v: Vehicle) {
+  if (v.aim === undefined && v.wait !== undefined && --v.wait > 0) return;
+  const half = halfOf(state.map), side = v.speed > 0 ? -1 : 1, wide = half >= 6;
+  const lanes = wide ? LANES.map((f) => side * half * f) : [side * half * SINGLE, 0];
+  if (v.aim === undefined) {
+    if (v.wait === undefined) { v.wait = 120 + Math.floor(next(state) * 480); return; }
+    const aim = Math.abs(v.x - lanes[0]) < Math.abs(v.x - lanes[1]) ? lanes[1] : lanes[0];
+    if (roomFor(state, v, aim)) Object.assign(v, { from: v.x, aim, turn: -WARN });
+    else v.wait = 30;
+    return;
+  }
+  const aim = v.aim, from = v.from!, out = aim === lanes[1];
+  const stop = (wait: number) => { v.wait = wait; v.aim = v.from = v.turn = undefined; };
+  if (v.turn! < 0) {
+    if (++v.turn! === 0 && !roomFor(state, v, aim)) stop(60);
+    return;
+  }
+  // Someone slipped alongside: hold still until they are past.
+  if (state.riders.some((r) => r.mode !== "finished" && Math.abs(r.z - v.z) < v.l / 2 + 1.5 && inPath(v, aim, r.x, 0.6))) return;
+  const t = ++v.turn! / SWERVE, k = t * t * (3 - 2 * t);
+  v.x = from + (aim - from) * k;
+  if (!wide) v.speed = -side * (CRUISE + OVERTAKE * (out ? k : 1 - k));
+  if (t >= 1) { v.x = aim; stop(!wide && out ? 90 + Math.floor(next(state) * 90) : 240 + Math.floor(next(state) * 480)); }
+}
+
+/** Whether something at x, reaching this far to each side, lies where the vehicle is about to go. */
+function inPath(v: Vehicle, aim: number, x: number, reach: number) {
+  const d = Math.sign(aim - v.x), edge = Math.abs(aim - v.x) + v.w / 2 + reach, off = (x - v.x) * d;
+  return off > 0 && off < edge;
+}
+/** Room to change lanes: nobody will be alongside, or be met there, before the move is over. */
+function roomFor(state: RaceState, v: Vehicle, aim: number) {
+  const meets = (z: number, speed: number, reach: number, seconds: number) => {
+    const gap = z - v.z, later = gap + (speed - v.speed) * seconds;
+    return Math.min(gap, later) < reach && Math.max(gap, later) > -reach;
+  };
+  return !state.riders.some((r) => r.mode !== "finished" && inPath(v, aim, r.x, 0.6) && meets(r.z, r.speed, v.l / 2 + 4, 3))
+    && !state.vehicles.some((o) => o !== v && o.kind !== "pedestrian" && (inPath(v, aim, o.x, o.w / 2 + 0.2) || (o.aim !== undefined && inPath(v, aim, o.aim, o.w / 2 + 0.2))) && meets(o.z, o.speed, (v.l + o.l) / 2 + 4, 7));
 }
 
 /** Drivers stop for a fallen rider or bike just ahead, and hang back behind the player setting off. */

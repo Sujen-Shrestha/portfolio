@@ -10,7 +10,9 @@ import { loadAssets, loadPlace } from "../load";
 import { createLoop } from "../loop";
 import { createScene, type Scene } from "../render/scene";
 import { loadSave, raceSeconds, settle, writeSave, type Save } from "../save";
+import { OUTRO } from "../render/outro";
 import { createRace, position, step } from "../sim/race";
+import { createForecast } from "../sim/standings";
 import type { RaceState } from "../sim/types";
 import { Hud } from "./Hud";
 import { readHud, type HudData } from "./readHud";
@@ -26,6 +28,7 @@ import { track } from "../../analytics";
 
 type Screen = "loading" | "failed" | "menu" | "maps" | "settings" | "place" | "racing" | "paused" | "over";
 const LINGER = 110; // ticks of aftermath before the results
+const FAREWELL = OUTRO + 20; // the same after finishing, while the camera pulls back
 const PLACE_MS = 1300; // long enough to enjoy the painting
 
 export default function Game({ active }: { active: boolean }) {
@@ -38,6 +41,7 @@ export default function Game({ active }: { active: boolean }) {
   const [progress, setProgress] = useState(0);
   const [{ save, persistent }, setSaved] = useState(loadSave);
   const [result, setResult] = useState<Result | null>(null);
+  const forecast = useRef<ReturnType<typeof createForecast> | null>(null); // everyone else's times, once the player is home
   const audio = useRef<ReturnType<typeof createAudio> | null>(null);
   const alive = useRef(true), focused = useRef(active), saveRef = useRef(save);
   const [full, setFull] = useState(false);
@@ -56,6 +60,12 @@ export default function Game({ active }: { active: boolean }) {
     loadAssets(setProgress, saveRef.current.language).then(() => setScreen("menu"), () => setScreen("failed"));
   }, []);
   useEffect(load, [load]);
+
+  const showResult = useCallback(() => {
+    const table = forecast.current?.finish();
+    if (table) setResult((r) => r && { ...r, table });
+    setScreen("over");
+  }, []);
 
   // Engine lifetime: everything started here is stopped when the window closes.
   useEffect(() => {
@@ -79,15 +89,19 @@ export default function Game({ active }: { active: boolean }) {
         const s = race.current!;
         step(s, { player: kb.read(!!s.riders[0].weapon) });
         sc.notice(s);
-        if (s.tick % 6 === 0) setHud(readHud(s, saveRef.current.language));
+        const home = s.riders[0].mode === "finished";
+        if (s.tick % 6 === 0 && !home) setHud(readHud(s, saveRef.current.language));
         after = s.phase === "over" ? after + 1 : 0;
         au.update(s);
-        if (after === LINGER) setScreen("over");
+        if (after > 1 && home) forecast.current?.advance(24);
+        if (after === (home ? FAREWELL : LINGER)) showResult();
         // Bank the result at the line; only the results screen waits.
         if (after !== 1) return;
         const before = saveRef.current, next = settle(before, s), done = readResult(s, before, next);
         keep(next);
         setResult(done);
+        forecast.current = home ? createForecast(s) : null;
+        if (home) setHud(null); // nothing left to steer: clear the view
         if (done.outcome === "busted") track("game_busted", { map: s.map.id });
         else track("game_race_finished", { map: s.map.id, outcome: done.outcome, position: position(s, "player"), seconds: raceSeconds(s) });
       },
@@ -104,9 +118,13 @@ export default function Game({ active }: { active: boolean }) {
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => { lp.stop(); kb.dispose(); ro.disconnect(); sc.dispose(); au.dispose(); race.current = null; alive.current = false; };
-  }, [keep]);
+  }, [keep, showResult]);
 
-  const pause = useCallback(() => { keys.current?.clear(); if (now.current === "racing") setScreen(race.current?.phase === "over" ? "over" : "paused"); }, []);
+  const pause = useCallback(() => {
+    keys.current?.clear();
+    if (now.current !== "racing") return;
+    if (race.current?.phase === "over") showResult(); else setScreen("paused");
+  }, [showResult]);
 
   /** Put the keyboard where it is useful: the bike while riding, otherwise the main button. */
   const takeFocus = useCallback(() => {

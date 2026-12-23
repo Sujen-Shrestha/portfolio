@@ -59,7 +59,11 @@ export type Rider = {
 };
 
 export type VehicleKind = "microbus" | "micro" | "bus" | "coach" | "jeep" | "truck" | "tempo" | "taxi" | "tractor" | "cow" | "pedestrian";
-export type Vehicle = { id: number; kind: VehicleKind; z: number; x: number; speed: number; w: number; l: number };
+export type Vehicle = { id: number; kind: VehicleKind; z: number; x: number; speed: number; w: number; l: number;
+  /** Changing lanes: from where, to where, and ticks into the move; below zero it is still only indicating. */
+  from?: number; aim?: number; turn?: number;
+  /** Ticks until the driver next thinks of changing lanes. */
+  wait?: number };
 
 export type SimEvent = {
   type: "hit" | "steal" | "crash" | "jump" | "heat" | "busted" | "roadblock" | "finish" | "splash" | "bump" | "cheer" | "start" | "stall" | "lead" | "lostlead" | "alarm" | "trample" | "nearmiss";
