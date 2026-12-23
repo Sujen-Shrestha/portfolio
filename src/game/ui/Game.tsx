@@ -9,7 +9,7 @@ import { createAudio } from "../audio/audio";
 import { loadAssets, loadPlace } from "../load";
 import { createLoop } from "../loop";
 import { createScene, type Scene } from "../render/scene";
-import { loadSave, raceSeconds, settle, writeSave, type Sound } from "../save";
+import { loadSave, raceSeconds, settle, writeSave, type Save } from "../save";
 import { createRace, position, step } from "../sim/race";
 import type { RaceState } from "../sim/types";
 import { Hud } from "./Hud";
@@ -17,10 +17,11 @@ import { readHud, type HudData } from "./readHud";
 import { Loading, PlaceLoading } from "./Loading";
 import { Menu } from "./Menu";
 import { Paused, Sheet } from "./Overlays";
+import { Settings } from "./Settings";
 import { readResult, Results, type Result } from "./Results";
 import { track } from "../../analytics";
 
-type Screen = "loading" | "failed" | "menu" | "place" | "racing" | "paused" | "over";
+type Screen = "loading" | "failed" | "menu" | "settings" | "place" | "racing" | "paused" | "over";
 const LINGER = 110; // ticks of aftermath before the results
 const PLACE_MS = 1300; // long enough to enjoy the painting
 
@@ -37,7 +38,7 @@ export default function Game({ active }: { active: boolean }) {
   const audio = useRef<ReturnType<typeof createAudio> | null>(null);
   const alive = useRef(true), focused = useRef(active), saveRef = useRef(save);
   const [full, setFull] = useState(false);
-  const now = useRef(screen);
+  const now = useRef(screen), back = useRef<"menu" | "paused">("menu"); // where settings was opened from
   now.current = screen;
   focused.current = active;
   saveRef.current = save;
@@ -61,6 +62,7 @@ export default function Game({ active }: { active: boolean }) {
     const kb = (keys.current = createKeyboard(el, () => now.current === "racing" || now.current === "place"));
     const au = (audio.current = createAudio());
     au.setSound(saveRef.current.sound);
+    au.setLanguage(saveRef.current.language);
     alive.current = true;
     let quality = 1, after = 0, bars = 0;
 
@@ -137,10 +139,11 @@ export default function Game({ active }: { active: boolean }) {
     const key = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") return void setTimeout(pause); // once search is open
       if (e.code === "KeyF" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) { e.preventDefault(); return fullscreen(); }
-      if (e.key !== "Escape" || (now.current !== "racing" && now.current !== "paused" && now.current !== "over")) return;
+      if (e.key !== "Escape" || (now.current !== "racing" && now.current !== "paused" && now.current !== "over" && now.current !== "settings")) return;
       e.preventDefault();
       e.stopPropagation();
       if (now.current === "racing") pause();
+      else if (now.current === "settings") setScreen(back.current);
       else setScreen(now.current === "paused" ? "racing" : "menu");
     };
     el.addEventListener("focusout", out);
@@ -187,7 +190,13 @@ export default function Game({ active }: { active: boolean }) {
     track("game_race_started", { map: POKHARA.id, level: saveRef.current.level });
     setScreen(focused.current && document.hasFocus() ? "racing" : "paused");
   };
-  const setSound = (sound: Sound) => { audio.current?.setSound(sound); keep({ ...save, sound }); };
+  const change = (part: Partial<Save>) => {
+    const next = { ...save, ...part };
+    audio.current?.setSound(next.sound);
+    audio.current?.setLanguage(next.language);
+    keep(next);
+  };
+  const settings = (from: typeof back.current) => { back.current = from; setScreen("settings"); };
 
   return (
     <div className="sadak" ref={root} tabIndex={-1} data-state={screen}>
@@ -196,9 +205,10 @@ export default function Game({ active }: { active: boolean }) {
       
       {screen === "loading" && <Loading progress={progress} />}
       {screen === "failed" && <Sheet title="Couldn't load the game art" nepali="ओहो!"><button className="sr-btn hot" onClick={load}>Retry</button></Sheet>}
-      {screen === "menu" && <Menu save={save} persistent={persistent} onPlay={play} onSound={setSound} onLevel={(level) => keep({ ...save, level })} />}
+      {screen === "menu" && <Menu save={save} persistent={persistent} onPlay={play} onSettings={() => settings("menu")} />}
+      {screen === "settings" && <Settings save={save} persistent={persistent} midRace={back.current === "paused"} onChange={change} onBack={() => setScreen(back.current)} />}
       {screen === "place" && <PlaceLoading map={POKHARA} progress={progress} />}
-      {screen === "paused" && <Paused sound={save.sound} onSound={setSound} onResume={() => setScreen("racing")} onRestart={begin} onQuit={() => setScreen("menu")} />}
+      {screen === "paused" && <Paused onResume={() => setScreen("racing")} onRestart={begin} onSettings={() => settings("paused")} onQuit={() => setScreen("menu")} />}
       {screen === "over" && result && <Results r={result} save={save} persistent={persistent} onAgain={begin} onMenu={() => setScreen("menu")} />}
       {document.fullscreenEnabled && <button className="sr-corner" onMouseDown={(e) => e.preventDefault()} onClick={fullscreen} aria-label={full ? "Exit full screen" : "Full screen"} title={full ? "Exit full screen (F)" : "Full screen (F)"}>{full ? "✕" : "⛶"}</button>}
     </div>

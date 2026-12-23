@@ -9,12 +9,15 @@
 .sr-btn:focus-visible { outline: 3px solid #7fe3ff; outline-offset: 2px; }
 .sr-btn.hot { background: var(--hot); color: var(--ink); }
 .sr-sheet { position: absolute; inset: 0; display: grid; place-items: center; padding: 8px; background: rgba(26, 10, 46, .55); overflow: auto; }
-.sr-card { background: linear-gradient(#4b2378, #2e1552); border: 3px solid var(--ink); outline: 3px solid var(--hot); outline-offset: -8px; border-radius: 16px; padding: clamp(12px, 4.5cqh, 34px) clamp(18px, 5cqw, 44px); text-align: center; box-shadow: 0 10px 0 rgba(20, 8, 36, .6); max-width: 560px; }
+.sr-card { background: linear-gradient(#4b2378, #2e1552); border: 3px solid var(--ink); outline: 3px solid var(--hot); outline-offset: -8px; border-radius: 16px; padding: clamp(12px, 4.5cqh, 34px) clamp(18px, 5cqw, 44px); text-align: center; box-shadow: 0 10px 0 rgba(20, 8, 36, .6); max-width: 640px; }
 .sr-card h2 { margin: 0 0 .35em; font: 400 clamp(24px, 9cqh, 58px)/1.05 "Yatra One", sans-serif; color: var(--hot); text-shadow: 0 3px 0 var(--ink); }
 .sr-card h2 small { display: block; font-size: .42em; color: #fff4e2; }
 .sr-card p { margin: 0 0 14px; }
 .sr-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
-.sr-options { display: flex; gap: 8px 22px; justify-content: center; flex-wrap: wrap; margin-top: 12px; } .sr-card .sr-switches { margin-top: 14px; }
+.sr-settings .sr-sheet { place-items: safe center center; } .sr-settings .sr-card { width: min(640px, 100%); max-width: none; box-sizing: border-box; }
+.sr-row { display: grid; grid-template-columns: 1fr auto; gap: 6px 18px; align-items: center; padding: clamp(6px, 2cqh, 14px) 0; border-top: 2px solid rgba(255, 244, 226, .14); text-align: left; } .sr-row .sr-switches { justify-content: flex-end; }
+.sr-row h3 { margin: 0; font: 400 clamp(15px, 3.2cqh, 20px)/1.2 "Yatra One", sans-serif; } .sr-row small { display: block; font: 500 12px/1.4 "IBM Plex Sans Variable", system-ui, sans-serif; opacity: .85; } .sr-settings .sr-actions { margin-top: 12px; }
+.sr-card .sr-credit { margin: 14px 0 0; font-size: 11px; opacity: .85; } .sr-credit a { color: inherit; } .sr-credit a:focus-visible { outline: 3px solid #7fe3ff; }
 .sr-switches { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
 .sr-switch { font: 400 clamp(13px, 2.7cqh, 17px)/1.2 "Yatra One", sans-serif; color: #fff4e2; background: rgba(26, 15, 43, .72); border: 2px solid #8a63b5; border-radius: 999px; padding: .4em .95em .34em; cursor: pointer; } .sr-switch:hover { border-color: var(--hot); }
 .sr-switch[aria-pressed="true"] { background: var(--hot); border-color: var(--ink); color: var(--ink); } .sr-switch:focus-visible { outline: 3px solid #7fe3ff; outline-offset: 2px; }
@@ -73,5 +76,6 @@
 
 @container (max-width: 1100px) { .sr-menu .sr-keys { grid-template-columns: repeat(4, auto); } }
 @container (max-width: 700px) { .sr-menu .sr-keys { grid-template-columns: repeat(3, auto); } }
-@container (max-height: 330px) { .sadak .sr-keys, .sr-site, .sr-place p small, .sr-foe, .sr-options, .sr-foot-help small, .sr-mirror, .sr-top, .sr-sign small, .sr-menu .sr-purse { display: none; } .sr-foot { padding-bottom: 8px; } .sr-card { padding: 10px 18px 14px; } .sr-card h2 { margin-bottom: 6px; } .sr-actions { gap: 6px; flex-wrap: nowrap; } .sr-btn { padding: .45em .7em .4em; white-space: nowrap; } }
+@container (max-width: 560px) { .sr-row { grid-template-columns: 1fr; } .sr-row .sr-switches { justify-content: flex-start; } }
+@container (max-height: 330px) { .sadak .sr-keys, .sr-site, .sr-place p small, .sr-foe, .sr-foot-help small, .sr-mirror, .sr-top, .sr-sign small, .sr-menu .sr-purse { display: none; } .sr-foot { padding-bottom: 8px; } .sr-card { padding: 10px 18px 14px; } .sr-card h2 { margin-bottom: 6px; } .sr-actions { gap: 6px; flex-wrap: nowrap; } .sr-btn { padding: .45em .7em .4em; white-space: nowrap; } }
 @media (prefers-reduced-motion: reduce) { .sadak * { animation: none !important; transition: none !important; } }

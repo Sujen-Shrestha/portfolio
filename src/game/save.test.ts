@@ -11,7 +11,7 @@ const memory = (init?: string) => {
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) } as unknown as Storage;
 };
 const blocked = { getItem() { throw new Error("denied"); }, setItem() { throw new Error("denied"); } } as unknown as Storage;
-const fresh: Save = { version: 1, money: 0, best: {}, sound: { voice: true, effects: true, music: true }, level: "normal" };
+const fresh: Save = { version: 1, money: 0, best: {}, sound: { voice: true, effects: true, music: true }, level: "normal", language: "ne" };
 
 function result(place: number, seconds = 150) {
   const s = createRace({ map: POKHARA, seed: 1, playerBike: BIKES.commuter });
@@ -41,15 +41,15 @@ test("best time improves only when faster, and only on a finish", () => {
 });
 test("a save survives a round trip", () => {
   const st = memory();
-  expect(writeSave({ ...fresh, money: 900, level: "easy", sound: { voice: false, effects: true, music: false } }, st)).toBe(true);
-  expect(loadSave(st)).toEqual({ save: { ...fresh, money: 900, level: "easy", sound: { voice: false, effects: true, music: false } }, persistent: true });
+  expect(writeSave({ ...fresh, money: 900, level: "easy", language: "en", sound: { voice: false, effects: true, music: false } }, st)).toBe(true);
+  expect(loadSave(st)).toEqual({ save: { ...fresh, money: 900, level: "easy", language: "en", sound: { voice: false, effects: true, music: false } }, persistent: true });
 });
 test("blocked storage still gives a playable save", () => {
   expect(loadSave(blocked)).toEqual({ save: fresh, persistent: false });
   expect(writeSave(fresh, blocked)).toBe(false);
 });
 test("damaged saves reset instead of crashing", () => {
-  for (const bad of ["{oops", "null", "[]", '"hi"', '{"version":1,"money":"lots","best":7,"sound":3,"level":"silly"}', '{"version":1,"money":-5,"best":{"pokhara":"x"}}']) {
+  for (const bad of ["{oops", "null", "[]", '"hi"', '{"version":1,"money":"lots","best":7,"sound":3,"level":"silly","language":"fr"}', '{"version":1,"money":-5,"best":{"pokhara":"x"}}']) {
     expect(loadSave(memory(bad)), bad).toEqual({ save: fresh, persistent: true });
   }
 });
@@ -75,4 +75,7 @@ test("each difficulty keeps its own best time", () => {
   const after = settle({ ...fresh, best: { "pokhara-tour": 150 } }, s);
   expect(after.best["pokhara-tour"]).toBe(150);
   expect(after.best[bestKey(s.map, "easy")]).toBe(120);
+});
+test("a save from before languages were added speaks Nepali", () => {
+  expect(loadSave(memory('{"version":1,"money":5,"best":{}}')).save.language).toBe("ne");
 });

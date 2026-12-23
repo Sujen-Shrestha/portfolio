@@ -29,6 +29,8 @@ export type Rider = {
   signal: -1 | 0 | 1;
   signalAge: number;
   signalHold: number;
+  /** Ticks the brake light stays on; topped up while braking. */
+  braking: number;
   mode: "riding" | "crashed" | "finished" | "busted" | "wrecked";
   modeTicks: number;
   /** Ticks of protection left after remounting. */

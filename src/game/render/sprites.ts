@@ -17,6 +17,10 @@ export function lookOf(id: string): string {
   return RIVALS[Number(id.split("-")[1])].look;
 }
 
+/** Height of each bike's tail lamp in the drawings, in metres. */
+const LAMPS: Record<string, number> = { player: 0.71, police: 0.64, chiya: 0.62, thule: 0.65, baje: 0.65, momo: 0.62, yeti: 0.77, hero: 0.72, dai: 0.72 };
+export const lampHeight = (r: Rider) => LAMPS[lookOf(r.id)];
+
 /** Radians between one drawn lean and the next. */
 export const LEAN_STEP = 0.24;
 const leaning = (r: Rider) => Math.max(-1, Math.min(1, r.lean)) * 2;

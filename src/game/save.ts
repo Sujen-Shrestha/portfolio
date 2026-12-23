@@ -2,15 +2,18 @@ import { LEVELS, type Difficulty } from "./data/difficulty";
 import { position } from "./sim/race";
 import { COUNTDOWN, TICKS, type MapDef, type RaceState } from "./sim/types";
 
+/** The language riders and police shout in. */
+export const LANGUAGES = ["ne", "en"] as const;
+export type Language = (typeof LANGUAGES)[number];
 /** Which sounds are on. */
 export type Sound = { voice: boolean; effects: boolean; music: boolean };
 /** Money in rupees; best times in seconds by map id. */
-export type Save = { version: 1; money: number; best: Record<string, number>; sound: Sound; level: Difficulty };
+export type Save = { version: 1; money: number; best: Record<string, number>; sound: Sound; level: Difficulty; language: Language };
 
 const KEY = "sadak-raja:save";
 export const PRIZES = [5000, 3000, 1500];
 export const FINE = 1000;
-const blank = (): Save => ({ version: 1, money: 0, best: {}, sound: { voice: true, effects: true, music: true }, level: "normal" });
+const blank = (): Save => ({ version: 1, money: 0, best: {}, sound: { voice: true, effects: true, music: true }, level: "normal", language: "ne" });
 /** Easy and hard races keep their own best times. */
 export const bestKey = (map: MapDef, level: Difficulty) => (level === "normal" ? map.course : `${map.course}:${level}`);
 /** Saves from before sounds were split hold a single mute switch. */
@@ -39,7 +42,7 @@ export function loadSave(storage?: Storage): { save: Save; persistent: boolean }
     const v = read(storage);
     if (newer(v)) return { save: blank(), persistent: false };
     const best = v?.best && typeof v.best === "object" ? Object.entries(v.best).filter(([, t]) => amount(t)) : [];
-    return { save: { version: 1, money: amount(v?.money) ? v.money : 0, best: Object.fromEntries(best), sound: readSound(v), level: LEVELS.find((l) => l === v?.level) ?? "normal" }, persistent: true };
+    return { save: { version: 1, money: amount(v?.money) ? v.money : 0, best: Object.fromEntries(best), sound: readSound(v), level: LEVELS.find((l) => l === v?.level) ?? "normal", language: LANGUAGES.find((l) => l === v?.language) ?? "ne" }, persistent: true };
   } catch { return { save: blank(), persistent: false }; }
 }
 

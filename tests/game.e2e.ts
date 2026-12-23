@@ -164,13 +164,30 @@ test("Play shows Pokhara's own painting for at least 1.2 s before the race", asy
   expect(Date.now() - t).toBeGreaterThan(1200);
 });
 
+const settings = (page: Page) => game(page).getByRole("button", { name: "Settings" }).click();
 const toggle = (page: Page, name: string) => game(page).getByRole("button", { name, exact: false });
-test("voices, effects and music switch off separately, and that and the difficulty are remembered", async ({ page }) => {
+test("the settings page switches sounds separately and remembers them, the difficulty and the language", async ({ page }) => {
   await open(page);
-  await toggle(page, "Music").click();
-  await toggle(page, "Easy").click();
+  await expect(toggle(page, "Music")).toHaveCount(0); // settings have a page of their own
+  await settings(page);
+  await expect(game(page)).toHaveAttribute("data-state", "settings");
+  for (const name of ["Music", "Easy", "English"]) await toggle(page, name).click();
   await open(page);
-  for (const [name, on] of [["Voices", "true"], ["Effects", "true"], ["Music", "false"], ["Easy", "true"], ["Normal", "false"]]) await expect(toggle(page, name)).toHaveAttribute("aria-pressed", on);
+  await settings(page);
+  for (const [name, on] of [["Voices", "true"], ["Effects", "true"], ["Music", "false"], ["Easy", "true"], ["Normal", "false"], ["English", "true"], ["Nepali", "false"]]) await expect(toggle(page, name)).toHaveAttribute("aria-pressed", on);
+  await page.keyboard.press("Escape");
+  await expect(game(page)).toHaveAttribute("data-state", "menu");
+});
+
+test("only the chosen language's voices are fetched, and changing it fetches the other", async ({ page }) => {
+  const got: string[] = [];
+  page.on("request", (r) => { const m = r.url().match(/voices-(ne|en)[^/]*\.mp3$/); if (m) got.push(m[1]); });
+  await race(page);
+  await expect.poll(() => got).toEqual(["ne"]);
+  await page.keyboard.press("Escape");
+  await settings(page);
+  await toggle(page, "English").click();
+  await expect.poll(() => got).toEqual(["ne", "en"]);
 });
 
 test("each sound switch silences its own sounds", async ({ page }) => {
@@ -322,9 +339,13 @@ test("Enter in another window cannot restart a background race", async ({ page }
 test("sounds can be switched off from the pause screen", async ({ page }) => {
   await race(page);
   await page.keyboard.press("Escape");
+  await settings(page);
   await toggle(page, "Effects").click();
   await expect(toggle(page, "Effects")).toHaveAttribute("aria-pressed", "false");
+  await game(page).getByRole("button", { name: "Back" }).click();
   await expect(game(page)).toHaveAttribute("data-state", "paused");
+  await page.keyboard.press("Escape");
+  await expect(game(page)).toHaveAttribute("data-state", "racing");
 });
 
 test("riding into the lake ends the race in the water", async ({ page }) => {
@@ -408,11 +429,36 @@ test("the indicator on the handlebar winks on the side you turn to", async ({ pa
   await page.keyboard.up("d");
 });
 
-test("the Nepali voices load and decode", async ({ page }) => {
+for (const language of ["ne", "en"]) test(`the ${language} voices load, decode and cover every line`, async ({ page }) => {
   await page.goto("/");
-  const seconds = await page.evaluate(async () => {
-    const url = "/src/game/assets/voices.mp3";
-    return (await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await (await fetch(url)).arrayBuffer())).duration;
+  const [seconds, needed] = await page.evaluate(async (l) => {
+    const marks = (await (await fetch(`/src/game/assets/voices-${l}.json`)).json()) as Record<string, [number, number][]>;
+    const sound = await (await fetch(`/src/game/assets/voices-${l}.mp3`)).arrayBuffer();
+    return [(await new OfflineAudioContext(1, 1, 44100).decodeAudioData(sound)).duration, Math.max(...Object.values(marks).flat().map(([at, len]) => at + len))];
+  }, language);
+  expect(needed).toBeGreaterThan(15);
+  expect(seconds).toBeGreaterThanOrEqual(needed);
+});
+
+test("the brake light glows red on the bike while braking", async ({ page }) => {
+  await page.goto("/");
+  const red = await page.evaluate(async () => {
+    const at = (p: string) => import(/* @vite-ignore */ p);
+    const [{ createScene }, { loadAssets }, { ride, scripted }] = await Promise.all([at("/src/game/render/scene.ts"), at("/src/game/load.ts"), at("/src/game/sim/testkit.ts")]);
+    await loadAssets(() => {});
+    const shot = (braking: number) => {
+      const s = ride(3, scripted, 4), cv = document.createElement("canvas"), sc = createScene(cv, { reducedMotion: true });
+      s.riders.length = 1;
+      s.vehicles.length = 0;
+      Object.assign(s.riders[0], { mode: "riding", braking, signal: 0, attack: null, lean: 0, safeTicks: 0, y: 0 });
+      sc.resize(900, 600, 1);
+      sc.draw(s, 1);
+      const d = cv.getContext("2d")!.getImageData(0, 0, 900, 600).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] > 235 && d[i + 1] < 90 && d[i + 2] < 80) n++;
+      return n;
+    };
+    return { off: shot(0), on: shot(8) };
   });
-  expect(seconds).toBeGreaterThan(15);
+  expect(red.on).toBeGreaterThan(red.off + 100);
 });

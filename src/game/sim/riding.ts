@@ -17,6 +17,8 @@ const SAFE_TICKS = 90;
 
 /** Whether the indicator bulb is on right now. */
 export const signalLit = (r: Rider) => r.signal !== 0 && r.signalAge % 34 < 18;
+/** Whether the brake light is on right now. */
+export const brakeLit = (r: Rider) => r.mode === "riding" && r.braking > 0;
 function indicate(r: Rider, steer: number) {
   const side = Math.abs(steer) > (r.kind === "player" ? 0.2 : 0.6) ? (Math.sign(steer) as -1 | 1) : 0;
   if (side && side !== r.signal) Object.assign(r, { signal: side, signalAge: 0 });
@@ -106,6 +108,7 @@ export function stepRider(state: RaceState, r: Rider, input: Input) {
     const steer = Math.max(-1, Math.min(1, input.steer));
     r.lean += (steer - r.lean) * 0.2;
     indicate(r, steer);
+    r.braking = input.brake ? 8 : Math.max(0, r.braking - 1); // held briefly, so a tap still shows
     if (r.y < 0.1) {
       const offroad = Math.abs(r.x) > halfOf(state.map) && r.kind !== "police"; // officers know the verge
       const here = sample(state.map, r.z);

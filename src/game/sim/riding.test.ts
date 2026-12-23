@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { createRace, step } from "./race";
-import { signalLit } from "./riding";
+import { brakeLit, signalLit } from "./riding";
 import { sample } from "./track";
 import { POKHARA } from "../data/pokhara";
 import { BIKES } from "../data/bikes";
@@ -155,4 +155,25 @@ test("the indicator on the side you turn to blinks, then cancels itself", () => 
   run(s, 90, gas);
   expect(p.signal).toBe(0);
   expect(signalLit(p)).toBe(false);
+});
+
+test("the brake light comes on with the brake and goes out soon after it is let go", () => {
+  const s = start(mapOf(flat(400))), p = s.riders[0];
+  run(s, 120, gas);
+  expect(brakeLit(p)).toBe(false);
+  run(s, 1, { ...idle, brake: true });
+  expect(brakeLit(p)).toBe(true);
+  run(s, 30, { ...idle, brake: true });
+  expect(brakeLit(p)).toBe(true);
+  run(s, 20, gas);
+  expect(brakeLit(p)).toBe(false);
+});
+test("coasting does not light the brake light, and neither does a bike lying on the road", () => {
+  const s = start(mapOf(flat(400))), p = s.riders[0];
+  run(s, 120, gas);
+  run(s, 30, idle);
+  expect(brakeLit(p)).toBe(false);
+  run(s, 1, { ...idle, brake: true });
+  p.mode = "crashed";
+  expect(brakeLit(p)).toBe(false);
 });

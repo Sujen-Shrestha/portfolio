@@ -1,6 +1,6 @@
 import { COUNTDOWN, type RaceState, type SimEvent } from "../sim/types";
 
-/** Spoken lines, recorded in assets/voices.mp3 by tools/voices/build.py. */
+/** Spoken lines, recorded in assets/voices-<language>.mp3 by tools/voices/build.py. */
 export const LINES = ["mama", "mamarun", "stop", "caught", "ouch", "ammai", "phew", "hurray", "yes", "taunt", "taunt2", "mine", "first", "nostart", "help", "three", "two", "one", "go", "lakeside", "chowk"] as const;
 export type Line = (typeof LINES)[number];
 export type Cue = { line: Line; vol: number };

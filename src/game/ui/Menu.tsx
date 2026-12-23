@@ -1,12 +1,12 @@
 import { ART } from "../load";
 import { POKHARA } from "../data/pokhara";
-import { LEVELS, RULES, type Difficulty } from "../data/difficulty";
-import { bestKey, rupees, type Save, type Sound } from "../save";
-import { Controls, SoundSwitches } from "./Overlays";
+import { RULES } from "../data/difficulty";
+import { bestKey, rupees, type Save } from "../save";
+import { Controls } from "./Overlays";
 
 export const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
 
-export function Menu({ save, persistent, onPlay, onSound, onLevel }: { save: Save; persistent: boolean; onPlay: () => void; onSound: (s: Sound) => void; onLevel: (l: Difficulty) => void }) {
+export function Menu({ save, persistent, onPlay, onSettings }: { save: Save; persistent: boolean; onPlay: () => void; onSettings: () => void }) {
   const best = save.best[bestKey(POKHARA, save.level)];
   return (
     <div className="sr-scene sr-menu">
@@ -15,14 +15,9 @@ export function Menu({ save, persistent, onPlay, onSound, onLevel }: { save: Sav
       <div className="sr-foot">
         <div className="sr-actions">
           <button className="sr-btn hot big" onClick={onPlay}>Play <span lang="ne">पोखरा</span></button>
+          <button className="sr-btn" onClick={onSettings}><span lang="ne">सेटिङ</span> Settings</button>
         </div>
-        <div className="sr-options">
-          <div className="sr-switches" role="group" aria-label="Difficulty">
-            {LEVELS.map((l) => <button key={l} className="sr-switch" aria-pressed={save.level === l} onClick={() => onLevel(l)}><span lang="ne">{RULES[l].nepali}</span> {RULES[l].name}</button>)}
-          </div>
-          <SoundSwitches sound={save.sound} onSound={onSound} />
-        </div>
-        <p className="sr-purse">{rupees(save.money)}{best !== undefined && <> · Best {clock(best)}</>}</p>
+        <p className="sr-purse">{RULES[save.level].name} · {rupees(save.money)}{best !== undefined && <> · Best {clock(best)}</>}</p>
         {!persistent && <p className="sr-note">Progress won't be saved in this browser</p>}
         <Controls />
       </div>

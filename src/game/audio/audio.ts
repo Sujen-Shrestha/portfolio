@@ -1,11 +1,15 @@
-import voicesUrl from "../assets/voices.mp3";
-import marks from "../assets/voices.json";
-import type { Sound } from "../save";
+import enUrl from "../assets/voices-en.mp3";
+import enMarks from "../assets/voices-en.json";
+import neUrl from "../assets/voices-ne.mp3";
+import neMarks from "../assets/voices-ne.json";
+import type { Language, Sound } from "../save";
 import { createCues, heard, type Line } from "./cues";
 import { heatLevel } from "../sim/police";
 import { signalLit, TUMBLE } from "../sim/riding";
 import { COUNTDOWN, halfOf, type RaceState } from "../sim/types";
 
+type Marks = Record<string, [number, number][]>;
+const VOICES: Record<Language, { url: string; marks: Marks }> = { ne: { url: neUrl, marks: neMarks as unknown as Marks }, en: { url: enUrl, marks: enMarks as unknown as Marks } };
 const BEAT = 60 / 110;
 const LEVEL = 0.55;
 // A madal phrase in sixteenths: D = low head, t = high head, - = rest.
@@ -18,8 +22,16 @@ export function createAudio() {
   let ctx: AudioContext | null = null, master: GainNode, voiceOut: GainNode, musicOut: GainNode, noise: AudioBuffer, on: Sound = { voice: true, effects: true, music: true };
   let engine: { a: OscillatorNode; b: OscillatorNode; g: GainNode; f: BiquadFilterNode }, wind: GainNode, siren: { o: OscillatorNode; g: GainNode };
   let nextNote = 0, count = 0, lastHorn = 0, lastPass = 0, lastSpeed = 0, wasBraking = false;
-  let voices: AudioBuffer | null = null, speaking = 0, bed: GainNode, tune: GainNode, water: GainNode, wasLit = false, lastGear = 0, lastMoo = 0, lastBell = 0;
-  const cues = createCues();
+  let language: Language = "ne", speaking = 0, bed: GainNode, tune: GainNode, water: GainNode, wasLit = false, lastGear = 0, lastMoo = 0, lastBell = 0;
+  const cues = createCues(), voices: Partial<Record<Language, AudioBuffer>> = {}, fetching = new Set<Language>();
+
+  /** Fetch the chosen language once. The race never waits for it; without voices the rest still plays. */
+  function loadVoices() {
+    const c = ctx, l = language;
+    if (!c || voices[l] || fetching.has(l)) return;
+    fetching.add(l);
+    fetch(VOICES[l].url).then((r) => r.arrayBuffer()).then((b) => c.decodeAudioData(b)).then((b) => { voices[l] = b; }).catch(() => {}).finally(() => fetching.delete(l));
+  }
   let rough: GainNode, pack: { o: OscillatorNode; g: GainNode };
 
   function build() {
@@ -34,8 +46,7 @@ export function createAudio() {
     bed.connect(master);
     tune = c.createGain();
     tune.connect(musicOut);
-    // The race never waits for the voices; without them the rest still plays.
-    fetch(voicesUrl).then((r) => r.arrayBuffer()).then((b) => c.decodeAudioData(b)).then((b) => { voices = b; }).catch(() => {});
+    loadVoices();
     noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
     const d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -105,10 +116,11 @@ export function createAudio() {
   const crank = (at: number) => { tone("square", 320, 90, 0.07, 0.12, at); for (let i = 0; i < 4; i++) tone("sawtooth", 95 - i * 9, 48, 0.07, 0.2, at + 0.05 + i * 0.075); };
   /** Play one take of a recorded line. */
   const speak = (line: Line, vol: number, at = ctx!.currentTime) => {
-    if (!on.voice || !voices || speaking >= 3) return;
-    const takes = (marks as unknown as Record<string, [number, number][]>)[line], [from, len] = takes[Math.floor(Math.random() * takes.length)];
+    const voice = voices[language];
+    if (!on.voice || !voice || speaking >= 3) return;
+    const takes = VOICES[language].marks[line], [from, len] = takes[Math.floor(Math.random() * takes.length)];
     const src = ctx!.createBufferSource(), g = ctx!.createGain(), echo = ctx!.createDelay(0.3), eg = ctx!.createGain();
-    src.buffer = voices; g.gain.value = vol * 1.5; echo.delayTime.value = 0.13; eg.gain.value = 0.2;
+    src.buffer = voice; g.gain.value = vol * 1.5; echo.delayTime.value = 0.13; eg.gain.value = 0.2;
     src.connect(g).connect(voiceOut); g.connect(echo).connect(eg).connect(voiceOut); // a little open air
     speaking++;
     src.onended = () => { speaking--; };
@@ -214,6 +226,8 @@ export function createAudio() {
       on = next;
       if (ctx) for (const [g, open] of [[master, on.effects], [voiceOut, on.voice], [musicOut, on.music]] as const) g.gain.setTargetAtTime(open ? LEVEL : 0, ctx.currentTime, 0.02);
     },
+    /** Shouts switch over as soon as the new language has loaded. */
+    setLanguage(next: Language) { language = next; loadVoices(); },
     dispose() { void ctx?.close(); ctx = null; },
   };
 }

@@ -1,19 +1,19 @@
 import { barriers } from "../sim/police";
 import { sample } from "../sim/track";
-import { signalLit, TUMBLE } from "../sim/riding";
+import { brakeLit, signalLit, TUMBLE } from "../sim/riding";
 import { DT, halfOf, SEG, type RaceState } from "../sim/types";
 import { createBackdrop } from "./backdrop";
 import { createEffects } from "./effects";
 import { project, type Camera } from "./project";
 import { DRAW, drawStrip, layRoad, type Slice } from "./road";
 import { groundAt, waterLevel } from "./terrain";
-import { bikeFrame, drawLandmark, drawSprite, LEAN_STEP, riderFlip, riderFrame, riderTilt, swingOf, vehicleFrame } from "./sprites";
+import { bikeFrame, drawLandmark, drawSprite, LEAN_STEP, lampHeight, riderFlip, riderFrame, riderTilt, swingOf, vehicleFrame } from "./sprites";
 
 const BEHIND = 4.7; // metres from camera to player
 const NO_MIRROR = new Set(["shop", "sign", "checkpost"]);
 const BIG = new Set(["stupa", "barahi", "falls", "museum", "temple", "viewpoint"]);
 
-type Item = { z: number; x: number; y: number; name: string; flip: boolean; shadow: number; turn?: number; signal?: { side: number; lean: number }; swing?: { side: number; power: number; arc: boolean } };
+type Item = { z: number; x: number; y: number; name: string; flip: boolean; shadow: number; turn?: number; lamps?: { side: number; brake: number; lean: number }; swing?: { side: number; power: number; arc: boolean } };
 
 export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: boolean }) {
   const c = canvas.getContext("2d", { alpha: false })!;
@@ -106,7 +106,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
       if (r.mode === "wrecked" && r.x < -(state.map.segments[Math.floor(r.z / SEG)]?.lake ?? 99)) continue; // under water
       // Blink while protected after remounting.
       if (r.safeTicks > 0 && Math.floor(state.tick / 5) % 2 && !opts.reducedMotion) continue;
-      add(r.id, { z: ahead(r.z, r.speed), x: r.x, y: r.y, name: riderFrame(r, state.tick), flip: r.mode === "crashed" && r.modeTicks >= TUMBLE ? false : riderFlip(r), shadow: 0.5, swing: swingOf(r), turn: riderTilt(r, state.tick), signal: r.mode === "riding" && signalLit(r) ? { side: r.signal, lean: r.lean } : undefined });
+      add(r.id, { z: ahead(r.z, r.speed), x: r.x, y: r.y, name: riderFrame(r, state.tick), flip: r.mode === "crashed" && r.modeTicks >= TUMBLE ? false : riderFlip(r), shadow: 0.5, swing: swingOf(r), turn: riderTilt(r, state.tick), lamps: r.mode === "riding" ? { side: signalLit(r) ? r.signal : 0, brake: brakeLit(r) ? lampHeight(r) : 0, lean: r.lean } : undefined });
     }
     const b = state.roadblock;
     if (b) for (const x of barriers(b.gapX, halfOf(state.map)).xs) add(null, { z: b.z, x, y: 0, name: "barrier", flip: false, shadow: 0.7 });
@@ -133,12 +133,20 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
     }
     if (BIG.has(it.name)) drawLandmark(c, it.name, q.sx, q.sy + (it.name === "barahi" ? 0 : 0.9 * q.scale), q.scale * 1.5, Math.min(1, n / 110));
     else drawSprite(c, it.name, q.sx, q.sy - it.y * q.scale, q.scale, it.flip, it.turn);
-    if (it.signal) { // the winking tail indicator, swung with the bike
-      const a = it.signal.lean * 2 * LEAN_STEP, lx = it.signal.side * 0.25, ly = 0.66;
-      const gx = q.sx + (lx * Math.cos(a) + ly * Math.sin(a)) * q.scale, gy = q.sy - (it.y + ly * Math.cos(a) - lx * Math.sin(a)) * q.scale, r = Math.max(2, q.scale * 0.24);
-      const g = c.createRadialGradient(gx, gy, 0, gx, gy, r);
-      g.addColorStop(0, "#fff3c4"); g.addColorStop(0.28, "#ffae1f"); g.addColorStop(1, "rgba(255,140,20,0)");
-      c.fillStyle = g; c.beginPath(); c.arc(gx, gy, r, 0, 7); c.fill();
+    if (it.lamps) { // the winking indicator and the brake light, swung with the bike
+      const a = it.lamps.lean * 2 * LEAN_STEP;
+      const glow = (lx: number, ly: number, r: number, core: string, mid: string, edge: string, wide = 1) => {
+        c.save();
+        c.translate(q.sx + (lx * Math.cos(a) + ly * Math.sin(a)) * q.scale, q.sy - (it.y + ly * Math.cos(a) - lx * Math.sin(a)) * q.scale);
+        c.rotate(a);
+        c.scale(wide, 1);
+        const g = c.createRadialGradient(0, 0, 0, 0, 0, r);
+        g.addColorStop(0, core); g.addColorStop(0.28, mid); g.addColorStop(1, edge);
+        c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill();
+        c.restore();
+      };
+      if (it.lamps.brake) glow(0, it.lamps.brake, Math.max(2, q.scale * 0.22), "#fff0e6", "#ff2418", "rgba(255,20,20,0)", 1.7);
+      if (it.lamps.side) glow(it.lamps.side * 0.25, 0.66, Math.max(2, q.scale * 0.24), "#fff3c4", "#ffae1f", "rgba(255,140,20,0)");
     }
     if (it.swing?.arc) { // the blur of the blow
       const r = q.scale * 1.25, cx = q.sx + it.swing.side * q.scale * 0.25, cy = q.sy - (it.y + 1.5) * q.scale;

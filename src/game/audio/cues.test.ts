@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { expect, test } from "vitest";
-import marks from "../assets/voices.json";
+import marks from "../assets/voices-ne.json";
 import { BIKES } from "../data/bikes";
 import { POKHARA } from "../data/pokhara";
 import { createRace } from "../sim/race";
@@ -18,7 +18,7 @@ const lines = (s: RaceState, cues = createCues()) => cues(s).map((c) => c.line);
 
 test("every line the game can speak has been recorded", () => {
   for (const l of LINES) expect(Object.keys(marks), l).toContain(l);
-  expect(existsSync(new URL("../assets/voices.mp3", import.meta.url))).toBe(true);
+  for (const l of ["ne", "en"]) expect(existsSync(new URL(`../assets/voices-${l}.mp3`, import.meta.url))).toBe(true);
 });
 test("someone yells 'mama aayo' when the alarm goes up", () => {
   expect(lines(scene([{ type: "alarm", rider: "police-0" }]))).toEqual(["mama"]);

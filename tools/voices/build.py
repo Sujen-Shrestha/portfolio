@@ -1,8 +1,8 @@
-"""Speaks the game's Nepali lines and packs them into src/game/assets/voices.{mp3,json}.
+"""Speaks the game's lines in one language and packs them into src/game/assets/voices-<language>.{mp3,json}.
 
-Needs: pip install piper-tts, ffmpeg, and the ne_NP-google-medium voice (.onnx and .onnx.json) from
-https://huggingface.co/rhasspy/piper-voices/tree/main/ne/ne_NP/google/medium
-Run: python tools/voices/build.py path/to/ne_NP-google-medium.onnx
+Needs: pip install piper-tts, ffmpeg, and a voice (.onnx and .onnx.json) from https://huggingface.co/rhasspy/piper-voices
+  ne: ne/ne_NP/google/medium    en: en/en_GB/vctk/medium
+Run: python tools/voices/build.py ne path/to/ne_NP-google-medium.onnx
 """
 import json, subprocess, sys, tempfile, wave
 from pathlib import Path
@@ -10,7 +10,7 @@ from piper import PiperVoice, SynthesisConfig
 
 # line: (text, speakers, speed, pitch). Several speakers give several takes;
 # these are the ones a speech recogniser understood best.
-LINES = {
+NEPALI = {
     "mama": ("मामा आयो!", [0, 3, 7, 11], 0.95, 1.12),
     "mamarun": ("मामा आयो, भाग!", [0, 11, 9], 1.08, 1.12),
     "stop": ("ए, रोक!", [3, 5], 1.08, 0.94),
@@ -30,9 +30,32 @@ LINES = {
     "lakeside": ("लेकसाइड, लेकसाइड, लेकसाइड!", [7, 5, 11], 1.08, 1.06),
     "chowk": ("पृथ्वीचोक, पृथ्वीचोक!", [3, 2, 16], 1.08, 1.04),
 }
+# Speakers 87, 92 and 26 have Indian accents, the nearest this voice has to Nepali English.
+ENGLISH = {
+    "mama": ("Cops!", [92, 26, 87], 1.0, 1.08),
+    "mamarun": ("It's the cops, run!", [26, 92, 87], 1.0, 1.08),
+    "stop": ("Hey, stop!", [92, 26], 1.0, 0.95),
+    "caught": ("You're under arrest!", [92, 26], 1.0, 0.95),
+    "ouch": ("Ouch!", [26, 92, 87], 1.0, 1.08),
+    "ammai": ("Oh no!", [26, 92, 87], 1.0, 1.1),
+    "phew": ("That was close!", [92, 26, 87], 1.0, 1.08),
+    "hurray": ("Brilliant!", [26, 92, 87], 1.0, 1.1),
+    "yes": ("Oh yes!", [92, 26, 87], 1.0, 1.08),
+    "taunt": ("Take that!", [26, 92], 1.0, 0.97),
+    "taunt2": ("What are you looking at?", [92, 26], 0.95, 0.98),
+    "mine": ("It's mine now!", [26, 87], 1.0, 1.08),
+    "first": ("First place!", [92, 26, 87], 1.0, 1.08),
+    "nostart": ("Come on, start!", [26, 92, 87], 1.0, 1.05),
+    "help": ("Help me!", [92, 26, 87], 1.0, 1.12),
+    "three": ("Three!", [92, 26], 1.0, 1.0), "two": ("Two!", [92, 26], 1.0, 1.0), "one": ("One!", [92, 26], 1.0, 1.0), "go": ("Let's go!", [92, 26], 1.0, 1.06),
+    "lakeside": ("Lakeside, Lakeside, Lakeside!", [26, 92], 0.95, 1.05),
+    "chowk": ("Prithvi Chowk, Prithvi Chowk!", [92, 26], 0.95, 1.04),
+}
 GAP = 0.12
 out = Path(__file__).resolve().parents[2] / "src/game/assets"
-voice = PiperVoice.load(sys.argv[1])
+language, model = sys.argv[1:3]
+LINES = {"ne": NEPALI, "en": ENGLISH}[language]
+voice = PiperVoice.load(model)
 tmp = Path(tempfile.mkdtemp())
 marks, parts, at = {}, [], 0.0
 for name, (text, speakers, speed, pitch) in LINES.items():
@@ -51,6 +74,6 @@ listing = tmp / "list.txt"
 silence = tmp / "gap.wav"
 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono", "-t", str(GAP), silence], check=True)
 listing.write_text("".join(f"file '{p}'\nfile '{silence}'\n" for p in parts))
-subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", listing, "-c:a", "libmp3lame", "-b:a", "48k", out / "voices.mp3"], check=True)
-(out / "voices.json").write_text(json.dumps(marks) + "\n")
+subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", listing, "-c:a", "libmp3lame", "-b:a", "48k", out / f"voices-{language}.mp3"], check=True)
+(out / f"voices-{language}.json").write_text(json.dumps(marks) + "\n")
 print(len(parts), "takes,", round(at, 1), "s")
