@@ -3,11 +3,11 @@ import { REACH_X, REACH_Z } from "./combat";
 import { BEND_PUSH, STEER_SPEED } from "./riding";
 import { next } from "./rng";
 import { sample } from "./track";
-import type { AttackKind, Input, RaceState, Rider } from "./types";
+import { SEG, type AttackKind, type Input, type RaceState, type Rider } from "./types";
 
 const LANES = [-4.2, -3.2, -2.1, -1, 0, 1, 2.1, 3.2, 4.2];
 /** Average rival cruising speed, m/s. The main difficulty dial. */
-export const TUNING = { pace: 35.5 };
+export const TUNING = { pace: 35.3 };
 const LOOKAHEAD = 3; // seconds
 
 /** Steer round obstacles and through bends at up to `speed`, drifting toward `wantX` when it is safe. */
@@ -20,7 +20,7 @@ export function drive(state: RaceState, r: Rider, speed: number, wantX: number |
     const t = Math.max(0, gap - l) / Math.max(1, r.speed - v);
     if (r.speed - v > 0.5 && t < LOOKAHEAD) hazards.push({ t, x, half });
   };
-  for (const v of state.vehicles) if (v.kind !== "pedestrian") add(v.z, v.x, v.speed, v.w / 2 + 0.75, v.l / 2 + 1);
+  for (const v of state.vehicles) if (v.z > r.z - 10 && v.z < r.z + 170 && v.kind !== "pedestrian") add(v.z, v.x, v.speed, v.w / 2 + 0.75, v.l / 2 + 1);
   for (const o of state.riders) if (o !== r && o.mode === "crashed") add(o.z, o.x, o.speed, 0.9, 1);
   if (state.roadblock) {
     const { z, gapX } = state.roadblock;
@@ -42,7 +42,7 @@ export function drive(state: RaceState, r: Rider, speed: number, wantX: number |
   const grip2 = r.bike.grip * r.bike.grip;
   let limit = speed;
   for (let d = 0; d <= 60; d += 12) {
-    const c = Math.abs(sample(state.map, r.z + d).curve);
+    const c = Math.abs(state.map.segments[Math.floor((r.z + d) / SEG)]?.curve ?? 0);
     if (c > 0.0005) limit = Math.min(limit, Math.sqrt((0.72 * STEER_SPEED * grip2) / (c * BEND_PUSH)) + d * 0.12);
   }
   const blocked = hazards.some((h) => h.t < 0.8 && Math.abs(r.x - h.x) < h.half && Math.abs(best - r.x) > 0.8);
@@ -60,7 +60,7 @@ export function rivalInput(state: RaceState, r: Rider): Input {
   // Pick a fight: whoever we resent most, then whoever is closest.
   let foe: Rider | null = null, bestScore = 0;
   for (const o of state.riders) {
-    if (o === r || o.mode !== "riding" || o.safeTicks > 0) continue;
+    if (o === r || o.kind === "police" || o.mode !== "riding" || o.safeTicks > 0) continue;
     const dz = Math.abs(o.z - r.z);
     if (dz > 14) continue;
     const score = (me.aggression * 0.5 + Math.min(4, r.grudges[o.id] ?? 0)) * (1 - dz / 14) + (o.kind === "player" ? 0.1 : 0);

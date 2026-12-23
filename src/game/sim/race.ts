@@ -2,6 +2,7 @@ import { BIKES } from "../data/bikes";
 import { RIVALS } from "../data/rivals";
 import { rivalInput } from "./rivals";
 import { stepCombat } from "./combat";
+import { PATROLS, POLICE_BIKE, policeInput, stepPolice } from "./police";
 import { stepRider } from "./riding";
 import { hitVehicles, placeTraffic, stepTraffic } from "./traffic";
 import { COUNTDOWN, type Bike, type Input, type MapDef, type RaceState, type Rider, type RiderId } from "./types";
@@ -22,9 +23,14 @@ export function createRace(opts: { map: MapDef; seed: number; playerBike: Bike; 
     r.weapon = RIVALS[i].weapon;
     riders.push(r);
   }
+  PATROLS.forEach((z, i) => {
+    const c = makeRider(`police-${i}`, "police", POLICE_BIKE, z, -5.6);
+    c.weapon = "lathi";
+    riders.push(c);
+  });
   const state: RaceState = {
     tick: 0, rng: opts.seed | 0, map: opts.map, riders, vehicles: [],
-    heat: 0, unseenTicks: 0, roadblock: null, phase: "countdown", events: [],
+    heat: 0, unseenTicks: 0, pursuers: [], busts: {}, roadblock: null, phase: "countdown", events: [],
   };
   placeTraffic(state);
   return state;
@@ -39,12 +45,16 @@ export function step(state: RaceState, inputs: Record<RiderId, Input>): void {
     return;
   }
   const all: Record<RiderId, Input> = { ...inputs };
-  for (const r of state.riders) if (r.kind === "rival" && !all[r.id]) all[r.id] = r.mode === "riding" ? rivalInput(state, r) : IDLE;
+  for (const r of state.riders) {
+    if (r.kind === "player" || all[r.id]) continue;
+    all[r.id] = r.mode !== "riding" ? IDLE : r.kind === "police" ? policeInput(state, r) : rivalInput(state, r);
+  }
   stepTraffic(state);
   stepCombat(state, all);
   for (const r of state.riders) stepRider(state, r, all[r.id] ?? IDLE);
   bump(state);
   hitVehicles(state);
+  stepPolice(state);
   const p = state.riders[0];
   if (p.mode === "finished" || p.mode === "busted" || p.mode === "wrecked") state.phase = "over";
 }

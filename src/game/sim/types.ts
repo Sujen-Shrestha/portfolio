@@ -54,6 +54,10 @@ export type RaceState = {
   vehicles: Vehicle[];
   heat: number;
   unseenTicks: number;
+  /** Officers currently chasing the player. */
+  pursuers: RiderId[];
+  /** Ticks each rider has been within an officer's grasp. */
+  busts: Record<RiderId, number>;
   roadblock: { z: number; gapX: number } | null;
   phase: "countdown" | "racing" | "over";
   /** What happened this tick; cleared at the start of each step. */
