@@ -64,13 +64,11 @@ function Grip({ side, lit }: { side: 1 | -1; lit: boolean }) {
   );
 }
 
+/** The arm a mirror stands on. */
+const Stalk = ({ x }: { x: number }) => { const d = `M${x < 600 ? 240 : 960} 50L${x} -34`; return <><path d={d} stroke="#120a1f" strokeWidth="13" /><path d={d} stroke="#8d95ac" strokeWidth="7" /></>; };
+/** The glass is laid over the drawing, not put inside it: Safari does not scale HTML held in an SVG. Placed in the drawing's own units. */
 const Mirror = ({ x, d }: { x: number; d: HudData }) => (
-  <g>
-    <path d={`M${x < 600 ? 240 : 960} 50L${x} -34`} stroke="#120a1f" strokeWidth="13" /><path d={`M${x < 600 ? 240 : 960} 50L${x} -34`} stroke="#8d95ac" strokeWidth="7" />
-    <foreignObject x={x - 74} y={-118} width="148" height="96">
-      <span className={d.police !== null ? "sr-mirror hunted" : "sr-mirror"}><canvas className="sr-glass" data-side={x < 600 ? "left" : "right"} width="272" height="160" /></span>
-    </foreignObject>
-  </g>
+  <span className={d.police !== null ? "sr-mirror hunted" : "sr-mirror"} style={{ left: `${(x - 74) / 12}%`, top: `${(-118 / 260) * 100}%` }}><canvas className="sr-glass" data-side={x < 600 ? "left" : "right"} width="272" height="160" /></span>
 );
 
 export function Dash({ d }: { d: HudData }) {
@@ -78,6 +76,7 @@ export function Dash({ d }: { d: HudData }) {
   const gears = 5, g = Math.min(gears - 0.01, (d.kmh / 140) * gears), rpm = d.onFoot ? 0 : 1.2 + (d.kmh ? (g % 1) * 6 + Math.floor(g) * 0.4 : 0);
   return (
     <div className={`sr-dash ${d.off ? "off" : ""}`}>
+      <div className="sr-bars">
       <svg viewBox="0 0 1200 260">
         <defs>
           <linearGradient id="sr-chrome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" /><stop offset=".45" stopColor="#aab2c8" /><stop offset=".55" stopColor="#5e6580" /><stop offset="1" stopColor="#d5dbea" /></linearGradient>
@@ -86,7 +85,7 @@ export function Dash({ d }: { d: HudData }) {
           <linearGradient id="sr-shell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#4a3f63" /><stop offset=".12" stopColor="#2c2342" /><stop offset="1" stopColor="#181026" /></linearGradient>
           <linearGradient id="sr-tank" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ff5a4a" /><stop offset="1" stopColor="#a01424" /></linearGradient>
         </defs>
-        <Mirror x={150} d={d} /><Mirror x={1050} d={d} />
+        <Stalk x={150} /><Stalk x={1050} />
         <Grip side={-1} lit={d.signal === -1} /><Grip side={1} lit={d.signal === 1} />
         {/* Tank rising behind the cluster */}
         <path d="M330 290C350 226 420 206 600 206S850 226 870 290Z" fill="url(#sr-tank)" stroke="#120a1f" strokeWidth="5" /><path d="M392 252C450 228 520 222 600 222S750 228 808 252" stroke="#ffc21f" strokeWidth="6" fill="none" />
@@ -119,10 +118,12 @@ export function Dash({ d }: { d: HudData }) {
         {/* Phone strapped to the bar, running the map */}
         <g transform="rotate(5 940 150)">
           <path d="M880 104h110" stroke="#120a1f" strokeWidth="16" /><rect x="864" y="92" width="150" height="112" rx="13" fill="#17101f" stroke="#8d95ac" strokeWidth="3" />
-          <foreignObject x="872" y="100" width="134" height="96"><MiniMap d={d} /></foreignObject>
+          <rect x="872" y="100" width="134" height="96" rx="7" fill="#2a3d2c" /><MiniMap d={d} x={872} y={100} width={134} height={96} />
           <path d="M872 88l-8 14M1006 88l8 14M872 208l-8-14M1006 208l8-14" stroke="#ff8a1f" strokeWidth="6" strokeLinecap="round" />
         </g>
       </svg>
+      <Mirror x={150} d={d} /><Mirror x={1050} d={d} />
+      </div>
     </div>
   );
 }

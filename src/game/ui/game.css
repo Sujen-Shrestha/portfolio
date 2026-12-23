@@ -44,10 +44,10 @@
 .sr-corner { position: absolute; top: 10px; right: 10px; width: 34px; height: 34px; border-radius: 8px; border: 2px solid var(--ink); background: rgba(46, 21, 82, .75); color: #fff4e2; font-size: 17px; cursor: pointer; }
 
 /* The view from the saddle. Thrown off, it drops out of sight. */
-.sr-dash { left: 50%; bottom: 0; width: min(104cqw, 128cqh); translate: -50% 0; transition: translate .3s ease-in; } .sr-dash.off { translate: -50% 160%; }
-.sr-dash svg { display: block; width: 100%; overflow: visible; transform-origin: 50% 130%; will-change: transform; text-shadow: none; } .sr-dash .needle { transition: transform .1s linear; }
-.sr-dash .sr-map { width: 100%; height: 100%; background: #2a3d2c; border-radius: 7px; display: block; } .sr-lamp.on circle { filter: drop-shadow(0 0 5px #fff8); }
-.sr-mirror { position: relative; display: block; width: 148px; height: 92px; box-sizing: border-box; border-radius: 40% 40% 46% 46%; border: 6px solid var(--ink); box-shadow: inset 0 0 0 4px #c9cfe0; overflow: hidden; background: linear-gradient(#5a2f86, #e0526f 52%, #443d5d 54%, #2b2142); }
+.sr-dash { --w: min(104cqw, 128cqh); left: 50%; bottom: 0; width: var(--w); translate: -50% 0; transition: translate .3s ease-in; } .sr-dash.off { translate: -50% 160%; }
+.sr-bars > svg { display: block; width: 100%; overflow: visible; } .sr-bars { position: relative; transform-origin: 50% 130%; will-change: transform; text-shadow: none; } .sr-dash .needle { transition: transform .1s linear; }
+.sr-lamp.on circle { filter: drop-shadow(0 0 5px #fff8); }
+.sr-mirror { position: absolute; display: block; width: calc(var(--w) * .1233); height: calc(var(--w) * .0767); box-sizing: border-box; border-radius: 40% 40% 46% 46%; border: calc(var(--w) * .005) solid var(--ink); box-shadow: inset 0 0 0 4px #c9cfe0; overflow: hidden; background: linear-gradient(#5a2f86, #e0526f 52%, #443d5d 54%, #2b2142); }
 .sr-glass { display: block; width: 100%; height: 100%; }
 .sr-mirror.hunted { animation: sr-flash .5s steps(2) infinite; }
 @keyframes sr-flash { from { box-shadow: 0 0 14px 4px #2f7bff; } to { box-shadow: 0 0 14px 4px #ff2338; } }
@@ -110,11 +110,24 @@
 .sr-hits { position: absolute; right: 10px; bottom: 14px; display: grid; grid-template-columns: repeat(2, clamp(62px, 9cqw, 96px)); gap: 10px; } .sr-hits button { aspect-ratio: 1; padding: 20%; border-radius: 50%; border: 3px solid rgba(255, 244, 226, .55); background: rgba(90, 47, 134, .62); } .sr-hits button:active { background: var(--hot); } .sr-hits svg { display: block; width: 100%; }
 .sr-hits .brake { grid-column: 2; background: rgba(226, 51, 58, .62); } .sr-hits .punch { grid-column: 2; grid-row: 1; } .sr-hits .kick { grid-column: 1; grid-row: 2; } .sr-hits .cut { fill: none; stroke: var(--ink); stroke-width: 3; }
 .sr-pause { right: 52px; padding: 5px; } .sadak[data-touch] .sr-heat { right: 100px; } .sadak[data-touch] .sr-corner { width: 38px; height: 38px; }
-.sadak[data-touch] .sr-dash { width: min(62cqw, 128cqh); }
+/* iPhones have no full-screen button: close the gap it would leave. */
+.sadak[data-touch]:not(:has(.sr-corner:not(.sr-pause))) .sr-pause { right: 10px; } .sadak[data-touch]:not(:has(.sr-corner:not(.sr-pause))) .sr-heat { right: 58px; }
+.sadak[data-touch] .sr-dash { --w: min(62cqw, 128cqh); }
 .sadak[data-handheld] .sr-maps .sr-actions { position: sticky; bottom: -2cqh; z-index: 1; margin: 0 -3cqw; padding: 8px 12px calc(2cqh + 4px); width: 100%; box-sizing: border-box; gap: 8px 10px; background: linear-gradient(transparent, rgba(22, 7, 44, .95) 30%); }
 @container (max-height: 480px) and (min-aspect-ratio: 1/1) { .sadak[data-handheld] .sr-maps .sr-sheet { justify-content: start; } .sadak[data-handheld] .sr-maps h2 { font-size: 20px; } .sadak[data-handheld] .sr-picks { width: min(calc(100% - 100px), 190cqh); } .sadak[data-handheld] .sr-pick img { aspect-ratio: 3 / 1; } .sadak[data-handheld] .sr-pick b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sadak[data-handheld] .sr-about { display: none; } .sadak[data-handheld] .sr-runs { min-height: 0; } }
-@container (max-aspect-ratio: 1/1) { .sadak[data-touch] .sr-dash { width: 104cqw; } .sadak[data-touch] .sr-foe { top: 128px; } .sr-maps h2 { font-size: min(9cqw, 46px); } .sadak[data-handheld] .sr-maps .sr-switches { order: -1; width: 100%; } .sr-steer, .sr-hits { bottom: calc(44cqw + 8px); } .sr-foot-help { bottom: calc(44cqw + 190px); } .sr-steer { width: 42cqw; height: 24cqw; } }
+@container (max-aspect-ratio: 1/1) { .sadak[data-touch] .sr-dash { --w: 104cqw; } .sr-maps h2 { font-size: min(9cqw, 46px); } .sadak[data-handheld] .sr-maps .sr-switches { order: -1; width: 100%; } .sr-steer, .sr-hits { bottom: calc(44cqw + 8px); } .sr-steer { width: 42cqw; height: 24cqw; } }
 
+/* Upright: your place on the left, police, wind and foe on the right, signs across the middle, help where the handlebars were. */
+@container (max-aspect-ratio: 1/1) {
+  .sr-count { font-size: min(26cqh, 27cqw, 180px); }
+  .sadak[data-touch] .sr-place { max-width: 54cqw; } .sadak[data-touch] .sr-place p { overflow: hidden; text-overflow: ellipsis; }
+  .sadak[data-touch] .sr-wind { top: 74px; left: auto; right: 10px; transform: none; gap: 6px; padding: 2px 10px; font-size: 15px; }
+  .sadak[data-touch] .sr-foe { top: 110px; left: auto; right: 10px; width: 36cqw; transform: none; }
+  .sadak[data-touch] :is(.sr-site, .sr-warn, .sr-fork, .sr-foot-help) { left: 0; right: 0; margin-inline: auto; width: fit-content; max-width: 94cqw; box-sizing: border-box; transform: none; translate: none; }
+  .sadak[data-touch] :is(.sr-site, .sr-warn, .sr-fork) { top: 165px; } .sadak[data-touch] :is(.sr-site, .sr-warn) { white-space: normal; text-align: center; font-size: min(3.9cqh, 5.4cqw); }
+  .sr-fork { gap: 8px; } .sr-fork div { flex: 1 1 0; min-width: 0; gap: 6px; padding: 5px 8px; white-space: normal; } .sr-fork b { font-size: min(3.4cqh, 4.6cqw); } .sr-fork svg { flex: none; width: 24px; }
+  .sadak[data-touch] .sr-foot-help { bottom: 14px; } .sr-foot-help b { font-size: min(4.6cqh, 6cqw); white-space: normal; text-align: center; }
+}
 @container (max-width: 1100px) { .sr-menu .sr-keys { grid-template-columns: repeat(4, auto); } }
 @container (max-width: 700px) { .sr-menu .sr-keys { grid-template-columns: repeat(3, auto); } }
 @container (max-width: 560px) { .sr-picks { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sr-row { grid-template-columns: 1fr; } .sr-row .sr-switches { justify-content: flex-start; } }

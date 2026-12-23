@@ -5,8 +5,8 @@ export const LINES = ["mama", "mamarun", "stop", "caught", "ouch", "ammai", "phe
 export type Line = (typeof LINES)[number];
 export type Cue = { line: Line; vol: number };
 
-/** Only what happens to the player, or because of them, makes a sound. */
-export const heard = (e: SimEvent) => e.rider === "player" || e.other === "player" || e.type === "alarm";
+/** What the player does, and what is done to them. Everyone else goes about it in silence. */
+export const heard = (e: SimEvent) => e.rider === "player" || (e.other === "player" && (e.type === "hit" || e.type === "crash" || e.type === "bump" || e.type === "trample"));
 
 /** Decides who says what, from the race alone. Each kind of line has its own rest. */
 export function createCues() {
@@ -25,16 +25,15 @@ export function createCues() {
 
     const alarm = s.events.some((e) => e.type === "alarm");
     for (const e of s.events) {
+      if (e.type === "alarm") say("mama");
       if (!heard(e)) continue;
       const me = e.rider === "player";
-      if (e.type === "alarm") say("mama");
       if (e.type === "heat" && !alarm) say("stop", 0.9, 240);
-      if (e.type === "hit" && e.other === "player") { say("ouch", 0.9, 50); if (e.rider.startsWith("rival")) say(s.tick % 2 ? "taunt" : "taunt2", 0.7, 260, "taunt"); }
-      if (e.type === "hit" && me) say("ouch", 0.55, 50, "theirs");
-      if (e.type === "crash") { if (me) say("ammai"); else say("ammai", 0.5, 120, "far"); }
-      if (e.type === "trample") say("ammai");
+      if (e.type === "hit" && e.other === "player") say("ouch", 0.9, 50); // only ever the player's own voice
+      if (e.type === "crash" && me) say("ammai");
+      if (e.type === "trample" && e.other === "player") say("ammai");
       if (e.type === "nearmiss") say("phew", 0.9, 150);
-      if (e.type === "cheer") say(s.tick % 2 ? "yes" : "hurray", me ? 0.9 : 0.6, 90, "cheer");
+      if (e.type === "cheer") say(s.tick % 2 ? "yes" : "hurray", 0.9, 90, "cheer");
       if (!me) continue;
       if (e.type === "busted") say("caught");
       if (e.type === "steal") say("mine");

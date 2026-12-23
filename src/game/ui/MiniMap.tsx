@@ -33,11 +33,11 @@ export function route(map: MapDef) {
   return r;
 }
 
-export function MiniMap({ d }: { d: HudData }) {
+export function MiniMap({ d, ...box }: { d: HudData; x: number; y: number; width: number; height: number }) {
   const { t } = useText(), r = route(d.map), dot = (z: number, i: number, cls: string, size: number) => { const [x, y] = r.at(z, cls === "me" ? d.side : 0); return <circle key={cls + i} className={cls} cx={x} cy={y} r={size} />; };
   const end = r.at(d.total);
   return (
-    <svg className="sr-map" viewBox="0 0 160 70" role="img" aria-label={t.routeMap}>
+    <svg {...box} className="sr-map" viewBox="0 0 160 70" role="img" aria-label={t.routeMap}>
       <path d={r.d} className="out" /><path d={r.d} className="in" />
       <rect x={end[0] - 3} y={end[1] - 3} width="6" height="6" className="flag" />
       {d.map.sites?.map((q, i) => dot(q.z, i, "site", 2.4))}

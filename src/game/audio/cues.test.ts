@@ -44,14 +44,24 @@ test("a micro's conductor calls out the next place on the road", () => {
   expect([100, 500, 1500, 2800, 4000, 5000, 6000].map(near)).toEqual(["lakeside", "barahi", "falls", "stupa", "museum", "temple", "sarangkot"]);
 });
 
-test("other people's fights, falls and cheers are silent; only yours are heard", () => {
-  const near = (e: SimEvent) => { const s = scene([e]); s.riders[2].z = s.riders[3].z = 2805; return lines(s); };
+test("only the player's own voice is heard: rivals and police never cry out or gloat", () => {
+  const near = (e: SimEvent, tick = 5000) => { const s = scene([e]); s.tick = tick; s.riders[2].z = s.riders[3].z = 2805; return lines(s); };
   for (const type of ["hit", "crash", "cheer", "bump", "splash", "trample"] as const) expect(near({ type, rider: "rival-1", other: "rival-2", kind: "punch" }), type).toEqual([]);
-  expect(near({ type: "crash", rider: "rival-1", other: "player" })).toContain("ammai");
-  expect(near({ type: "cheer", rider: "rival-1", other: "player" }).length).toBe(1);
-  expect(heard({ type: "crash", rider: "rival-1", other: "rival-2" })).toBe(false);
-  expect(heard({ type: "crash", rider: "rival-1" })).toBe(false);
+  for (const other of ["rival-1", "police-0"]) for (const tick of [5000, 5001]) {
+    expect(near({ type: "hit", rider: "player", other, kind: "punch" }, tick)).toEqual([]);
+    expect(near({ type: "hit", rider: other, other: "player", kind: "punch" }, tick)).toEqual(["ouch"]);
+    expect(near({ type: "crash", rider: other, other: "player" }, tick)).toEqual([]);
+    expect(near({ type: "cheer", rider: other, other: "player" }, tick)).toEqual([]);
+  }
+});
+test("blows given and taken make a sound; what others do among themselves does not", () => {
+  expect(heard({ type: "hit", rider: "player", other: "rival-1" })).toBe(true);
   expect(heard({ type: "hit", rider: "rival-1", other: "player" })).toBe(true);
+  expect(heard({ type: "crash", rider: "rival-1", other: "player" })).toBe(true); // you knocked them down
+  expect(heard({ type: "cheer", rider: "rival-1", other: "player" })).toBe(false);
+  expect(heard({ type: "splash", rider: "rival-1", other: "player" })).toBe(false);
+  expect(heard({ type: "crash", rider: "rival-1", other: "rival-2" })).toBe(false);
+  expect(heard({ type: "alarm", rider: "police-0" })).toBe(false);
 });
 test("a near miss gets a gasp, and being run over a cry", () => {
   expect(lines(scene([{ type: "nearmiss", rider: "player", other: "vehicle-3" }]))).toEqual(["phew"]);

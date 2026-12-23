@@ -119,3 +119,34 @@ for (const [name, device] of PHONES) test(`${name} can play by touch, with the g
   await page.screenshot({ path: `test-results/${id}-paused.png` });
   expect(errors).toEqual([]);
 });
+
+for (const [width, height] of [[360, 640], [390, 664], [430, 860]]) test(`upright at ${width}x${height}, nothing in the race covers anything else`, async ({ browser }, info) => {
+  const page = await (await browser.newContext({ ...devices["Pixel 7"], viewport: { width, height }, baseURL: info.project.use.baseURL })).newPage();
+  await page.addInitScript(() => localStorage.setItem("sadak-raja:save", JSON.stringify({ version: 1, money: 0, best: {}, language: "en", map: "mustang" })));
+  await page.route(/ui\/Game\.tsx/, async (r) => { const res = await r.fetch(), body = await res.text(), next = body.replace("race.current = createRace(", "race.current = window.__race = createRace("); if (next === body) throw new Error("no race to hold"); await r.fulfill({ response: res, body: next }); });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Close About me" }).tap();
+  await page.getByRole("button", { name: "Sadak Raja" }).first().tap();
+  await button(page, /^Play/).tap(); await state(page, "maps"); await button(page, "Ride").tap(); await state(page, "racing");
+  // Safari ignores the scale of HTML inside an SVG: mirrors came out huge and the map blank.
+  await expect(game(page).locator("foreignObject")).toHaveCount(0);
+  const apart = (want: string[]) => page.evaluate((want) => {
+    const all = [".sr-place b", ".sr-place em", ".sr-place p", ".sr-heat", ".sr-foe", ".sr-wind", ".sr-fork", ".sr-site", ".sr-warn", ".sr-foot-help", ".sr-steer", ".sr-hits button", ".sr-corner", ".sr-mirror", ".sr-dash:not(.off) svg"];
+    const list = all.flatMap((q) => [...document.querySelectorAll(`.sadak ${q}`)].filter((e) => e.getClientRects().length).map((e) => ({ q, r: e.getBoundingClientRect() })));
+    const bad = want.filter((q) => !document.querySelector(`.sadak ${q}`)).map((q) => `${q} is missing`);
+    for (const { q, r } of list) if (!/mirror|dash/.test(q) && (r.left < -1 || r.right > innerWidth + 1)) bad.push(`${q} runs off the side`);
+    list.forEach((a, i) => list.slice(i + 1).forEach((b) => { if ([/dash|mirror/, /place/].some((k) => k.test(a.q) && k.test(b.q))) return; const x = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), y = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top); if (x > 2 && y > 2) bad.push(`${a.q} over ${b.q}`); }));
+    return [...new Set(bad)];
+  }, want);
+  const put = (what: object) => page.evaluate((what) => { const s = (window as never as { __race: { riders: object[] } }).__race; Object.assign(s.riders[0], what); }, what);
+  await expect.poll(() => apart([".sr-foe", ".sr-heat", ".sr-steer", ".sr-mirror"]), { timeout: 3000 }).toEqual([]);
+  const wide = await game(page).locator(".sr-count").evaluate(async (e) => { await Promise.all(e.getAnimations().map((a) => a.finished)); e.textContent = "GO!"; const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width; });
+  expect(wide).toBeLessThan(width * 0.8);
+  await expect(game(page).locator(".sr-count")).toHaveCount(0, { timeout: 12_000 });
+  await put({ z: 2500, x: -2, speed: 25 });
+  await expect.poll(() => apart([".sr-fork", ".sr-wind", ".sr-place em"]), { timeout: 9000 }).toEqual([]);
+  await page.screenshot({ path: `test-results/upright-${width}-fork.png` });
+  await page.evaluate(() => { const s = (window as never as { __race: { riders: { z: number }[] } }).__race, q = s.riders[0]; Object.assign(q, { mode: "crashed", modeTicks: 90, speed: 0, starting: 0, fallen: { z: q.z + 60, x: 1, y: 0, speed: 0, vx: 0, vy: 0 } }); });
+  await expect.poll(() => apart([".sr-foot-help", ".sr-steer"]), { timeout: 4000 }).toEqual([]);
+  await page.screenshot({ path: `test-results/upright-${width}-foot.png` });
+});
