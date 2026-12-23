@@ -3,31 +3,34 @@ import { RIVALS } from "../data/rivals";
 import { moveOf } from "../sim/combat";
 import { TUMBLE } from "../sim/riding";
 import type { Rider, Vehicle } from "../sim/types";
+import { label } from "./label";
+import type { Pen, Picture } from "./pen";
 import type { SignWord } from "./signs";
 
 /** x, y, width, height, anchor x, anchor y (from the frame's top-left), pixels per metre, and any blank sign panels: centre x, centre y, width, height. */
 type Frame = [number, number, number, number, number, number, number, [number, number, number, number][]?];
 const ATLAS = frames as unknown as Record<string, Frame>;
 
-let sheet: CanvasImageSource | null = null;
-export const setSheet = (img: CanvasImageSource) => { sheet = img; };
+let sheet: Picture | null = null;
+export const setSheet = (img: Picture) => { sheet = img; found.clear(); };
 /** The chosen map's own scenery, swapped with each change of map. */
-let place: { frames: Record<string, Frame>; img: CanvasImageSource } | null = null;
-export const setPlaceSheet = (frames: unknown, img: CanvasImageSource) => { place = { frames: frames as Record<string, Frame>, img }; };
+let place: { frames: Record<string, Frame>; img: Picture } | null = null;
+export const setPlaceSheet = (frames: unknown, img: Picture) => { place = { frames: frames as Record<string, Frame>, img }; found.clear(); };
 /** After dark every sheet is redrawn dimmed, but for what gives its own light: windows, lamps, brass. */
 let night: string | null = null;
-const dimmed = new Map<CanvasImageSource, HTMLCanvasElement>();
+const dimmed = new Map<Picture, HTMLCanvasElement>();
 const blank = (w: number, h: number) => Object.assign(document.createElement("canvas"), { width: w, height: h });
 export function setNight(color: string | null) {
   if (color !== night) dimmed.clear();
+  found.clear();
   night = color;
   if (color) for (const img of [sheet, place?.img]) if (img) shown(img);
 }
-function shown(img: CanvasImageSource): CanvasImageSource {
+function shown(img: Picture): Picture {
   if (!night) return img;
   let cv = dimmed.get(img);
   if (cv) return cv;
-  const { width, height } = img as HTMLImageElement;
+  const { width, height } = img;
   const work = blank(width, height), c = work.getContext("2d", { willReadFrequently: true })!;
   c.drawImage(img, 0, 0);
   const data = c.getImageData(0, 0, width, height), d = data.data, n = parseInt(night.slice(1), 16), [kr, kg, kb] = [n >> 16, (n >> 8) & 255, n & 255].map((v) => v / 255);
@@ -43,7 +46,13 @@ function shown(img: CanvasImageSource): CanvasImageSource {
   dimmed.set(img, cv);
   return cv;
 }
-const find = (name: string) => (place?.frames[name] ? { f: place.frames[name], img: shown(place.img) } : ATLAS[name] && sheet ? { f: ATLAS[name], img: shown(sheet) } : null);
+const found = new Map<string, { f: Frame; img: Picture } | null>();
+/** A sprite's place on its sheet. Looked up once, until a sheet or the light changes. */
+function find(name: string) {
+  let at = found.get(name);
+  if (at === undefined) found.set(name, (at = place?.frames[name] ? { f: place.frames[name], img: shown(place.img) } : ATLAS[name] && sheet ? { f: ATLAS[name], img: shown(sheet) } : null));
+  return at;
+}
 
 export function lookOf(id: string): string {
   if (id === "player") return "player";
@@ -66,7 +75,7 @@ export function riderFrame(r: Rider, tick: number): string {
   if (r.mode === "busted") return `${look}/caught`;
   if (r.mode === "crashed" || r.mode === "wrecked") {
     if (r.starting) return `${look}/start-${Math.floor(r.starting / 11) % 2}`;
-    if (r.modeTicks >= TUMBLE) return `${look}/run-${Math.floor(r.modeTicks / 6) % 4}`;
+    if (r.mode === "crashed" && r.modeTicks >= TUMBLE) return `${look}/run-${Math.floor(r.modeTicks / 6) % 4}`;
     return `${look}/tumble-${Math.min(3, Math.floor(r.modeTicks / 12))}`;
   }
   const m = moveOf(r);
@@ -107,22 +116,20 @@ export function vehicleFrame(v: Vehicle, tick: number, half = 5, animals = ["cow
 
 export const hasSigns = (name: string) => !!find(name)?.f[7];
 /** Letter the blank panels of a sprite whose foot is at (x, y); k is screen pixels per sprite pixel. */
-function letter(ctx: CanvasRenderingContext2D, f: Frame, x: number, y: number, k: number, words: SignWord[]) {
+function letter(ctx: Pen, f: Frame, x: number, y: number, k: number, words: SignWord[]) {
   f[7]?.forEach(([cx, cy, w, h], i) => {
     const s = words[i], size = Math.round((s?.size ?? 0) * h * k * 2) / 2;
     if (size < 4) return; // too far to read
-    ctx.font = `${size}px "Yatra One", sans-serif`;
-    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = s.color;
-    ctx.fillText(s.text, x + (cx - f[4]) * k, y + (cy - f[5]) * k, w * k * 0.93);
-    ctx.textBaseline = "alphabetic";
+    const l = label(s.text, s.color), wide = Math.min(l.w * size, w * k);
+    ctx.drawImage(l.cv, x + (cx - f[4]) * k - wide / 2, y + (cy - f[5]) * k - (l.h * size) / 2, wide, l.h * size);
   });
 }
 
 /** Draw a sprite standing at (x, y); scale is screen pixels per metre. */
-export function drawSprite(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, scale: number, flip = false, turn = 0, words?: SignWord[]): void {
-  const found = find(name);
-  if (!found) return;
-  const { f, img } = found, [sx, sy, w, h, ax, ay, ppm] = f;
+export function drawSprite(ctx: Pen, name: string, x: number, y: number, scale: number, flip = false, turn = 0, words?: SignWord[]): void {
+  const hit = find(name);
+  if (!hit) return;
+  const { f, img } = hit, [sx, sy, w, h, ax, ay, ppm] = f;
   const k = scale / ppm;
   if (h * k < 2.5) return; // a speck in the haze
   if (flip || turn) {
@@ -137,11 +144,30 @@ export function drawSprite(ctx: CanvasRenderingContext2D, name: string, x: numbe
 }
 
 /** A landmark settled into the evening: hazed by distance, its foot in the colour of the hill. One canvas each, repainted only as the haze changes. */
+const based = new WeakMap<Picture, Map<string, HTMLCanvasElement>>();
 const settled = new Map<string, { cv: HTMLCanvasElement; level: number; air: string }>();
-export function drawLandmark(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, scale: number, haze: number, tint: { foot: string; air: string }, words?: SignWord[]): void {
-  const found = find(name);
-  if (!found) return;
-  const { f, img } = found, [sx, sy, w, h, ax, ay, ppm] = f, k = scale / ppm, level = Math.round(haze * 10);
+export function drawLandmark(ctx: Pen, name: string, x: number, y: number, scale: number, haze: number, tint: { foot: string; air: string }, words?: SignWord[]): void {
+  const hit = find(name);
+  if (!hit) return;
+  const { f, img } = hit, [sx, sy, w, h, ax, ay, ppm] = f, k = scale / ppm, level = Math.round(haze * 10);
+  if (ctx.wash !== undefined) { // the card lays the haze on by itself; only the foot is painted beforehand
+    let b = based.get(img)?.get(name);
+    if (!b) {
+      b = blank(w, h);
+      const c = b.getContext("2d")!, foot = c.createLinearGradient(0, h * 0.72, 0, h);
+      c.drawImage(img, sx, sy, w, h, 0, 0, w, h);
+      c.globalCompositeOperation = "source-atop";
+      foot.addColorStop(0, `rgba(${tint.foot},0)`); foot.addColorStop(1, `rgba(${tint.foot},.6)`);
+      c.fillStyle = foot; c.fillRect(0, 0, w, h);
+      if (!based.has(img)) based.set(img, new Map());
+      based.get(img)!.set(name, b);
+    }
+    ctx.wash = { color: `rgb(${tint.air})`, amount: 0.08 + haze * 0.6 };
+    ctx.drawImage(b, x - ax * k, y - ay * k, w * k, h * k);
+    ctx.wash = null;
+    if (words) letter(ctx, f, x, y, k, words);
+    return;
+  }
   let s = settled.get(name);
   if (!s) { const cv = document.createElement("canvas"); cv.width = w; cv.height = h; settled.set(name, (s = { cv, level: -1, air: "" })); }
   if (s.level !== level || s.air !== tint.air) {

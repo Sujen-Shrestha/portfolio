@@ -1,4 +1,5 @@
 import { next } from "../sim/rng";
+import type { Pen } from "./pen";
 import type { Theme } from "./themes";
 
 const W = 2400, H = 700; // one tile; its bottom edge sits on the horizon
@@ -95,7 +96,7 @@ export function createBackdrop(theme: Theme) {
   ];
   return {
     /** yaw is the road's heading in radians; horizon is in pixels. */
-    draw(c: CanvasRenderingContext2D, w: number, h: number, horizon: number, yaw: number, time: number) {
+    draw(c: Pen, w: number, h: number, horizon: number, yaw: number, time: number) {
       const k0 = Math.max(horizon / H, h / 1150) * 1.12;
       for (const l of layers) {
         const k = k0 * l.h, tw = W * k;

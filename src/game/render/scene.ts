@@ -1,10 +1,11 @@
 import { barriers } from "../sim/police";
 import { overEdge, roadAt, sample } from "../sim/track";
 import { brakeLit, gust, signalLit, TUMBLE } from "../sim/riding";
-import { DT, SEG, type RaceState } from "../sim/types";
+import { DT, SEG, type RaceState, type Rider } from "../sim/types";
 import { createBackdrop } from "./backdrop";
 import { createEffects } from "./effects";
-import { pullBack } from "./outro";
+import { cameraBack } from "./outro";
+import { createPen, type Painter } from "./pen";
 import { project, type Camera } from "./project";
 import { DRAW, drawEdge, drawLitter, drawStrip, layRoad, type Slice } from "./road";
 import { groundAt, waterLevel } from "./terrain";
@@ -24,15 +25,21 @@ const SPANS = new Set(["jhulunge", "truss"]); // bridges that leave the road at 
 
 type Item = { z: number; x: number; y: number; name: string; flip: boolean; shadow: number; /** Tells one sign from the next. */ seed?: number; say?: string; turn?: number; lamps?: { side: number; brake: number; lean: number; /** Where the indicator sits: out from the middle, and up. */ at?: [number, number] }; swing?: { side: number; power: number; arc: boolean } };
 
-export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: boolean }) {
-  const c = canvas.getContext("2d", { alpha: false })!;
+export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: boolean; painter?: Painter }) {
+  const { pen: c, painter } = createPen(canvas, opts.painter);
   let backdrop: ReturnType<typeof createBackdrop> | null = null, painted = "";
   const fx = createEffects(opts.reducedMotion), glow = createGlow(c);
   const poles: (Pole & { i: number; at: number } | null)[] = [null, null]; // the last one drawn on each side
   let W = 800, H = 600, camX = 0, camY: number | null = null, rush = 0, tilt = 0, last = 0;
   let yaws: Float32Array | null = null, yawMap = "";
   const seen = new Map<string, { x: number; y: number }>();
-  let vignette: CanvasGradient | null = null;
+  let vignette: HTMLCanvasElement | null = null;
+  const bank = Object.assign(document.createElement("canvas"), { width: 2, height: 128 }); // fog lying on the fields, thicker toward the ground
+  let banked = "";
+
+  /** Where each rider was one step ago, so that a fast screen can show the places in between. */
+  const was = new WeakMap<Rider, { x: number; y: number; px: number; py: number }>();
+  const between = (r: Rider, alpha: number) => { const w = was.get(r); return w && w.x === r.x && w.y === r.y ? { x: w.px + (w.x - w.px) * alpha, y: w.py + (w.y - w.py) * alpha } : r; };
 
   const headingAt = (state: RaceState, z: number) => {
     if (!yaws || yawMap !== state.map.id) {
@@ -49,18 +56,18 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
     const now = performance.now() / 1000, dt = Math.min(0.05, last ? now - last : 0.016);
     last = now;
     const ahead = (z: number, speed: number) => z - (state.phase === "countdown" ? 0 : speed * DT * (1 - alpha));
-    const p = state.riders[0], pz = ahead(p.z, p.speed), pace = p.speed / p.bike.topSpeed;
+    const p = state.riders[0], pz = ahead(p.z, p.speed), pace = p.speed / p.bike.topSpeed, me = between(p, alpha);
 
-    const under = roadAt(state.map, pz, p.x);
-    camX += (under.x + (p.x - under.x) * 0.82 - camX) * (1 - Math.exp(-dt * 7.5));
+    const under = roadAt(state.map, pz, me.x);
+    camX += (under.x + (me.x - under.x) * 0.82 - camX) * (1 - Math.exp(-dt * 7.5));
     const roadY = sample(state.map, pz).y;
-    camY = camY === null || Math.abs(roadY - camY) > 20 ? roadY : camY + (roadY + p.y * 0.5 - camY) * Math.min(1, dt * 14);
+    camY = camY === null || Math.abs(roadY - camY) > 20 ? roadY : camY + (roadY + me.y * 0.5 - camY) * Math.min(1, dt * 14);
     const want = p.speed > 0.8 * p.bike.topSpeed && p.mode === "riding" ? Math.min(1, (pace - 0.8) * 4) : 0;
     rush += (want - rush) * Math.min(1, dt * 4);
     tilt += ((opts.reducedMotion ? 0 : -p.lean * 0.028 * Math.min(1, pace * 1.5)) - tilt) * (1 - Math.exp(-dt * 5));
     const slope = sample(state.map, pz + 12).slope;
-    // Past the line the camera lets the rider go: back, up, and looking down on the road.
-    const far = p.mode === "finished" && !opts.reducedMotion ? pullBack(p.modeTicks - 1 + alpha) : 0;
+    // Once it is over the camera lets the rider go: back, up, and looking down on the road.
+    const far = opts.reducedMotion ? 0 : cameraBack(p, alpha);
     const cam: Camera = { x: camX, y: camY + 2.25 + far * 7, z: pz - BEHIND - pace * 0.7 - far * 17, focal: 0.8 - 0.14 * Math.min(1, pace), horizon: 0.335 + slope * 0.75 - far * 0.07 };
 
     const theme = THEMES[state.map.theme];
@@ -80,9 +87,13 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
     c.fillRect(-W * 0.1, horizon, W * 1.2, H);
 
     if (theme.clear < 0.5) { // fog lying on the fields
-      const g = c.createLinearGradient(0, horizon - H * 0.3, 0, horizon + H * 0.02), h = theme.haze;
-      g.addColorStop(0, `rgba(${h},0)`); g.addColorStop(0.75, `rgba(${h},.85)`); g.addColorStop(1, `rgb(${h})`);
-      c.fillStyle = g; c.fillRect(-W * 0.1, horizon - H * 0.3, W * 1.2, H * 0.32);
+      if (banked !== state.map.theme) {
+        banked = state.map.theme;
+        const b = bank.getContext("2d")!, g = b.createLinearGradient(0, 0, 0, 128), h = theme.haze;
+        g.addColorStop(0, `rgba(${h},0)`); g.addColorStop(0.75, `rgba(${h},.85)`); g.addColorStop(1, `rgb(${h})`);
+        b.clearRect(0, 0, 2, 128); b.fillStyle = g; b.fillRect(0, 0, 2, 128);
+      }
+      c.drawImage(bank, -W * 0.1, horizon - H * 0.3, W * 1.2, H * 0.32);
     }
 
     const road = layRoad(state.map, cam, W, H);
@@ -96,8 +107,8 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
       const s = road[n], i = s.i, x = Math.sin(i * 1.7) * 15 + Math.sin((opts.reducedMotion ? 0 : now * 0.16) + i) * 5;
       glow.fog(s.sx + x * s.scale, s.sy - 2.2 * s.scale, 26 * s.scale, 6 * s.scale, [240, 236, 220], 0.85 * theme.drift * Math.min(1, (n - 2) / 5) * (0.6 + 0.4 * Math.sin(i * 0.9)));
     };
-    playerX = p.x;
-    const items = collect(state, ahead, road[0]?.i ?? 0);
+    playerX = me.x;
+    const items = collect(state, ahead, road[0]?.i ?? 0, alpha);
     poles[0] = poles[1] = null;
     seen.clear();
     for (let n = road.length - 2; n >= 0; n--) {
@@ -127,11 +138,12 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
       c.stroke();
     }
     c.restore();
-    if (vignette) { c.fillStyle = vignette; c.fillRect(0, 0, W, H); }
+    if (vignette) c.drawImage(vignette, 0, 0, W, H);
     fx.draw(c, W, H, dt, rush, now);
+    c.show?.();
   }
 
-  function collect(state: RaceState, ahead: (z: number, v: number) => number, first: number): (Item[] | undefined)[] {
+  function collect(state: RaceState, ahead: (z: number, v: number) => number, first: number, alpha: number): (Item[] | undefined)[] {
     const out: (Item[] | undefined)[] = [];
     const add = (id: string | null, it: Item) => {
       const n = Math.floor(it.z / SEG) - first;
@@ -154,7 +166,8 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
       if (r.mode === "wrecked" && overEdge(state.map, r.z, r.x)) continue; // under water
       // Blink while protected after remounting.
       if (r.safeTicks > 0 && Math.floor(state.tick / 5) % 2 && !opts.reducedMotion) continue;
-      add(r.id, { z: ahead(r.z, r.speed), x: r.x, y: r.y, name: riderFrame(r, state.tick), flip: r.mode === "crashed" && r.modeTicks >= TUMBLE ? false : riderFlip(r), shadow: 0.5, swing: swingOf(r), turn: riderTilt(r, state.tick), lamps: r.mode === "riding" ? { side: signalLit(r) ? r.signal : 0, brake: brakeLit(r) ? lampHeight(r) : 0, lean: r.lean } : undefined });
+      const now = between(r, alpha);
+      add(r.id, { z: ahead(r.z, r.speed), x: now.x, y: now.y, name: riderFrame(r, state.tick), flip: r.mode === "crashed" && r.modeTicks >= TUMBLE ? false : riderFlip(r), shadow: 0.5, swing: swingOf(r), turn: riderTilt(r, state.tick), lamps: r.mode === "riding" ? { side: signalLit(r) ? r.signal : 0, brake: brakeLit(r) ? lampHeight(r) : 0, lean: r.lean } : undefined });
     }
     const b = state.roadblock;
     if (b) for (const x of barriers(b.gapX, roadAt(state.map, b.z, 0).half).xs) add(null, { z: b.z, x, y: 0, name: "barrier", flip: false, shadow: 0.7 });
@@ -202,27 +215,19 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
     if (THEMES[map!.theme].night) shine(it, q);
     if (it.lamps) { // the winking indicator and the brake light, swung with the bike
       const a = it.lamps.lean * 2 * LEAN_STEP;
-      const glow = (lx: number, ly: number, r: number, core: string, mid: string, edge: string, wide = 1) => {
-        c.save();
-        c.translate(q.sx + (lx * Math.cos(a) + ly * Math.sin(a)) * q.scale, q.sy - (it.y + ly * Math.cos(a) - lx * Math.sin(a)) * q.scale);
-        c.rotate(a);
-        c.scale(wide, 1);
-        const g = c.createRadialGradient(0, 0, 0, 0, 0, r);
-        g.addColorStop(0, core); g.addColorStop(0.28, mid); g.addColorStop(1, edge);
-        c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill();
-        c.restore();
-      };
-      if (it.lamps.brake) glow(0, it.lamps.brake, Math.max(2, q.scale * 0.22), "#fff0e6", "#ff2418", "rgba(255,20,20,0)", 1.7);
-      if (it.lamps.side) glow(it.lamps.side * (it.lamps.at?.[0] ?? 0.25), it.lamps.at?.[1] ?? 0.66, Math.max(2, q.scale * (it.lamps.at ? 0.4 : 0.24)), "#fff3c4", "#ffae1f", "rgba(255,140,20,0)");
+      const lamp = (kind: "brake" | "turn", lx: number, ly: number, r: number, wide = 1) => glow.lamp(kind, q.sx + (lx * Math.cos(a) + ly * Math.sin(a)) * q.scale, q.sy - (it.y + ly * Math.cos(a) - lx * Math.sin(a)) * q.scale, r, a, wide);
+      if (it.lamps.brake) lamp("brake", 0, it.lamps.brake, Math.max(2, q.scale * 0.22), 1.7);
+      if (it.lamps.side) lamp("turn", it.lamps.side * (it.lamps.at?.[0] ?? 0.25), it.lamps.at?.[1] ?? 0.66, Math.max(2, q.scale * (it.lamps.at ? 0.4 : 0.24)));
     }
     if (it.swing?.arc) { // the blur of the blow
       const r = q.scale * 1.25, cx = q.sx + it.swing.side * q.scale * 0.25, cy = q.sy - (it.y + 1.5) * q.scale;
-      const from = it.swing.side > 0 ? -1.5 : Math.PI + 1.5, to = it.swing.side > 0 ? 0.35 : Math.PI - 0.35;
+      const from = it.swing.side > 0 ? -1.5 : Math.PI + 1.5, to = it.swing.side > 0 ? 0.35 : Math.PI - 0.35, ix = cx - it.swing.side * r * 0.12, iy = cy + r * 0.1;
       c.fillStyle = `rgba(255,246,210,${0.65 * it.swing.power})`;
-      c.beginPath();
-      c.arc(cx, cy, r, from, to, it.swing.side < 0);
-      c.arc(cx - it.swing.side * r * 0.12, cy + r * 0.1, r * 0.72, to, from, it.swing.side > 0);
-      c.fill();
+      for (let i = 0; i < 9; i++) { // a crescent, slice by slice
+        const a0 = from + ((to - from) * i) / 9, a1 = from + ((to - from) * (i + 1)) / 9;
+        c.beginPath(); c.moveTo(cx + Math.cos(a0) * r, cy + Math.sin(a0) * r); c.lineTo(cx + Math.cos(a1) * r, cy + Math.sin(a1) * r);
+        c.lineTo(ix + Math.cos(a1) * r * 0.72, iy + Math.sin(a1) * r * 0.72); c.lineTo(ix + Math.cos(a0) * r * 0.72, iy + Math.sin(a0) * r * 0.72); c.fill();
+      }
     }
     c.globalAlpha = 1;
     if (it.id) seen.set(it.id, { x: q.sx / W, y: q.sy / H });
@@ -242,21 +247,31 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
   let playerX = 0;
 
   return {
+    /** Which way the picture is being painted. */
+    painter,
     /** Signs and shouts from here on. */
     setLanguage(l: Language) { language = l; lettered.clear(); fx.setLanguage(l); },
     draw(state: RaceState, alpha: number) { if (map !== state.map) lettered.clear(); map = state.map; draw(state, alpha); },
     /** Call before drawing a new race. */
     reset() { fx.reset(); seen.clear(); camX = rush = tilt = 0; camY = null; },
     /** Call after every simulation step so no event is missed. */
-    notice(state: RaceState) { if (state.events.length) fx.notice(state, (id) => seen.get(id) ?? null); },
+    notice(state: RaceState) {
+      for (const r of state.riders) {
+        const w = was.get(r), far = !w || Math.abs(r.x - w.x) > 1; // put down somewhere else, not ridden there
+        was.set(r, { x: r.x, y: r.y, px: far ? r.x : w.x, py: far ? r.y : w.y });
+      }
+      if (state.events.length) fx.notice(state, (id) => seen.get(id) ?? null);
+    },
     resize(w: number, h: number, dpr: number) {
       W = canvas.width = Math.max(1, Math.round(w * dpr));
       H = canvas.height = Math.max(1, Math.round(h * dpr));
-      vignette = c.createRadialGradient(W / 2, H * 0.5, H * 0.35, W / 2, H * 0.5, Math.max(W, H) * 0.75);
-      vignette.addColorStop(0, "rgba(40,10,70,0)");
-      vignette.addColorStop(1, "rgba(30,8,60,.55)");
+      const vw = 480, vh = Math.max(1, Math.round((480 * H) / W)), v = Object.assign(document.createElement("canvas"), { width: vw, height: vh }), g = v.getContext("2d")!;
+      const f = g.createRadialGradient(vw / 2, vh / 2, vh * 0.35, vw / 2, vh / 2, Math.max(vw, vh) * 0.75);
+      f.addColorStop(0, "rgba(40,10,70,0)"); f.addColorStop(1, "rgba(30,8,60,.55)");
+      g.fillStyle = f; g.fillRect(0, 0, vw, vh);
+      vignette = v;
     },
-    dispose() { canvas.width = canvas.height = 1; },
+    dispose() { c.dispose?.(); canvas.width = canvas.height = 1; },
   };
 }
 export type Scene = ReturnType<typeof createScene>;

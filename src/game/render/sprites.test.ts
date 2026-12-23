@@ -66,3 +66,8 @@ test("leaning is one smooth sweep: the frame plus the tilt never jumps", () => {
   }
   expect(riderTilt({ ...r, lean: 0.3, mode: "crashed" }, 1000)).toBe(0);
 });
+
+test("a wrecked rider ends up lying down, however long the camera stays", () => {
+  const r = createRace({ map: POKHARA, seed: 1, playerBike: BIKES.commuter }).riders[0];
+  for (const modeTicks of [60, 100, 170]) expect(riderFrame({ ...r, mode: "wrecked", modeTicks }, 0)).toBe("player/tumble-3");
+});

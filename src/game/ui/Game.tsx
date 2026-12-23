@@ -27,8 +27,7 @@ import { readResult, Results, type Result } from "./Results";
 import { track } from "../../analytics";
 
 type Screen = "loading" | "failed" | "menu" | "maps" | "settings" | "place" | "racing" | "paused" | "over";
-const LINGER = 110; // ticks of aftermath before the results
-const FAREWELL = OUTRO + 20; // the same after finishing, while the camera pulls back
+const FAREWELL = OUTRO + 20; // ticks before the results, while the camera pulls back
 const PLACE_MS = 1300; // long enough to enjoy the painting
 
 export default function Game({ active }: { active: boolean }) {
@@ -90,18 +89,18 @@ export default function Game({ active }: { active: boolean }) {
         step(s, { player: kb.read(!!s.riders[0].weapon) });
         sc.notice(s);
         const home = s.riders[0].mode === "finished";
-        if (s.tick % 6 === 0 && !home) setHud(readHud(s, saveRef.current.language));
+        if (s.tick % 6 === 0 && s.phase !== "over") setHud(readHud(s, saveRef.current.language));
         after = s.phase === "over" ? after + 1 : 0;
         au.update(s);
         if (after > 1 && home) forecast.current?.advance(24);
-        if (after === (home ? FAREWELL : LINGER)) showResult();
+        if (after === FAREWELL) showResult();
         // Bank the result at the line; only the results screen waits.
         if (after !== 1) return;
         const before = saveRef.current, next = settle(before, s), done = readResult(s, before, next);
         keep(next);
         setResult(done);
         forecast.current = home ? createForecast(s) : null;
-        if (home) setHud(null); // nothing left to steer: clear the view
+        setHud(null); // nothing left to steer: clear the view
         if (done.outcome === "busted") track("game_busted", { map: s.map.id });
         else track("game_race_finished", { map: s.map.id, outcome: done.outcome, position: position(s, "player"), seconds: raceSeconds(s) });
       },

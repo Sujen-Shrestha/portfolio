@@ -7,7 +7,7 @@ import { createServer } from "vite";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const out = process.env.ONLY ? process.env.OUT : `${root}/src/game/assets`;
-const server = await createServer({ root, server: { port: 5199 }, logLevel: "error" });
+const server = await createServer({ root, server: { port: 5199, strictPort: true }, logLevel: "error" });
 await server.listen();
 const browser = await chromium.launch({ args: process.env.SOFTWARE ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : ["--use-angle=gl-egl", "--enable-gpu", "--ignore-gpu-blocklist"] });
 try {

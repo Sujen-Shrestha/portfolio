@@ -1,3 +1,5 @@
+import type { Pen } from "./pen";
+
 /** Where a pole stands on screen, and pixels per metre there. */
 export type Pole = { x: number; y: number; k: number };
 type XY = [number, number];
@@ -8,7 +10,7 @@ export const wirePoints = (a: Pole, b: Pole): [XY, XY, XY][] => TIES.map(([dx, u
   const p: XY = [a.x + dx * a.k, a.y - up * a.k], q: XY = [b.x + dx * b.k, b.y - up * b.k];
   return [p, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2 + (1 + (i % 3) * 0.7) * (a.k + b.k) / 2], q];
 });
-export function drawWires(c: CanvasRenderingContext2D, a: Pole, b: Pole) {
+export function drawWires(c: Pen, a: Pole, b: Pole) {
   c.strokeStyle = "rgba(20,14,30,.85)";
   c.lineWidth = Math.max(0.7, Math.min(3, (a.k + b.k) * 0.018));
   c.beginPath();

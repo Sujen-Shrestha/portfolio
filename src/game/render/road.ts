@@ -1,5 +1,6 @@
 import { sample } from "../sim/track";
 import { halfOf, SEG, type MapDef, type ThemeId } from "../sim/types";
+import type { Pen } from "./pen";
 import { project, type Camera } from "./project";
 import { CAMBER, edges, section, waterLevel, type Point } from "./terrain";
 import { SNOW, THEMES, type Theme } from "./themes";
@@ -47,22 +48,23 @@ export function layRoad(map: MapDef, cam: Camera, w: number, h: number): Slice[]
   return out;
 }
 
-export function drawStrip(c: CanvasRenderingContext2D, map: MapDef, road: Slice[], n: number, time: number, w: number, h: number) {
+export function drawStrip(c: Pen, map: MapDef, road: Slice[], n: number, time: number, w: number, h: number) {
   const near = road[n], far = road[n + 1], C = paletteOf(map.theme);
   const fog = Math.min(FOG_STEPS - 1, Math.floor((n / DRAW / C.clear) * FOG_STEPS));
   const band = Math.floor(near.i / 3) % 2;
-  const face = (a: Point, b: Point, a2: Point, b2: Point, color: string, s2: Slice) => {
-    const nx = near.sx, ns = near.scale, fx = s2.sx, fs = s2.scale;
+  const nx = near.sx, ny = near.sy, nh = near.y, ns = near.scale, L = -w * 0.12, R0 = w * 1.12, low = h * 1.12;
+  /** Two corners on this strip and two on another: metres across, and height. */
+  const face = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number, color: string, s2: Slice) => {
+    const fs = s2.scale, x0 = nx + ax * ns, x1 = nx + bx * ns, x2 = s2.sx + dx * fs, x3 = s2.sx + cx * fs;
     // Skip anything wholly off screen, with a margin for camera shake and tilt.
-    const xs = [nx + a[0] * ns, nx + b[0] * ns, fx + a2[0] * fs, fx + b2[0] * fs];
-    if (Math.max(...xs) < -w * 0.12 || Math.min(...xs) > w * 1.12) return;
-    if (Math.min(near.sy + (near.y - Math.max(a[1], b[1])) * ns, s2.sy + (s2.y - Math.max(a2[1], b2[1])) * fs) > h * 1.12) return;
+    if ((x0 < L && x1 < L && x2 < L && x3 < L) || (x0 > R0 && x1 > R0 && x2 > R0 && x3 > R0)) return;
+    const y0 = ny + (nh - ay) * ns, y1 = ny + (nh - by) * ns, y2 = s2.sy + (s2.y - dy) * fs, y3 = s2.sy + (s2.y - cy) * fs;
+    if (y0 > low && y1 > low && y2 > low && y3 > low) return;
     c.fillStyle = color;
-    c.beginPath();
-    c.moveTo(nx + a[0] * ns, near.sy + (near.y - a[1]) * ns + 1); c.lineTo(nx + b[0] * ns, near.sy + (near.y - b[1]) * ns + 1);
-    c.lineTo(fx + b2[0] * fs, s2.sy + (s2.y - b2[1]) * fs); c.lineTo(fx + a2[0] * fs, s2.sy + (s2.y - a2[1]) * fs);
-    c.fill();
+    if (c.quad) return c.quad(x0, y0 + 1, x1, y1 + 1, x2, y2, x3, y3);
+    c.beginPath(); c.moveTo(x0, y0 + 1); c.lineTo(x1, y1 + 1); c.lineTo(x2, y2); c.lineTo(x3, y3); c.fill();
   };
+  const land = (a: Point, b: Point, a2: Point, b2: Point, color: string, s2: Slice) => face(a[0], a[1], b[0], b[1], a2[0], a2[1], b2[0], b2[1], color, s2);
 
   // Land and water. Distant slices are drawn in longer pieces.
   const stride = n > 110 ? 4 : n > 50 ? 2 : 1;
@@ -70,27 +72,27 @@ export function drawStrip(c: CanvasRenderingContext2D, map: MapDef, road: Slice[
     const end = road[Math.min(road.length - 1, n + stride)];
     const A = section(map, near.i), B = section(map, end.i), level = waterLevel(map);
     const shore = A.left.length - 1, over = !!map.segments[near.i].deck, river = C.stream[(near.i >> 1) & 1][fog];
-    if (over) face([1400, level], [-1400, level], [1400, level], [-1400, level], river, end);
-    else face([A.left[shore][0], level], [-1400, level], [B.left[shore][0], level], [-1400, level], C.low[(near.i >> 1) & 1][fog], end);
+    if (over) face(1400, level, -1400, level, 1400, level, -1400, level, river, end);
+    else face(A.left[shore][0], level, -1400, level, B.left[shore][0], level, -1400, level, C.low[(near.i >> 1) & 1][fog], end);
     if (C.wall) { // the other side of the gorge
       const { x, h: up, colors } = C.wall, lean = (i: number) => Math.sin(i * 0.05) * 9 + Math.sin(i * 0.021) * 14, a = lean(near.i), b = lean(end.i), col = colors[(near.i >> 2) & 1][fog];
-      face([-x - a, level], [-x - 26 - a, level + up * 0.6 + a], [-x - b, level], [-x - 26 - b, level + up * 0.6 + b], col, end);
-      face([-x - 26 - a, level + up * 0.6 + a], [-400, level + up * 1.5], [-x - 26 - b, level + up * 0.6 + b], [-400, level + up * 1.5], colors[((near.i >> 2) + 1) & 1][fog], end);
+      face(-x - a, level, -x - 26 - a, level + up * 0.6 + a, -x - b, level, -x - 26 - b, level + up * 0.6 + b, col, end);
+      face(-x - 26 - a, level + up * 0.6 + a, -400, level + up * 1.5, -x - 26 - b, level + up * 0.6 + b, -400, level + up * 1.5, colors[((near.i >> 2) + 1) & 1][fog], end);
     }
     if (n > 3 && C.glint) { // sunlight broken on the ripples
       const x = -30 - ((near.i * 53) % (C.wall ? 26 : 170)), len = 5 + (near.i % 5) * 4, on = Math.sin(time * 1.7 + near.i) * 0.5 + 0.5;
       c.globalAlpha = 0.2 + on * 0.5;
       const mid: Slice = { ...near, sx: near.sx + (end.sx - near.sx) * 0.12, sy: near.sy + (end.sy - near.sy) * 0.12, scale: near.scale + (end.scale - near.scale) * 0.12, y: near.y + (end.y - near.y) * 0.12 };
-      face([x, level], [x - len, level], [x - 1, level], [x - len + 2, level], C.glint[fog], mid);
+      face(x, level, x - len, level, x - 1, level, x - len + 2, level, C.glint[fog], mid);
       c.globalAlpha = 1;
     }
     if (!over) {
-    for (let k = shore; k > 0; k--) face(A.left[k], A.left[k - 1], B.left[k], B.left[k - 1], C.bank[k - 1][fog], end);
+    for (let k = shore; k > 0; k--) land(A.left[k], A.left[k - 1], B.left[k], B.left[k - 1], C.bank[k - 1][fog], end);
     const top = A.right.length - 1;
-    face(A.right[top], A.right[top - 1], B.right[top], B.right[top - 1], C.crest[fog], end);
+    land(A.right[top], A.right[top - 1], B.right[top], B.right[top - 1], C.crest[fog], end);
     for (let k = top - 1; k > 0; k--) {
       const t = (k - 1) >> 1;
-      face(A.right[k], A.right[k - 1], B.right[k], B.right[k - 1], (k % 2 ? C.tread : C.riser)[t][fog], end);
+      land(A.right[k], A.right[k - 1], B.right[k], B.right[k - 1], (k % 2 ? C.tread : C.riser)[t][fog], end);
     }
     }
   }
@@ -99,13 +101,13 @@ export function drawStrip(c: CanvasRenderingContext2D, map: MapDef, road: Slice[
   const arm = (g: typeof here, k: number) => g.ways?.[k] ?? { x: g.mid ?? 0, half: g.half ?? base };
   if (here.ways) { // the island between the arms
     const a = here.ways, b = next.ways ?? a, [l0, r0, l1, r1] = [a[0].x + a[0].half + 1, a[1].x - a[1].half - 1, b[0].x + b[0].half + 1, b[1].x - b[1].half - 1];
-    if (r0 > l0) face([l0, near.y], [r0, near.y], [l1, far.y], [r1, far.y], C.tread[1][fog], far);
+    if (r0 > l0) face(l0, near.y, r0, near.y, l1, far.y, r1, far.y, C.tread[1][fog], far);
   }
   for (const k of here.ways ? [0, 1] : [0]) {
     const a = arm(here, k), b = here.ways && !next.ways ? a : arm(next, k), R = a.half, R2 = b.half, way = here.ways?.[k];
     const ta = way ? 0 : (here.tilt ?? 0) * CAMBER, tb = way ? 0 : (next.tilt ?? 0) * CAMBER;
     /** A strip along the road, its edges given from the middle and scaled as the width changes. */
-    const lane = (xa: number, xb: number, color: string) => { const q = R2 / R; face([a.x + xa, near.y + xa * ta], [a.x + xb, near.y + xb * ta], [b.x + xa * q, far.y + xa * q * tb], [b.x + xb * q, far.y + xb * q * tb], color, far); };
+    const lane = (xa: number, xb: number, color: string) => { const q = R2 / R; face(a.x + xa, near.y + xa * ta, a.x + xb, near.y + xb * ta, b.x + xa * q, far.y + xa * q * tb, b.x + xb * q, far.y + xb * q * tb, color, far); };
     const surface = way?.surface ?? here.surface, rough = way?.rough ?? here.rough ?? 0, snowy = surface === "snow";
     // Only beside the tarmac: anything under it would show through as a hairline between strips.
     if (here.deck) { for (const s of [-1, 1]) lane(s * (R + 0.9), s * (R - 0.1), C.edge[fog]); } // kerbs
@@ -125,7 +127,7 @@ export function drawStrip(c: CanvasRenderingContext2D, map: MapDef, road: Slice[
 }
 
 /** What lies on the road: broken patches, loose stones, old snow, potholes. Drawn once the strips in front are down, so none is cut off. */
-export function drawLitter(c: CanvasRenderingContext2D, map: MapDef, road: Slice[], n: number) {
+export function drawLitter(c: Pen, map: MapDef, road: Slice[], n: number) {
   if (n > 70) return;
   const near = road[n], far = road[n + 1], here = map.segments[near.i], C = paletteOf(map.theme), fog = Math.min(FOG_STEPS - 1, Math.floor((n / DRAW / C.clear) * FOG_STEPS)), base = halfOf(map);
   /** A flat blot at a place on this strip: metres across, and share of the strip along. */
@@ -150,13 +152,19 @@ export function drawLitter(c: CanvasRenderingContext2D, map: MapDef, road: Slice
   }
 }
 
+const tints: Partial<Record<ThemeId, Map<string, string>[]>> = {};
 const FLAGS = ["#2f6fe0", "#ffffff", "#e2333a", "#23a35c", "#ffc21f"], FRAMES = ["#c81f3a", "#e8a520", "#ffffff", "#2f7de0", "#d9b48a"];
 /** What stands along the very edge of the road and follows its every bend: barriers, bridge sides, the mirror wall, flags overhead. */
-export function drawEdge(c: CanvasRenderingContext2D, map: MapDef, road: Slice[], n: number, time: number, w: number) {
+export function drawEdge(c: Pen, map: MapDef, road: Slice[], n: number, time: number, w: number) {
   const near = road[n], far = road[n + 1], s = map.segments[near.i];
   if (!s.rail && !s.deck && !s.mirrors && !s.flags) return;
   const C = paletteOf(map.theme), fog = Math.min(FOG_STEPS - 1, Math.floor((n / DRAW / C.clear) * FOG_STEPS)), { haze, night } = THEMES[map.theme];
-  const tint = (hex: string) => `rgb(${blend(dim(rgb(hex), night), haze, (fog / (FOG_STEPS - 1)) ** 1.4 * 0.8)})`;
+  const shelf = (tints[map.theme] ??= []), mixed = (shelf[fog] ??= new Map<string, string>());
+  const tint = (hex: string) => {
+    let t = mixed.get(hex);
+    if (!t) mixed.set(hex, (t = `rgb(${blend(dim(rgb(hex), night), haze, (fog / (FOG_STEPS - 1)) ** 1.4 * 0.8)})`));
+    return t;
+  };
   const [l0, r0] = edges(map, near.i), [l1, r1] = edges(map, far.i);
   const at = (q: Slice, x: number, up: number): Point => [q.sx + x * q.scale, q.sy - up * q.scale];
   const quad = (pts: Point[], color: string) => { if (pts.every((p) => p[0] < -w * 0.15) || pts.every((p) => p[0] > w * 1.15)) return; c.fillStyle = color; c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(...p) : c.moveTo(...p))); c.fill(); };
@@ -174,10 +182,9 @@ export function drawEdge(c: CanvasRenderingContext2D, map: MapDef, road: Slice[]
       post(x0, 5.6, 0.22, tint("#c4532f"));
     } else if (s.deck) { along(x0, x1, 0, 0.35, tint("#cfc6bb")); along(x0, x1, 0.62, 0.72, tint("#e9e2d6")); along(x0, x1, 0.95, 1.1, tint("#e9e2d6")); post(x0, 1.1, 0.2, tint("#cfc6bb")); }
     else if (s.rail === "stone") { along(x0, x1, 0, 0.8, tint(near.i % 2 ? "#e9f0e2" : "#2a2136")); along(x0, x1, 0.8, 0.9, tint("#b8ae9c")); }
-    else { // steel, on posts, with a reflector on each
+    else { // steel, on posts
       along(x0, x1, 0.45, 0.85, tint("#aab2c6")); along(x0, x1, 0.58, 0.68, tint("#6f788e")); along(x0, x1, 0.8, 0.87, tint("#e6ebf6"));
-      post(x0, 0.95, 0.14, tint("#7d8599"));
-      if (n < 60) { const [px, py] = at(near, x0, 0.98), k = Math.max(1.5, near.scale * 0.09); c.fillStyle = near.i % 2 ? "#ff4a3a" : "#ffc21f"; c.fillRect(px - k, py - k, k * 2, k * 2); }
+      if (n < 60) post(x0, 1, 0.22, tint("#565d72"));
     }
   }
   if (s.deck === "truss" && near.i % 3 === 0) { // portal over the road

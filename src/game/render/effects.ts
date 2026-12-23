@@ -1,10 +1,22 @@
 import type { RaceState, SimEvent } from "../sim/types";
 import { TEXT, type Language } from "../text";
+import { label } from "./label";
+import type { Pen } from "./pen";
 
 type Particle = { x: number; y: number; vx: number; vy: number; life: number; max: number; size: number; color: string; star: boolean; float?: boolean };
 type Shout = { text: string; x: number; y: number; life: number; color: string; tilt: number };
 
 const HOLD: Record<string, number> = { punch: 3, kick: 5, weapon: 5 };
+
+/** Police light falling in from one side of the view. */
+const sweeps: HTMLCanvasElement[] = [];
+function sweep(side: 0 | 1, rgb: string) {
+  if (sweeps[side]) return sweeps[side];
+  const cv = Object.assign(document.createElement("canvas"), { width: 128, height: 2 }), c = cv.getContext("2d")!, g = c.createLinearGradient(side * 128, 0, 128 - side * 128, 0);
+  g.addColorStop(0, `rgb(${rgb})`); g.addColorStop(1, `rgba(${rgb},0)`);
+  c.fillStyle = g; c.fillRect(0, 0, 128, 2);
+  return (sweeps[side] = cv);
+}
 
 /** Screen-space feedback. Positions are fractions of the view, so resizing is harmless. */
 export function createEffects(reducedMotion: boolean) {
@@ -73,7 +85,7 @@ export function createEffects(reducedMotion: boolean) {
       if (reducedMotion || shake < 0.01) return [0, 0];
       return [Math.sin(time * 97) * shake * 0.014, Math.cos(time * 113) * shake * 0.012];
     },
-    draw(c: CanvasRenderingContext2D, w: number, h: number, dt: number, rush: number, time: number) {
+    draw(c: Pen, w: number, h: number, dt: number, rush: number, time: number) {
       shake *= Math.exp(-7 * dt);
       parts = parts.filter((p) => (p.life += dt) < p.max);
       for (const p of parts) {
@@ -107,10 +119,8 @@ export function createEffects(reducedMotion: boolean) {
         c.globalAlpha = Math.min(1, (0.8 - s.life) * 5);
         c.translate(Math.max(0.14, Math.min(0.86, s.x)) * w, (Math.max(0.16, s.y) - s.life * 0.08) * h);
         c.rotate(s.tilt);
-        c.font = `${size}px "Yatra One", sans-serif`;
-        c.textAlign = "center"; c.lineJoin = "round";
-        c.lineWidth = size * 0.2; c.strokeStyle = "#1a0f2b"; c.strokeText(s.text, 0, 0);
-        c.fillStyle = s.color; c.fillText(s.text, 0, 0);
+        const l = label(s.text, s.color, 110, "#1a0f2b");
+        c.drawImage(l.cv, (-l.w * size) / 2, (-l.h * size) / 2 - size * 0.32, l.w * size, l.h * size);
         c.restore();
       }
       // Red and blue sweep the edges of the view, slowly enough to be easy on the eyes.
@@ -118,10 +128,10 @@ export function createEffects(reducedMotion: boolean) {
       if (police > 0) {
         const beat = reducedMotion ? 0.5 : Math.sin(police * 9) * 0.5 + 0.5, fade = Math.min(1, police) * 0.62;
         for (const [side, rgb, k] of [[0, "255,40,60", beat], [1, "50,110,255", 1 - beat]] as const) {
-          const g = c.createLinearGradient(side * w, 0, side ? w * 0.72 : w * 0.28, 0);
-          g.addColorStop(0, `rgba(${rgb},${fade * (0.25 + k * 0.75)})`); g.addColorStop(1, `rgba(${rgb},0)`);
-          c.fillStyle = g; c.fillRect(side ? w * 0.72 : 0, 0, w * 0.28, h);
+          c.globalAlpha = fade * (0.25 + k * 0.75);
+          c.drawImage(sweep(side, rgb), side ? w * 0.72 : 0, 0, w * 0.28, h);
         }
+        c.globalAlpha = 1;
       }
       flash = Math.max(0, flash - dt * 1.6);
       if (flash > 0.01 && !reducedMotion) { c.fillStyle = `rgba(${flashColor},${flash})`; c.fillRect(0, 0, w, h); }

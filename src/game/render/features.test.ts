@@ -47,3 +47,8 @@ test("warning signs say what is ahead, in the player's language", () => {
   expect(signText("splitboard", 1, 800, m, "en").map((s) => s.text)).toEqual(["Forest", "Highway"]);
   expect(signText("splitboard", 1, 800, m, "ne").map((s) => s.text)).toEqual(["जङ्गल", "राजमार्ग"]);
 });
+
+test("police barricades carry the police's name, one language at a time", () => {
+  expect(signText("barrier", 0, 0, flatMap(), "ne")[0].text).toBe("प्रहरी");
+  expect(signText("barrier", 0, 0, flatMap(), "en")[0].text).toBe("POLICE");
+});

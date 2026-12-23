@@ -305,7 +305,7 @@ test("the picture keeps moving after a landed hit and a restart", async ({ page 
   await game(page).getByRole("button", { name: "Restart" }).click();
   await expect(game(page)).toHaveAttribute("data-state", "racing");
   await page.waitForTimeout(300);
-  const shot = () => game(page).locator("canvas").evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  const shot = () => game(page).locator("canvas").evaluate((c: HTMLCanvasElement) => new Promise<string>((done) => requestAnimationFrame(() => done(c.toDataURL()))));
   const before = await shot();
   await page.waitForTimeout(500);
   expect((await shot()) === before).toBe(false);
@@ -468,7 +468,9 @@ test("the brake light glows red on the bike while braking", async ({ page }) => 
       Object.assign(s.riders[0], { mode: "riding", braking, signal: 0, attack: null, lean: 0, safeTicks: 0, y: 0 });
       sc.resize(900, 600, 1);
       sc.draw(s, 1);
-      const d = cv.getContext("2d")!.getImageData(0, 0, 900, 600).data;
+      const copy = Object.assign(document.createElement("canvas"), { width: 900, height: 600 }).getContext("2d")!;
+      copy.drawImage(cv, 0, 0);
+      const d = copy.getImageData(0, 0, 900, 600).data;
       let n = 0;
       for (let i = 0; i < d.length; i += 4) if (d[i] > 235 && d[i + 1] < 90 && d[i + 2] < 80) n++;
       return n;
@@ -639,4 +641,62 @@ test("after the line the camera pulls back for a couple of seconds, then everyon
   await expect(rows).toHaveCount(8);
   await expect(rows.first()).toContainText("You");
   for (const row of await rows.all()) await expect(row).toContainText(/\d:\d\d\.\d|Did not finish/);
+});
+
+test("the graphics card paints the same picture as the plain canvas, in every map", async ({ page }) => {
+  await page.goto("/");
+  const maps = await page.evaluate(async () => {
+    const at = (p: string) => import(/* @vite-ignore */ p);
+    const [{ createScene }, { loadAssets, loadPlace }, { createRace }, { MAPS }, { BIKES }] = await Promise.all(["render/scene", "load", "sim/race", "data/maps", "data/bikes"].map((f) => at(`/src/game/${f}.ts`)));
+    await loadAssets(() => {});
+    const out: { id: string; painter: string; off: number; dull: number }[] = [];
+    for (const map of MAPS) {
+      await loadPlace(map.id);
+      const s = createRace({ map, seed: 3, playerBike: BIKES.commuter });
+      Object.assign(s.riders[0], { z: 1500, speed: 20 });
+      const shot = (painter: "gl" | "2d") => {
+        const cv = document.createElement("canvas"), sc = createScene(cv, { reducedMotion: true, painter });
+        sc.resize(960, 540, 1);
+        sc.draw(s, 1);
+        // Small enough that only real differences count, not how each one softens an edge.
+        const c = Object.assign(document.createElement("canvas"), { width: 96, height: 54 }).getContext("2d")!;
+        c.imageSmoothingQuality = "high";
+        c.drawImage(cv, 0, 0, 96, 54);
+        return { data: c.getImageData(0, 0, 96, 54).data, painter: sc.painter };
+      };
+      const a = shot("gl"), b = shot("2d");
+      let off = 0, lo = 255, hi = 0;
+      for (let i = 0; i < a.data.length; i++) if (i % 4 < 3) { off += Math.abs(a.data[i] - b.data[i]); lo = Math.min(lo, a.data[i]); hi = Math.max(hi, a.data[i]); }
+      out.push({ id: map.id, painter: a.painter, off: off / (a.data.length * 0.75), dull: 255 - (hi - lo) });
+    }
+    return out;
+  });
+  expect(maps).toHaveLength(6);
+  for (const m of maps) {
+    expect(m.painter).toBe("gl");
+    expect(m.dull, m.id).toBeLessThan(150); // not a blank screen
+    expect(m.off, m.id).toBeLessThan(6);
+  }
+});
+
+test("the fast pen puts its strength and place back after each save", async ({ page }) => {
+  await page.goto("/");
+  const seen = await page.evaluate(async () => {
+    const { createPen } = await import(/* @vite-ignore */ "/src/game/render/pen.ts" as string);
+    const read = (painter: "gl" | "2d") => {
+      const cv = Object.assign(document.createElement("canvas"), { width: 60, height: 20 }), { pen } = createPen(cv, painter);
+      pen.fillStyle = "#000"; pen.fillRect(0, 0, 60, 20);
+      pen.globalAlpha = 0.1; pen.save(); pen.translate(9, 9); pen.restore();
+      pen.globalAlpha = 1; pen.save(); pen.translate(20, 0); pen.restore();
+      pen.fillStyle = "#fff"; pen.fillRect(0, 0, 20, 20); // full strength, unmoved
+      pen.fillStyle = "rgba(255,0,0,.5)"; pen.beginPath(); pen.arc(30, 10, 8, 0, 7); pen.fill();
+      pen.globalCompositeOperation = "lighter"; pen.fillStyle = "#204060"; pen.fillRect(40, 0, 20, 20); pen.fillRect(40, 0, 20, 20);
+      pen.show?.();
+      const c = Object.assign(document.createElement("canvas"), { width: 60, height: 20 }).getContext("2d")!;
+      c.drawImage(cv, 0, 0);
+      return [10, 30, 50].map((x) => [...c.getImageData(x, 10, 1, 1).data.slice(0, 3)]);
+    };
+    return { gl: read("gl"), plain: read("2d") };
+  });
+  seen.plain.flat().forEach((v, i) => expect(Math.abs(seen.gl.flat()[i] - v), `value ${i}`).toBeLessThan(4));
 });

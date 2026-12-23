@@ -213,7 +213,16 @@ export const PROPS: Record<string, { ppm: number; view?: [number, number, number
     leaf(k, ["#2f8f4a", "#3fae58", "#1f6f48"], 16, 0.72, 1.6, 3.3, 1.8);
     k.box("#e2333a", [0.6, 0.12, 0.6], [0, 1.4, 0]);
   } },
-  bamboo: { ppm: 42, build: (k) => { for (let i = 0; i < 9; i++) { const x = (i - 4) * 0.2, t = (i - 4) * 0.28; k.limb(i % 2 ? "#7fae3c" : "#94c24a", [x, 0, (i % 3) * 0.15], [x + t, 4.2 - Math.abs(i - 4) * 0.25, 0], 0.06); for (let j = 0; j < 4; j++) k.ball(["#4f9a3a", "#6cb845"][j % 2], 0.26, [x + t * (0.55 + j * 0.16), 2.4 + j * 0.55 - Math.abs(i - 4) * 0.15, 0.1], [1.6, 0.4, 0.7], [0, 0, (i % 2 ? 1 : -1) * 0.7]); } } },
+  bamboo: { ppm: 42, build: (k) => { // canes arching out under their own weight, leaves hanging in sprays
+    const G = ["#7fae3c", "#94c24a", "#6f9c34"], L = ["#4f9a3a", "#6cb845", "#3f8434"];
+    for (let i = 0; i < 9; i++) {
+      const u = (i - 4) / 4, z = ((i * 5) % 3) * 0.16 - 0.2, tall = 4.7 - Math.abs(u) * 1.1 + (i % 2) * 0.35;
+      const at = (t: number): [number, number, number] => [u * 0.55 + u * 1.7 * t * t, tall * (t - 0.12 * t * t * Math.abs(u) * 2), z];
+      for (let j = 0; j < 5; j++) k.limb(G[(i + j) % 3], at(j / 5), at((j + 0.96) / 5), 0.075 - j * 0.009);
+      for (let j = 0; j < 7; j++) { const [x, y] = at(0.42 + j * 0.095), side = j % 2 ? 1 : -1; for (const [a, d] of [[0.55, 0], [1.05, 0.14]]) k.ball(L[(i + j) % 3], 0.3, [x + side * 0.26, y - d, z + 0.12], [1.25, 0.24, 0.4], [0, 0, -side * a]); }
+    }
+    leaf(k, ["#3f7f38", "#569a42"], 9, 0.24, 1.1, 0.12, 0.2);
+  } },
   boat: { ppm: 46, build: (k) => { // painted Phewa boat pulled up on the bank
     const g = k.group([0, 0.42, 0], [0, 0.25, 0.06]);
     g.box("#1f78d1", [3.2, 0.5, 0.95], [0, 0, 0], [0, 0, 0], 0.24); g.box("#ffc21f", [3.3, 0.12, 1.02], [0, 0.22, 0]); g.box("#7a4a24", [2.8, 0.1, 0.7], [0, 0.28, 0]);
@@ -226,7 +235,12 @@ export const PROPS: Record<string, { ppm: number; view?: [number, number, number
     for (const row of [0, 1]) for (let i = 0; i < 10; i++) { const t = (i + 0.5) / 10; k.box(C[i % 5], [0.31, 0.42, 0.03], [-1.9 + t * 3.8, 3.45 - row * 0.75 - Math.sin(t * Math.PI) * 0.45, row * 0.1], [0, 0.25, (0.5 - t) * -0.4], 0.01); }
   } },
   wall: { ppm: 46, build: (k) => { const C = ["#8d84a0", "#a79db5", "#776f8c", "#b8a99f"]; for (let y = 0; y < 3; y++) for (let i = 0; i < 6; i++) k.box(C[(i * 3 + y) % 4], [0.62, 0.36, 0.5], [-1.6 + i * 0.6 + (y % 2) * 0.28, 0.2 + y * 0.35, 0], [0, 0, ((i * 7 + y) % 3 - 1) * 0.05], 0.1); leaf(k, ["#3fae58", "#2f8f4a"], 4, 0.2, 1.4, 1.1, 0.1); } },
-  sign: { ppm: 60, build: (k) => { k.limb("#c4ccdf", [0, 0, 0], [0, 1.9, 0], 0.05); k.box("#1a0f2b", [1.5, 0.95, 0.06], [0, 2.1, 0], [0, 0, 0], 0.05); k.sign(1.4, 0.86, [0, 2.1, 0.06], "#ffc21f", "#1a0f2b"); } },
+  sign: { ppm: 60, build: (k) => { // striped post, bolted board
+    for (let i = 0; i < 7; i++) k.cyl(i % 2 ? "#ffffff" : "#2a2136", 0.06, 0.06, 0.25, [0, 0.12 + i * 0.25, 0]);
+    k.box("#9a8fa8", [0.5, 0.14, 0.4], [0, 0.05, 0], [0, 0, 0], 0.05);
+    k.box("#1a0f2b", [1.6, 1.04, 0.07], [0, 2.1, 0], [0, 0, 0], 0.1); k.sign(1.46, 0.9, [0, 2.1, 0.07], "#ffc21f", "#c81f2b");
+    for (const x of [-0.62, 0.62]) for (const y of [1.75, 2.45]) k.ball("#6b5a3a", 0.035, [x, y, 0.09]);
+  } },
   shop: { ppm: 46, build: (k) => { // chiya pasal
     k.box("#b5553a", [3.6, 2.3, 1.8], [0, 1.15, -0.5], [0, 0, 0], 0.05);
     k.box("#3a2234", [2.5, 1.2, 0.1], [0, 1.25, 0.42]);
@@ -240,9 +254,19 @@ export const PROPS: Record<string, { ppm: number; view?: [number, number, number
     for (const s of [-1, 1]) k.ball("#1a0f2b", 0.035, [0.35 + s * 0.09, 1.53, 0.74]);
     k.box(HAIR2, [0.22, 0.05, 0.05], [0.35, 1.42, 0.74]);
   } },
-  barrier: { ppm: 60, build: (k) => { for (const x of [-0.75, 0.75]) { k.limb("#c4ccdf", [x, 0, 0.25], [x, 1, 0], 0.045); k.limb("#c4ccdf", [x, 0, -0.25], [x, 1, 0], 0.045); } for (const y of [0.85, 0.5]) for (let i = 0; i < 6; i++) k.box(i % 2 ? "#ffffff" : "#e2333a", [0.33, 0.24, 0.08], [-0.82 + i * 0.328, y, 0.08], [0, 0, 0], 0.02); k.ball("#2f7bff", 0.12, [-0.7, 1.12, 0]); k.ball("#ff2338", 0.12, [0.7, 1.12, 0]); } },
+  barrier: { ppm: 60, build: (k) => { // a steel police barricade on its feet: no lamps, just paint
+    const S = "#c4ccdf", D = "#8d95ac";
+    for (const x of [-0.92, 0.92]) { k.limb(S, [x, 0.08, 0], [x, 1.22, 0], 0.05); k.limb(D, [x, 0.07, 0.42], [x, 0.07, -0.42], 0.05); k.limb(D, [x, 0.1, 0.4], [x, 0.5, 0], 0.03); k.ball(D, 0.055, [x, 1.25, 0]); }
+    k.limb(S, [-0.92, 1.18, 0], [0.92, 1.18, 0], 0.045); k.limb(S, [-0.92, 0.2, 0], [0.92, 0.2, 0], 0.04);
+    for (let i = 0; i < 7; i++) k.limb(D, [-0.69 + i * 0.23, 0.2, -0.02], [-0.69 + i * 0.23, 0.6, -0.02], 0.022);
+    k.panel(1.78, 0.2, [0, 0.5, 0.06], (c, w, h) => { c.fillStyle = "#fff"; c.fillRect(0, 0, w, h); c.fillStyle = "#e2333a"; for (let x = -h; x < w; x += h * 1.5) { c.beginPath(); c.moveTo(x, h); c.lineTo(x + h, 0); c.lineTo(x + h * 1.75, 0); c.lineTo(x + h * 0.75, h); c.fill(); } c.strokeStyle = "#1a0f2b"; c.lineWidth = 8; c.strokeRect(0, 0, w, h); });
+    k.box("#1a0f2b", [1.8, 0.5, 0.05], [0, 0.89, 0.02], [0, 0, 0], 0.03); k.sign(1.72, 0.42, [0, 0.89, 0.07], "#1f4fc0", "#ffffff");
+  } },
   gate: { ppm: 34, build: (k) => { for (const x of [-9.4, 9.4]) { k.limb("#b77a3a", [x, 0, 0], [x, 5.4, 0], 0.16); leaf(k.group([x, 0, 0]), ["#ff8a1f", "#ffd34d"], 14, 0.17, 0.25, 0.5, 5); } k.sign(18.8, 1.5, [0, 5.2, 0.1], "#c81f3a", "#ffc21f"); for (let i = 0; i < 33; i++) k.ball(i % 2 ? "#ff8a1f" : "#ffd34d", 0.17, [-6.4 + i * 0.4, 4.3 - Math.abs(Math.sin((i / 32) * Math.PI * 4)) * 0.35, 0.1]); } },
-  bush: { ppm: 40, build: (k) => { leaf(k, ["#3f8f4a", "#57a552", "#2f7447"], 22, 0.34, 1.9, 0.25, 0.8); for (let i = 0; i < 5; i++) k.ball(["#ff7ab8", "#ffd34d"][i % 2], 0.1, [-1.2 + i * 0.6, 0.9 + (i % 2) * 0.25, 0.75]); } },
+  bush: { ppm: 40, build: (k) => { // a dark heart, lighter growth on top, lali gurans in flower
+    leaf(k, ["#2f6b40", "#28603c"], 14, 0.42, 1.75, 0.3, 0.5); leaf(k, ["#4f9a50", "#5fae58", "#458a48"], 20, 0.26, 1.7, 0.45, 0.75);
+    for (let i = 0; i < 9; i++) { const x = -1.5 + i * 0.37, y = 0.62 + ((i * 5) % 4) * 0.16; for (const [dx, dy] of [[-0.07, 0], [0.07, 0], [0, 0.08]]) k.ball(["#e8325a", "#ff6d92"][i % 2], 0.075, [x + dx, y + dy, 0.85]); }
+  } },
   pine: { ppm: 40, build: (k) => { k.limb("#5f4030", [0, 0, 0], [0, 2, 0], 0.16); ["#1f5f48", "#28704f", "#328058", "#3f9060"].forEach((c, i) => k.cone(c, 1.35 - i * 0.27, 1.7, [0, 1.75 + i * 0.95, 0])); } },
   house: { ppm: 42, build: (k) => { // village house: whitewash, red clay band, slate roof
     k.box("#fbeedd", [3.6, 3.1, 2.4], [0, 1.55, -0.6], [0, 0, 0], 0.04); k.box("#c2562f", [3.64, 1.0, 2.44], [0, 0.5, -0.6], [0, 0, 0], 0.03);
@@ -252,10 +276,14 @@ export const PROPS: Record<string, { ppm: number; view?: [number, number, number
     k.box("#5a3320", [0.8, 1.4, 0.08], [0, 0.7, 0.66]);
     for (let i = 0; i < 9; i++) k.ball(i % 2 ? "#ffc21f" : "#e8a020", 0.11, [-1.6 + i * 0.4, 2.85 - (i % 2) * 0.1, 0.68], [0.7, 1.5, 0.7]); // maize drying
   } },
-  checkpost: { ppm: 52, build: (k) => {
-    k.box("#f4f6ff", [1.7, 2.2, 1.5], [0, 1.1, 0], [0, 0, 0], 0.05); k.box("#1f55d6", [1.74, 0.5, 1.54], [0, 0.6, 0], [0, 0, 0], 0.04); k.box("#1f55d6", [2.1, 0.16, 1.9], [0, 2.3, 0.05]);
-    k.box("#2a2340", [1.1, 0.6, 0.08], [0, 1.45, 0.76]); k.ball("#ff2338", 0.14, [-0.35, 2.5, 0.3]); k.ball("#2f7bff", 0.14, [0.35, 2.5, 0.3]);
+  checkpost: { ppm: 52, build: (k) => { // roadside police post: sandbags, a striped kerb and the flag
+    k.box("#f4f6ff", [1.7, 2.2, 1.5], [0, 1.1, 0], [0, 0, 0], 0.05); k.box("#1f55d6", [1.74, 0.5, 1.54], [0, 0.6, 0], [0, 0, 0], 0.04);
+    k.box("#8f97ad", [2.2, 0.1, 2], [0, 2.36, 0.05], [0.12, 0, 0], 0.03); for (let i = 0; i < 9; i++) k.box("#aab2c8", [0.07, 0.05, 2], [-1 + i * 0.25, 2.43, 0.05], [0.12, 0, 0], 0.02);
+    k.box("#5a3320", [1.24, 0.74, 0.06], [0, 1.42, 0.75]); k.box("#2a2340", [1.1, 0.6, 0.08], [0, 1.42, 0.77]); k.box("#5a3320", [0.05, 0.6, 0.05], [0, 1.42, 0.82]);
     k.sign(1.6, 0.42, [0, 2.02, 0.98], "#1f55d6");
+    for (let y = 0; y < 2; y++) for (let i = 0; i < 4 - y; i++) k.box(i % 2 ? "#c9ab78" : "#b89a68", [0.5, 0.22, 0.34], [-0.75 + i * 0.5 + y * 0.25, 0.12 + y * 0.2, 1.05], [0, 0, 0], 0.1);
+    k.limb("#c4ccdf", [1.12, 0, 0.3], [1.12, 3.7, 0.3], 0.035);
+    k.panel(0.72, 0.9, [1.5, 3.2, 0.3], (c, w, h) => { c.beginPath(); c.moveTo(20, 20); c.lineTo(w * 0.92, h * 0.5); c.lineTo(w * 0.42, h * 0.5); c.lineTo(w * 0.92, h - 24); c.lineTo(20, h - 24); c.closePath(); c.fillStyle = "#dc143c"; c.fill(); c.strokeStyle = "#143d8f"; c.lineWidth = 34; c.lineJoin = "miter"; c.stroke(); c.fillStyle = "#fff"; c.beginPath(); c.arc(w * 0.26, h * 0.34, w * 0.09, 0, 7); c.fill(); c.beginPath(); c.arc(w * 0.27, h * 0.74, w * 0.11, 0, 7); c.fill(); });
   } },
   stupa: { ppm: 19, view: [26, 24, 4], build: (k) => { // World Peace Pagoda: two white terraces, dome, golden Buddha, gilt spire
     k.cyl("#c3ccc0", 10.4, 10.8, 1.2, [0, 0.6, 0]); k.cyl("#eaf4e4", 9.2, 9.5, 1.6, [0, 2, 0]); k.cyl("#c3ccc0", 9.4, 9.4, 0.25, [0, 2.9, 0]);
@@ -328,7 +356,11 @@ export const PROPS: Record<string, { ppm: number; view?: [number, number, number
   hotel: { ppm: 36, view: [7, 9, 1.4], build: (k) => {
     k.box("#f2c3a0", [4.2, 6, 2.4], [0, 3, -0.6]); k.box("#b5553a", [4.4, 0.35, 2.6], [0, 6.1, -0.6]);
     for (const y of [2.6, 4.5]) { for (const x of [-1.3, 0, 1.3]) { k.box("#5a3320", [0.85, 1.05, 0.08], [x, y, 0.62]); k.box("#ffe08a", [0.62, 0.82, 0.06], [x, y, 0.67]); } k.box("#ffffff", [4.1, 0.12, 0.5], [0, y - 0.68, 0.8]); for (let i = 0; i < 11; i++) k.limb("#ffffff", [-1.95 + i * 0.39, y - 0.65, 1], [-1.95 + i * 0.39, y - 0.3, 1], 0.025); }
-    k.box("#3a2234", [1.4, 1.4, 0.1], [0, 0.7, 0.62]);
+    k.box("#5a3320", [1.56, 1.52, 0.08], [0, 0.76, 0.6]); k.box("#ffe08a", [1.3, 1.3, 0.06], [0, 0.68, 0.64]); k.box("#5a3320", [0.07, 1.3, 0.06], [0, 0.68, 0.69]);
+    for (let i = 0; i < 6; i++) k.box(i % 2 ? "#ffffff" : "#e2333a", [0.34, 0.26, 0.5], [-0.85 + i * 0.34, 1.62, 0.9], [0.35, 0, 0], 0.03); // awning
+    for (const x of [-1.5, 1.5]) { k.box("#5a3320", [0.9, 0.9, 0.08], [x, 0.95, 0.62]); k.box("#ffe08a", [0.72, 0.72, 0.06], [x, 0.95, 0.67]); k.cyl("#b5553a", 0.2, 0.14, 0.3, [x, 0.15, 0.95]); leaf(k.group([x, 0.3, 0.95]), ["#3f9a4a", "#58b552"], 6, 0.16, 0.18, 0.05, 0.3); }
+    for (const y of [2.6, 4.5]) for (const x of [-1.6, 0.7, 1.7]) leaf(k.group([x, y - 0.35, 1.05]), ["#3f9a4a", "#ff6d92", "#58b552"], 5, 0.1, 0.16, 0, 0.16); // flower pots on the rail
+    k.cyl("#2a2136", 0.45, 0.45, 0.8, [1.2, 6.6, -0.8]); k.limb("#c4ccdf", [-1.4, 6.2, -0.5], [-1.4, 7.1, -0.5], 0.03); k.box("#5f7fae", [1.1, 0.08, 0.6], [-0.4, 6.5, -0.6], [0.5, 0, 0]); // water tank, aerial, solar panel
     k.sign(3.3, 0.6, [0, 5.65, 0.66], "#1f55a8");
   } },
 };
