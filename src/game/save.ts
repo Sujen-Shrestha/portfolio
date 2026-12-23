@@ -5,15 +5,16 @@ import { COUNTDOWN, TICKS, type MapDef, type RaceState } from "./sim/types";
 
 /** Which sounds are on. */
 export type Sound = { voice: boolean; effects: boolean; music: boolean };
+export type Run = { s: number; p: number | null };
 /** Money in rupees; best times in seconds by map id. */
-export type Save = { version: 1; money: number; best: Record<string, number>; sound: Sound; level: Difficulty; language: Language; /** The map last chosen. */ map: string };
+export type Save = { version: 1; money: number; best: Record<string, number>; /** The fastest few finishes on each road: seconds and place. */ runs: Record<string, Run[]>; sound: Sound; level: Difficulty; language: Language; /** The map last chosen. */ map: string };
 
 const KEY = "sadak-raja:save";
 export const PRIZES = [5000, 3000, 1500];
 export const FINE = 1000;
 /** Until the player chooses, follow the browser. */
 const native = (): Language => (typeof navigator !== "undefined" && /^ne\b/i.test(navigator.language ?? "") ? "ne" : "en");
-const blank = (): Save => ({ version: 1, money: 0, best: {}, sound: { voice: true, effects: true, music: true }, level: "normal", language: native(), map: "pokhara" });
+const blank = (): Save => ({ version: 1, money: 0, best: {}, runs: {}, sound: { voice: true, effects: true, music: true }, level: "normal", language: native(), map: "pokhara" });
 /** Easy and hard races keep their own best times. */
 export const bestKey = (map: MapDef, level: Difficulty) => (level === "normal" ? map.course : `${map.course}:${level}`);
 /** Saves from before sounds were split hold a single mute switch. */
@@ -24,6 +25,14 @@ function readSound(v: Record<string, unknown> | null): Sound {
 }
 
 const amount = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
+/** Whatever can be made sense of in a saved list of finishes, fastest first. */
+const readRuns = (v: unknown): Run[] => (Array.isArray(v) ? v.filter((r) => amount(r?.s)).map((r) => ({ s: r.s, p: Number.isInteger(r.p) && r.p >= 1 && r.p <= 8 ? r.p : null })).sort((a, b) => a.s - b.s).slice(0, KEPT) : []);
+const KEPT = 3;
+/** The fastest finishes on a road. A best time from before places were kept still counts. */
+export function topRuns(save: Save, key: string): Run[] {
+  const runs = save.runs[key] ?? [], best = save.best[key];
+  return best === undefined || runs[0]?.s <= best ? runs : [{ s: best, p: null }, ...runs].slice(0, KEPT);
+}
 const store = (s?: Storage) => s ?? window.localStorage; // reading the property itself can throw
 
 function read(storage?: Storage): Record<string, unknown> | null {
@@ -42,7 +51,7 @@ export function loadSave(storage?: Storage): { save: Save; persistent: boolean }
     const v = read(storage);
     if (newer(v)) return { save: blank(), persistent: false };
     const best = v?.best && typeof v.best === "object" ? Object.entries(v.best).filter(([, t]) => amount(t)) : [];
-    return { save: { version: 1, money: amount(v?.money) ? v.money : 0, best: Object.fromEntries(best), sound: readSound(v), level: LEVELS.find((l) => l === v?.level) ?? "normal", language: LANGUAGES.find((l) => l === v?.language) ?? native(), map: typeof v?.map === "string" ? v.map : "pokhara" }, persistent: true };
+    return { save: { version: 1, money: amount(v?.money) ? v.money : 0, best: Object.fromEntries(best), runs: v?.runs && typeof v.runs === "object" ? Object.fromEntries(Object.entries(v.runs).map(([k, r]) => [k, readRuns(r)])) : {}, sound: readSound(v), level: LEVELS.find((l) => l === v?.level) ?? "normal", language: LANGUAGES.find((l) => l === v?.language) ?? native(), map: typeof v?.map === "string" ? v.map : "pokhara" }, persistent: true };
   } catch { return { save: blank(), persistent: false }; }
 }
 
@@ -60,11 +69,12 @@ export function settle(save: Save, s: RaceState): Save {
   const mode = s.riders[0].mode, time = raceSeconds(s);
   if (mode === "busted") return { ...save, money: Math.max(0, save.money - FINE) };
   if (mode !== "finished" || time === null) return save;
-  const key = bestKey(s.map, s.level), old = save.best[key];
+  const key = bestKey(s.map, s.level), old = save.best[key], place = position(s, "player");
   return {
     ...save,
-    money: save.money + (PRIZES[position(s, "player") - 1] ?? 0),
+    money: save.money + (PRIZES[place - 1] ?? 0),
     best: old !== undefined && old <= time ? save.best : { ...save.best, [key]: time },
+    runs: { ...save.runs, [key]: [...topRuns(save, key), { s: time, p: place }].sort((a, b) => a.s - b.s).slice(0, KEPT) },
   };
 }
 

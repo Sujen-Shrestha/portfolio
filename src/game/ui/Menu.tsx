@@ -3,7 +3,7 @@ import { mapById } from "../data/maps";
 import { RULES } from "../data/difficulty";
 import { bestKey, rupees, type Save } from "../save";
 import { nameIn, type Language } from "../text";
-import { Flag, PlayIcon, SettingsIcon } from "./icons";
+import { CupIcon, Flag, PlayIcon, SettingsIcon } from "./icons";
 import { useText } from "./lang";
 import { Controls } from "./Overlays";
 
@@ -11,7 +11,7 @@ export const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1)
 /** Each language under its own name, so anyone can find their way back. */
 export const TONGUES: Record<Language, string> = { ne: "नेपाली", en: "English" };
 
-export function Menu({ save, persistent, onPlay, onSettings, onLanguage }: { save: Save; persistent: boolean; onPlay: () => void; onSettings: () => void; onLanguage: (l: Language) => void }) {
+export function Menu({ save, persistent, onPlay, onRecords, onSettings, onLanguage }: { save: Save; persistent: boolean; onPlay: () => void; onRecords: () => void; onSettings: () => void; onLanguage: (l: Language) => void }) {
   const { l, t, n } = useText(), map = mapById(save.map), best = save.best[bestKey(map, save.level)], other = l === "ne" ? "en" : "ne";
   return (
     <div className="sr-scene sr-menu">
@@ -20,6 +20,7 @@ export function Menu({ save, persistent, onPlay, onSettings, onLanguage }: { sav
       <div className="sr-foot">
         <div className="sr-actions">
           <button className="sr-btn hot big" onClick={onPlay}><PlayIcon /> {t.play}</button>
+          <button className="sr-btn" onClick={onRecords}><CupIcon /> {t.records}</button>
           <button className="sr-btn" onClick={onSettings}><SettingsIcon /> {t.settings}</button>
           <button className="sr-btn" lang={other} onClick={() => onLanguage(other)}><Flag of={other} /> {TONGUES[other]}</button>
         </div>

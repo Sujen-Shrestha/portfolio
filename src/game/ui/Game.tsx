@@ -21,14 +21,21 @@ import { Loading, PlaceLoading } from "./Loading";
 import { Maps } from "./Maps";
 import { Menu } from "./Menu";
 import { Paused, Sheet } from "./Overlays";
+import { nextFocus, wayOf } from "./nav";
+import { Records } from "./Records";
 import { Settings } from "./Settings";
+import { handheld, Touch } from "./Touch";
 import { Lang } from "./lang";
 import { TEXT } from "../text";
 import { readResult, Results, type Result } from "./Results";
 import { track } from "../../analytics";
 
-type Screen = "loading" | "failed" | "menu" | "maps" | "settings" | "place" | "racing" | "paused" | "over";
+/** The browser's own, not the game's. */
+const screen_ = () => window.screen?.orientation as unknown;
+type Screen = "loading" | "failed" | "menu" | "maps" | "records" | "settings" | "place" | "racing" | "paused" | "over";
 const FAREWELL = OUTRO + 20; // ticks before the results, while the camera pulls back
+const DIM = 34; // of those, how many the picture takes to fade out
+const HANDS_OFF = 350; // ms before a key can press anything on the results, as fists are still flying
 const PLACE_MS = 1300; // long enough to enjoy the painting
 
 export default function Game({ active }: { active: boolean }) {
@@ -46,6 +53,8 @@ export default function Game({ active }: { active: boolean }) {
   const alive = useRef(true), focused = useRef(active), saveRef = useRef(save);
   const [full, setFull] = useState(false);
   const now = useRef(screen), back = useRef<"menu" | "paused">("menu"); // where settings was opened from
+  const [touch, setTouch] = useState(handheld), [dim, setDim] = useState(false), [opening, setOpening] = useState(false), shown = useRef(0);
+  if (now.current !== screen) shown.current = performance.now();
   now.current = screen;
   focused.current = active;
   saveRef.current = save;
@@ -65,6 +74,7 @@ export default function Game({ active }: { active: boolean }) {
     const table = forecast.current?.finish();
     if (table) setResult((r) => r && { ...r, table });
     setScreen("over");
+    setDim(false);
   }, []);
 
   // Engine lifetime: everything started here is stopped when the window closes.
@@ -94,6 +104,7 @@ export default function Game({ active }: { active: boolean }) {
         after = s.phase === "over" ? after + 1 : 0;
         au.update(s);
         if (after > 1 && home) forecast.current?.advance(24);
+        if (after === FAREWELL - DIM) setDim(true);
         if (after === FAREWELL) showResult();
         // Bank the result at the line; only the results screen waits.
         if (after !== 1) return;
@@ -135,7 +146,7 @@ export default function Game({ active }: { active: boolean }) {
     const el = root.current;
     if (!el || !focused.current || document.querySelector(".search-overlay")) return;
     const riding = now.current === "racing" || now.current === "place" || now.current === "loading";
-    (riding ? el : el.querySelector<HTMLElement>(".sr-btn.hot") ?? el).focus({ preventScroll: true });
+    (riding ? el : el.querySelector<HTMLElement>("[data-first]") ?? el.querySelector<HTMLElement>(".sr-btn.hot") ?? el).focus({ preventScroll: true });
   }, []);
 
   useEffect(() => {
@@ -143,6 +154,9 @@ export default function Game({ active }: { active: boolean }) {
     takeFocus();
     return () => { loop.current?.stop(); audio.current?.pause(); };
   }, [screen, takeFocus]);
+
+  // Thumbs on the glass bring up the touch controls; riding by key puts them away.
+  useEffect(() => { if (keys.current) keys.current.pad.auto = touch; }, [touch]);
 
   const fullscreen = useCallback(() => {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
@@ -162,10 +176,28 @@ export default function Game({ active }: { active: boolean }) {
     // No related target means a focused button was just removed, not that attention moved.
     const out = (e: FocusEvent) => { if (e.relatedTarget && !el.contains(e.relatedTarget as Node)) pause(); };
     const hide = () => { if (document.hidden) pause(); };
+    /** Off the road, arrows move between the buttons and Enter presses one, whatever has the keyboard. */
+    const menuKey = (e: KeyboardEvent) => {
+      const riding = now.current === "racing" || now.current === "place", press = e.key === "Enter" || e.key === " ", way = wayOf(e);
+      if (riding && way) setTouch(false);
+      if (riding || e.ctrlKey || e.metaKey || e.altKey || (!press && !way)) return;
+      const all = [...el.querySelectorAll<HTMLElement>("button:not(.sr-corner)")].filter((b) => b.offsetParent), on = document.activeElement as HTMLElement, at = all.indexOf(on);
+      const main = el.querySelector<HTMLElement>("[data-first]") ?? el.querySelector<HTMLElement>(".sr-btn.hot");
+      if (press) {
+        const early = now.current === "over" && performance.now() - shown.current < HANDS_OFF;
+        if (e.repeat || early) return e.preventDefault();
+        if (on !== el && el.contains(on)) return; // the button does it itself
+        e.preventDefault();
+        return el.querySelector<HTMLElement>(".sr-btn.hot")?.click();
+      }
+      e.preventDefault();
+      const to = at < 0 ? main : all[nextFocus(all.map((b) => { const r = b.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }), at, way!)];
+      to?.focus();
+    };
     const key = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") return void setTimeout(pause); // once search is open
       if (e.code === "KeyF" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) { e.preventDefault(); return fullscreen(); }
-      if (e.key !== "Escape" || (now.current !== "racing" && now.current !== "paused" && now.current !== "over" && now.current !== "settings" && now.current !== "maps")) return;
+      if (e.key !== "Escape" || (now.current !== "racing" && now.current !== "paused" && now.current !== "over" && now.current !== "settings" && now.current !== "maps" && now.current !== "records")) return menuKey(e);
       e.preventDefault();
       e.stopPropagation();
       if (now.current === "racing") pause();
@@ -174,18 +206,20 @@ export default function Game({ active }: { active: boolean }) {
     };
     // A click on bare desktop or title bar leaves the keyboard with nobody: take it back, first press included.
     const stray = (e: KeyboardEvent) => {
-      if (e.target !== document.body || !focused.current || (now.current !== "racing" && now.current !== "place")) return;
+      if (e.target !== document.body || !focused.current || document.querySelector(".search-overlay")) return;
       takeFocus();
       if (el.dispatchEvent(new KeyboardEvent("keydown", { key: e.key, code: e.code, repeat: e.repeat, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, shiftKey: e.shiftKey, bubbles: true, cancelable: true }))) return;
       e.preventDefault();
       e.stopPropagation();
     };
+    const thumb = (e: PointerEvent) => { if (e.pointerType === "touch") setTouch(true); };
+    el.addEventListener("pointerdown", thumb, true);
     window.addEventListener("keydown", stray, true);
     el.addEventListener("focusout", out);
     el.addEventListener("keydown", key);
     window.addEventListener("blur", pause);
     document.addEventListener("visibilitychange", hide);
-    return () => { window.removeEventListener("keydown", stray, true); el.removeEventListener("focusout", out); el.removeEventListener("keydown", key); window.removeEventListener("blur", pause); document.removeEventListener("visibilitychange", hide); };
+    return () => { el.removeEventListener("pointerdown", thumb, true); window.removeEventListener("keydown", stray, true); el.removeEventListener("focusout", out); el.removeEventListener("keydown", key); window.removeEventListener("blur", pause); document.removeEventListener("visibilitychange", hide); };
   }, [pause, fullscreen, takeFocus]);
 
   useEffect(() => {
@@ -203,6 +237,8 @@ export default function Game({ active }: { active: boolean }) {
 
   const play = async () => {
     audio.current?.resume(); // the click that lets the browser play sound
+    if (handheld() && document.fullscreenEnabled && !document.fullscreenElement) // a phone turns on its side where it can
+      root.current?.requestFullscreen({ navigationUI: "hide" }).then(() => (screen_() as { lock?: (o: string) => Promise<void> })?.lock?.("landscape")).catch(() => {});
     setScreen("place");
     setProgress(0.15);
     const hold = new Promise((r) => setTimeout(r, PLACE_MS));
@@ -222,6 +258,8 @@ export default function Game({ active }: { active: boolean }) {
   const begin = () => {
     race.current = createRace({ map: mapById(saveRef.current.map), seed: Date.now() | 0, playerBike: BIKES.commuter, level: saveRef.current.level });
     scene.current?.reset();
+    setDim(false);
+    setOpening(true);
     setHud(readHud(race.current, saveRef.current.language));
     track("game_race_started", { map: race.current.map.id, level: saveRef.current.level });
     setScreen(focused.current && document.hasFocus() ? "racing" : "paused");
@@ -239,14 +277,17 @@ export default function Game({ active }: { active: boolean }) {
   const t = TEXT[save.language];
   return (
     <Lang.Provider value={save.language}>
-    <div className="sadak" lang={save.language} ref={root} tabIndex={-1} data-state={screen}>
+    <div className="sadak" lang={save.language} ref={root} tabIndex={-1} data-state={screen} data-touch={touch || undefined} data-handheld={handheld() || undefined}>
       <canvas ref={canvas} aria-label={t.raceView} />
       {hud && (screen === "racing" || screen === "paused") && <Hud d={hud} />}
-      
+      {touch && screen === "racing" && !dim && hud && <Touch keys={() => keys.current} onPause={pause} />}
+      {opening && <div className="sr-curtain open" onAnimationEnd={() => setOpening(false)} />}
+      {dim && screen === "racing" && <div className="sr-curtain" />}
       {screen === "loading" && <Loading progress={progress} />}
       {screen === "failed" && <Sheet title={t.failed}><button className="sr-btn hot" onClick={load}>{t.retry}</button></Sheet>}
-      {screen === "menu" && <Menu save={save} persistent={persistent} onPlay={() => setScreen("maps")} onSettings={() => settings("menu")} onLanguage={(language) => change({ language })} />}
+      {screen === "menu" && <Menu save={save} persistent={persistent} onPlay={() => setScreen("maps")} onRecords={() => setScreen("records")} onSettings={() => settings("menu")} onLanguage={(language) => change({ language })} />}
       {screen === "maps" && <Maps save={save} onPick={(map) => change({ map })} onLevel={(level) => change({ level })} onRide={play} onBack={() => setScreen("menu")} />}
+      {screen === "records" && <Records save={save} onLevel={(level) => change({ level })} onBack={() => setScreen("menu")} />}
       {screen === "settings" && <Settings save={save} persistent={persistent} midRace={back.current === "paused"} onChange={change} onBack={() => setScreen(back.current)} />}
       {screen === "place" && <PlaceLoading map={mapById(save.map)} progress={progress} />}
       {screen === "paused" && <Paused onResume={() => setScreen("racing")} onRestart={begin} onSettings={() => settings("paused")} onQuit={() => setScreen("menu")} />}

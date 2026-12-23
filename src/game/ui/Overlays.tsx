@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 import { Keys, useText } from "./lang";
+import { handheld } from "./Touch";
 
 export function Controls() {
   const { t } = useText();
-  return <dl className="sr-keys">{t.controls.map(([keys, what]) => <div key={keys}><dt><Keys of={keys} /></dt><dd><Keys of={what} /></dd></div>)}</dl>;
+  return <dl className="sr-keys">{(handheld() ? t.touch : t.controls).map(([keys, what]) => <div key={keys}><dt><Keys of={keys} /></dt><dd><Keys of={what} /></dd></div>)}</dl>;
 }
 
 export function Sheet({ title, children }: { title: string; children: ReactNode }) {

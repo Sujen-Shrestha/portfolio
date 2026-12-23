@@ -8,6 +8,8 @@ const rays = (n: number, cx: number, cy: number, out: number, into: number) => A
 export const PlayIcon = () => <Svg name="play" box="0 0 24 24"><path d="M6 3.8v16.4a1.3 1.3 0 0 0 2 1.1l12.6-8.2a1.3 1.3 0 0 0 0-2.2L8 2.7a1.3 1.3 0 0 0-2 1.1z" fill="currentColor" /></Svg>;
 export const SettingsIcon = () => <Svg name="settings" box="0 0 24 24"><g fill="currentColor">{TEETH}</g><circle cx="12" cy="12" r="5.6" fill="none" stroke="currentColor" strokeWidth="4" /></Svg>;
 
+export const CupIcon = () => <Svg name="cup" box="0 0 24 24"><path d="M6 3h12v2h4v3c0 3-2 5-5 5a5 5 0 0 1-3.5 2.8V18H17v3H7v-3h3.5v-2.2A5 5 0 0 1 7 13c-3 0-5-2-5-5V5h4zm0 4H4v1c0 1.5.8 2.5 2.2 2.9zm12 0v3.9C19.2 10.5 20 9.5 20 8V7z" fill="currentColor" /></Svg>;
+
 /** Drawn, because flag emoji are missing on Windows. */
 export function Flag({ of }: { of: Language }) {
   if (of === "ne") return (

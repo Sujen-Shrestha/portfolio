@@ -1,5 +1,5 @@
 import { RULES } from "../data/difficulty";
-import { overEdge, roadAt, sample, type Road } from "./track";
+import { overEdge, roadAt, sample, verges, type Road } from "./track";
 import { next } from "./rng";
 import { DT, SEG, type Input, type MapDef, type RaceState, type Rider } from "./types";
 
@@ -58,8 +58,8 @@ function stepFallen(state: RaceState, r: Rider) {
   if (!b) return;
   b.speed = Math.max(0, b.speed - (b.y > 0 ? 12 : 19) * DT);
   b.z += b.speed * DT;
-  const here = state.map.segments[Math.floor(b.z / SEG)], road = roadAt(state.map, b.z, b.x), room = road.half + (here?.deck || here?.rail || here?.trench ? 0.8 : 1.5), lake = here?.lake ?? 99;
-  b.x = Math.max(Math.max(road.x - room, 1.2 - lake), Math.min(road.x + room, b.x + b.vx * DT));
+  const here = state.map.segments[Math.floor(b.z / SEG)], [lo, hi] = verges(state.map, b.z, b.x, here?.deck || here?.rail || here?.trench ? 0.8 : 1.5), lake = here?.lake ?? 99;
+  b.x = Math.max(Math.max(lo, 1.2 - lake), Math.min(hi, b.x + b.vx * DT));
   b.vx *= 1 - (b.y > 0 ? 0.5 : 4) * DT;
   b.vy -= GRAVITY * DT;
   b.y += b.vy * DT;
@@ -78,8 +78,8 @@ function recover(state: RaceState, r: Rider, input: Input) {
       const pace = r.kind !== "player" ? 6.5 : input.throttle ? 7.8 : 5;
       r.speed = (dz / d) * pace;
       // Left and right dodge on the way; close to the bike, go straight for it.
-      const road = roadAt(state.map, r.z, r.x), edge = road.half + 1.5;
-      r.x = input.steer && Math.abs(dz) > 3 ? Math.max(road.x - edge, Math.min(road.x + edge, r.x + input.steer * 6 * DT)) : r.x + (dx / d) * pace * DT;
+      const [lo, hi] = verges(state.map, r.z, r.x, 1.5);
+      r.x = input.steer && Math.abs(dz) > 3 ? Math.max(lo, Math.min(hi, r.x + input.steer * 6 * DT)) : r.x + (dx / d) * pace * DT;
       return;
     }
   }
@@ -144,11 +144,12 @@ export function stepRider(state: RaceState, r: Rider, input: Input) {
   r.x += r.vx * DT;
   r.vx *= 1 - 3 * DT;
   if (Math.abs(r.vx) < 0.01) r.vx = 0;
-  r.x = Math.max(road.x - road.half - 11, Math.min(road.x + road.half + 11, r.x));
+  const [lo, hi] = verges(state.map, r.z, r.x, 11);
+  r.x = Math.max(lo, Math.min(hi, r.x));
   const before = sample(state.map, r.z);
   r.z += (r.speed * DT) / road.stretch;
-  // The arms of a fork swing out, and carry whoever is on them.
-  if (state.map.segments[Math.floor(oldZ / SEG)]?.ways && state.map.segments[Math.floor(r.z / SEG)]?.ways) r.x += roadAt(state.map, r.z, r.x).x - road.x;
+  // The arms of a fork swing out, and carry whoever is on them: by the arm they set out on, though they may have crossed over since.
+  if (state.map.segments[Math.floor(oldZ / SEG)]?.ways && state.map.segments[Math.floor(r.z / SEG)]?.ways) r.x += roadAt(state.map, r.z, road.x).x - road.x;
   fly(state, r, before);
   if (riding) { hitProps(state, r, oldZ); hitHoles(state, r, oldZ, road); }
   if (riding || r.mode === "crashed") hitRail(state, r, road, (r.x - oldX) / DT);
@@ -205,6 +206,7 @@ function hitRail(state: RaceState, r: Rider, road: Road, across: number) {
   const s = state.map.segments[Math.floor(r.z / SEG)], side = r.x < road.x ? -1 : 1;
   const walled = (s?.trench ?? 0) > 1;
   if (!s || !(s.deck || walled || (side < 0 ? s.rail : s.mirrors))) return;
+  if (s.ways && !s.deck && !walled && road.x * side < 0) return; // the island has no barrier
   const limit = road.half + RAIL;
   if ((r.x - road.x) * side <= limit || (r.mode === "crashed" && Math.abs(r.vx) > 10)) return;
   if (!(s.mirrors && side > 0) && !walled && r.mode === "riding" && r.kind !== "police" && r.safeTicks === 0 && r.speed >= VAULT && across * side >= OUTWARD) {

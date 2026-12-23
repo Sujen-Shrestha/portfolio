@@ -4,6 +4,8 @@ export type Language = (typeof LANGUAGES)[number];
 export type Words = Record<Language, string>;
 
 const en = {
+  records: "Best times", steer: "Steer", brake: "Brake", punch: "Punch or weapon", kick: "Kick", pause: "Pause", runTouch: "Steer to dodge riders",
+  touch: [["◀ ▶", "Steer"], ["●", "Brake"], ["Speed", "the bike goes by itself"]],
   play: "Play", settings: "Settings", back: "Back", resume: "Resume", restart: "Restart", quit: "Quit race", again: "Race again", menu: "Menu", retry: "Retry",
   paused: "Paused", failed: "Couldn't load the game art", loading: "Loading", loadingGame: "Loading the game", raceView: "Race view", routeMap: "Route map",
   fullScreen: "Full screen", exitFullScreen: "Exit full screen", best: "Best", notSaved: "Progress won't be saved in this browser",
@@ -28,6 +30,8 @@ const en = {
 export type Text = typeof en;
 
 const ne: Text = {
+  records: "कीर्तिमान", steer: "मोड्ने", brake: "ब्रेक", punch: "मुक्का वा हतियार", kick: "लात", pause: "रोक", runTouch: "सवार छल्न मोड",
+  touch: [["◀ ▶", "मोड्ने"], ["●", "ब्रेक"], ["गति", "बाइक आफैँ दौडिन्छ"]],
   play: "सुरु गर", settings: "सेटिङ", back: "फर्क", resume: "जारी राख", restart: "फेरि सुरु", quit: "दौड छाड", again: "फेरि दौड", menu: "मेनु", retry: "फेरि प्रयास",
   paused: "एकछिन!", failed: "खेलका चित्र खुलेनन्", loading: "खुल्दैछ", loadingGame: "खेल खुल्दैछ", raceView: "दौडको दृश्य", routeMap: "बाटोको नक्सा",
   fullScreen: "पूरा स्क्रिन", exitFullScreen: "पूरा स्क्रिनबाट निस्क", best: "उत्कृष्ट", notSaved: "यो ब्राउजरमा प्रगति बचत हुँदैन",

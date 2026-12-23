@@ -29,6 +29,13 @@ export function roadAt(map: MapDef, z: number, x: number): Road {
   }
   return { x: lerp(a.mid ?? 0, b.mid ?? a.mid ?? 0, t), half: lerp(a.half ?? base, b.half ?? base, t), ...(a.bad && (x - (a.mid ?? 0)) * a.bad > 0 ? BROKEN : { surface: a.surface, rough: a.rough ?? 0 }), tilt: lerp(a.tilt ?? 0, b.tilt ?? 0, t), stretch: 1 };
 }
+/** How far to either side someone may stand or a bike may lie, so much beyond the tar. The island of a fork is land like any other. */
+export function verges(map: MapDef, z: number, x: number, left: number, right = left): [number, number] {
+  const road = roadAt(map, z, x);
+  if (!map.segments[Math.floor(z / SEG)]?.ways) return [road.x - road.half - left, road.x + road.half + right];
+  const l = roadAt(map, z, -1), r = roadAt(map, z, 1);
+  return [l.x - l.half - left, r.x + r.half + right];
+}
 /** Whether someone is past the edge of the world: in the lake, down the cliff, or off a bridge. */
 export function overEdge(map: MapDef, z: number, x: number): boolean {
   const s = map.segments[Math.floor(z / SEG)];

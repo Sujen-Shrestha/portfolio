@@ -38,7 +38,7 @@ function hasCard(): boolean {
   const gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
   if (!gl) return (card = false);
   const info = gl.getExtension("WEBGL_debug_renderer_info");
-  card = !pretend(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
+  card = !pretend(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER))) && gl.getParameter(gl.MAX_TEXTURE_SIZE) >= TALLEST;
   gl.getExtension("WEBGL_lose_context")?.loseContext();
   return card;
 }
@@ -63,6 +63,8 @@ export function pack(css: string): number {
 }
 
 const UNITS = 8, QUADS = 16384, WORDS = 6; // x, y, u, v, colour, extras
+/** The tallest picture sheet there is: a card that cannot hold it would paint blanks. */
+const TALLEST = 5400;
 const STALE = 1200; // frames a picture may go unused before the card forgets it
 const VERTEX = `#version 300 es
 uniform vec2 size; in vec2 at; in vec2 uv; in vec4 tint; in vec4 more;

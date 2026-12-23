@@ -68,7 +68,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
     const p = state.riders[0], pz = ahead(p.z, p.speed), pace = p.speed / p.bike.topSpeed, me = between(p, alpha);
 
     const under = roadAt(state.map, pz, me.x);
-    camX += (under.x + (me.x - under.x) * 0.82 - camX) * (1 - Math.exp(-dt * 7.5));
+    camX += (me.x - Math.max(-under.half, Math.min(under.half, me.x - under.x)) * 0.18 - camX) * (1 - Math.exp(-dt * 7.5));
     const roadY = sample(state.map, pz).y;
     camY = camY === null || Math.abs(roadY - camY) > 20 ? roadY : camY + (roadY + me.y * 0.5 - camY) * Math.min(1, dt * 14);
     const want = p.speed > 0.8 * p.bike.topSpeed && p.mode === "riding" ? Math.min(1, (pace - 0.8) * 4) : 0;
@@ -77,7 +77,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
     const slope = sample(state.map, pz + 12).slope;
     // Once it is over the camera lets the rider go: back, up, and looking down on the road.
     const far = opts.reducedMotion ? 0 : cameraBack(p, alpha);
-    const cam: Camera = { x: camX, y: camY + 2.25 + far * 7, z: pz - BEHIND - pace * 0.7 - far * 17, focal: 0.8 - 0.14 * Math.min(1, pace), horizon: 0.335 + slope * 0.75 - far * 0.07 };
+    const cam: Camera = { x: camX, y: camY + 2.25 + far * 7, z: pz - BEHIND - pace * 0.7 - far * 17, focal: (0.8 - 0.14 * Math.min(1, pace)) * Math.max(0.55, Math.min(1, W / H / 1.25)), horizon: 0.335 + slope * 0.75 - far * 0.07 };
 
     const theme = THEMES[state.map.theme];
     if (!backdrop || painted !== state.map.theme) { painted = state.map.theme; backdrop = createBackdrop(theme); }
@@ -109,7 +109,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
     const EARLY = 48; // strips within which it matters which goes first
     /** Down the bank or on the water: the road in front must cover it. */
     const sunk = (it: Item, n: number) => { const i = road[n].i; return n < EARLY && it.x < edges(state.map, i)[0] - 1 && !SPANS.has(it.name) && (AFLOAT.has(it.name) || groundAt(state.map, i, it.x) < state.map.segments[i].y - 0.4); };
-    const placeAll = (n: number, low: boolean) => { items[n]?.forEach((it) => { if (sunk(it, n) === low) place(it, road, n, cam); }); };
+    const placeAll = (n: number, low: boolean) => { items[n]?.forEach((it) => { if (inView(it, road, n, cam) && sunk(it, n) === low) place(it, road, n, cam); }); };
     /** Everything standing on one strip, then its edges, then any fog lying on it. */
     const finish = (n: number) => {
       drawLitter(c, state.map, road, n);
@@ -208,6 +208,14 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
     if (!s) lettered.set(key, (s = signText(it.name, it.seed ?? 0, it.z, map!, language, it.say)));
     return s;
   };
+
+  /** Cheaply, before anything is worked out about a thing: could any of it be on screen? */
+  function inView(it: Item, road: Slice[], n: number, cam: Camera): boolean {
+    const a = road[n], d = it.z - cam.z;
+    if (d < 0.5) return false;
+    const k = (cam.focal * H) / d, t = Math.max(0, Math.min(1, it.z / SEG - a.i)), sx = W / 2 + (a.bend + (road[n + 1].bend - a.bend) * t + it.x - cam.x) * k;
+    return sx > -W * 0.12 - k * 20.5 && sx < W * 1.12 + k * 20.5;
+  }
 
   function place(it: Item & { id?: string }, road: Slice[], n: number, cam: Camera) {
     const a = road[n], b = road[n + 1];

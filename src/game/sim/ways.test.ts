@@ -156,3 +156,27 @@ test("rivals ride past a landslide, and traffic stops short of it instead of dri
 test("the way past is as wide on every road where slides happen", () => {
   for (const m of MAPS) for (const z of m.slides ?? []) expect(roadAt(m, z, 0).half * 2, m.id).toBeGreaterThan(8);
 });
+
+/** The furthest anyone is moved sideways in one tick while this rider goes through a fork. */
+function leap(s: RaceState, to: number, input: (x: number) => Input): number {
+  const p = s.riders[0]; let most = 0, x = p.x, bike: number | null = null;
+  for (let i = 0; i < 6000 && p.z < to && p.mode !== "wrecked"; i++) {
+    step(s, { player: input(p.x) });
+    most = Math.max(most, Math.abs(p.x - x), bike !== null && p.fallen ? Math.abs(p.fallen.x - bike) : 0);
+    x = p.x; bike = p.fallen?.x ?? null;
+  }
+  return most;
+}
+test("crossing from one arm of a fork to the other is ridden, never a jump", () => {
+  const roads: [string, MapDef][] = [["plain", forked()], ["railed", (() => { const m = forked(); rail(m.segments, 900, 2100); return m; })()], ...MAPS.filter((m) => m.forks).map((m): [string, MapDef] => [m.id, m])];
+  for (const [name, map] of roads) for (const f of map.forks!) for (const side of [-1, 1] as const) for (const after of [20, 90, 250]) {
+    const s = alone(map, { z: f.from + after, x: side * 0.4, speed: 22 });
+    expect(leap(s, f.to + 60, (x) => ({ ...gas, steer: x * side > -3 ? -side : side })), `${name} from ${side} at ${after}`).toBeLessThan(0.6);
+  }
+});
+test("a bike thrown down between the arms stays where it slid to", () => {
+  const map = forked(), s = alone(map, { z: 1250, x: 1.5, speed: 20 });
+  s.map.segments[Math.floor(1256 / 5)] = { ...s.map.segments[Math.floor(1256 / 5)], props: [{ x: 1.5, kind: "tree" } as never] };
+  expect(leap(s, 1400, () => gas)).toBeLessThan(0.8);
+  expect(s.events).toBeDefined();
+});

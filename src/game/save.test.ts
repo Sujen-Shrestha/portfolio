@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { bestKey, fineText, loadSave, settle, writeSave, type Save } from "./save";
+import { bestKey, fineText, loadSave, settle, topRuns, writeSave, type Save } from "./save";
 import { createRace } from "./sim/race";
 import { BIKES } from "./data/bikes";
 import { POKHARA } from "./data/pokhara";
@@ -11,7 +11,7 @@ const memory = (init?: string) => {
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) } as unknown as Storage;
 };
 const blocked = { getItem() { throw new Error("denied"); }, setItem() { throw new Error("denied"); } } as unknown as Storage;
-const fresh: Save = { version: 1, money: 0, best: {}, sound: { voice: true, effects: true, music: true }, level: "normal", language: "en", map: "pokhara" };
+const fresh: Save = { version: 1, money: 0, best: {}, runs: {}, sound: { voice: true, effects: true, music: true }, level: "normal", language: "en", map: "pokhara" };
 
 function result(place: number, seconds = 150) {
   const s = createRace({ map: POKHARA, seed: 1, playerBike: BIKES.commuter });
@@ -83,4 +83,18 @@ test("without a choice yet, the game follows the browser's language", () => {
     expect(loadSave(memory('{"version":1,"money":5,"best":{},"language":"ne"}')).save.language).toBe("ne");
   }
   vi.unstubAllGlobals();
+});
+
+test("the three fastest finishes on each road are kept with their places, and survive a reload", () => {
+  const st = memory(), key = bestKey(POKHARA, "normal");
+  let save = fresh;
+  for (const [place, t] of [[4, 200], [1, 150], [2, 180], [8, 240]]) save = settle(save, result(place, t));
+  expect(topRuns(save, key)).toEqual([{ s: 150, p: 1 }, { s: 180, p: 2 }, { s: 200, p: 4 }]);
+  writeSave(save, st);
+  expect(topRuns(loadSave(st).save, key)).toEqual(topRuns(save, key));
+});
+test("a best time from before places were kept is still listed, and nonsense is dropped", () => {
+  const { save } = loadSave(memory('{"version":1,"money":5,"best":{"a":90},"runs":{"a":[{"s":100,"p":3},{"s":"x"},null,{"s":95,"p":99}],"b":7}}'));
+  expect(topRuns(save, "a")).toEqual([{ s: 90, p: null }, { s: 95, p: null }, { s: 100, p: 3 }]);
+  expect(topRuns(save, "b")).toEqual([]);
 });

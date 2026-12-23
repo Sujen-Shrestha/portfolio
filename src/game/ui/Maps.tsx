@@ -1,7 +1,7 @@
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useState } from "react";
 import { MAPS } from "../data/maps";
 import { LEVELS, RULES } from "../data/difficulty";
-import { PLACE_ART } from "../load";
+import { PLACE_ART, THUMBS } from "../load";
 import { bestKey, type Save } from "../save";
 import type { MapDef } from "../sim/types";
 import { metres, nameIn } from "../text";
@@ -39,22 +39,16 @@ function Backdrop({ id }: { id: string }) {
 }
 
 export function Maps({ save, onPick, onLevel, onRide, onBack }: { save: Save; onPick: (id: string) => void; onLevel: (l: Save["level"]) => void; onRide: () => void; onBack: () => void }) {
-  const { l, t, n } = useText(), at = Math.max(0, MAPS.findIndex((m) => m.id === save.map)), map = MAPS[at];
-  const arrows = (e: KeyboardEvent) => {
-    const by = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 3, ArrowUp: -3 }[e.key];
-    if (!by) return;
-    e.preventDefault();
-    onPick(MAPS[(at + by + MAPS.length) % MAPS.length].id);
-  };
+  const { l, t, n } = useText(), map = MAPS.find((m) => m.id === save.map) ?? MAPS[0];
   return (
-    <div className="sr-scene sr-maps" onKeyDown={arrows}>
+    <div className="sr-scene sr-maps">
       <Backdrop id={map.id} />
       <div className="sr-sheet">
         <h2>{t.maps}</h2>
         <div className="sr-picks">
           {MAPS.map((m) => { const best = save.best[bestKey(m, save.level)]; return (
-            <button key={m.id} className="sr-pick" aria-pressed={m === map} onClick={() => onPick(m.id)} onDoubleClick={onRide}>
-              <img src={PLACE_ART[m.id]} alt="" />
+            <button key={m.id} className="sr-pick" aria-pressed={m === map} data-first={m === map || undefined} onFocus={() => m !== map && onPick(m.id)} onClick={() => onPick(m.id)} onDoubleClick={onRide} onKeyDown={(e) => { if (e.key === "Enter" && !e.repeat) { e.preventDefault(); onRide(); } }}>
+              <img src={THUMBS[m.id]} alt="" data-place={m.id} />
               <Route map={m} />
               <b>{nameIn(l, m)}</b>
               <span className="sr-facts"><span>{metres(m.length, l)}</span><Chillies n={m.rough} /></span>

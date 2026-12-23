@@ -547,6 +547,7 @@ test("the winner's painting shows, with the card clear of the racer's face", asy
   await page.keyboard.down("w");
   await expect(game(page)).toHaveAttribute("data-state", "over", { timeout: 25_000 });
   await expect(game(page).locator(".sr-art")).toHaveAttribute("src", /first/);
+  await game(page).locator(".sr-card").evaluate((e) => Promise.all(e.getAnimations().map((q) => q.finished))); // it slides up into place
   const all = (await game(page).boundingBox())!, card = (await game(page).locator(".sr-card").boundingBox())!;
   expect((card.y - all.y) / all.height).toBeGreaterThan(0.5);
   expect(card.y + card.height).toBeLessThanOrEqual(all.y + all.height);
@@ -567,7 +568,7 @@ test("the map screen shows each place's route, distance and difficulty, and reme
   await expect.poll(() => cards.locator("img").evaluateAll((all) => all.filter((i) => (i as HTMLImageElement).naturalWidth > 0).length)).toBe(6);
   const seen = await cards.evaluateAll((all) => all.map((c) => {
     const i = c.querySelector("img")!, b = i.getBoundingClientRect(), r = c.querySelector(".sr-route")!.getBoundingClientRect(), k = Math.max(b.width / i.naturalWidth, b.height / i.naturalHeight);
-    return { src: i.src.replace(/.*place-(\w+).*/, "$1"), shown: (b.width * b.height) / (i.naturalWidth * k * i.naturalHeight * k), clear: r.top >= b.bottom - 1 && r.right <= b.right - 4 };
+    return { src: i.dataset.place, shown: (b.width * b.height) / (i.naturalWidth * k * i.naturalHeight * k), clear: r.top >= b.bottom - 1 && r.right <= b.right - 4 };
   }));
   expect(new Set(seen.map((q) => q.src)).size).toBe(6);
   for (const q of seen) { expect(q.shown, q.src).toBeGreaterThan(0.85); expect(q.clear, q.src).toBe(true); }

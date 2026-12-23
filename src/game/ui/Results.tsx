@@ -36,7 +36,7 @@ export function Results({ r, save, persistent, onAgain, onMaps, onMenu }: { r: R
   const title = r.outcome === "drowned" ? t.drowned[r.edge] : r.outcome !== "finished" ? t[r.outcome] : r.place === 1 ? t.won : t.places[r.place - 2];
   const nameOf = (look: string) => (look === "player" ? t.you : nameIn(l, RIVALS.find((x) => x.look === look)!));
   return (
-    <div className="sr-scene">
+    <div className="sr-scene sr-ending">
       <img className="sr-art" src={endingArt(r.outcome, r.place, r.map)} alt="" />
       <div className={`sr-sheet clear ${r.outcome === "wrecked" || r.outcome === "crushed" || r.outcome === "busted" ? "low aside" : r.outcome === "finished" ? "low strip" : "low"}`}>
         <div className="sr-card">

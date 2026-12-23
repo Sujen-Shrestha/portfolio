@@ -2,6 +2,7 @@ import { Dash } from "./Dash";
 import type { HudData } from "./readHud";
 import { metres } from "../text";
 import { Keys, useText } from "./lang";
+import { handheld } from "./Touch";
 
 const Bar = ({ label, value, tone }: { label: string; value: number; tone: string }) => (
   <div className={`sr-bar ${tone} ${value < 30 ? "low" : ""}`} role="meter" aria-label={label} aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={100}>
@@ -16,7 +17,7 @@ function OnFoot({ d }: { d: HudData }) {
     <div className="sr-foot-help" role="status">
       {f.starting !== null
         ? <><b>{d.frame === 0 ? t.dying : t.starting}</b><i><span style={{ width: `${f.starting * 100}%` }} /></i></>
-        : f.down ? <b>{t.ouch}</b> : <><b>{t.run} {metres(f.dist, l)} <span style={{ display: "inline-block", transform: `rotate(${f.turn}deg)` }}>↑</span></b><small><Keys of={t.runHelp} /></small></>}
+        : f.down ? <b>{t.ouch}</b> : <><b>{t.run} {metres(f.dist, l)} <span style={{ display: "inline-block", transform: `rotate(${f.turn}deg)` }}>↑</span></b><small><Keys of={handheld() ? t.runTouch : t.runHelp} /></small></>}
       <em>{t.you} {n(Math.round(d.stamina))}% · {t.bike} {n(Math.round(d.frame))}%{d.frame > 0 && d.frame <= 20 && ` · ${t.lastCrash}`}</em>
     </div>
   );
