@@ -9,7 +9,7 @@ const of = (words: Words, color: string, size = 0.72): Entry => ({ words, color,
 const join = (l: Words, r: Words, sep = " "): Words => ({ ne: l.ne + sep + r.ne, en: l.en + sep + r.en });
 const FIRMS = [w("मोबाइल", "Mobile"), w("मोमो", "Momo"), w("मेडिकल", "Medical"), w("टेलर्स", "Tailors"), w("किराना", "Grocery"), w("बाइक वर्कसप", "Bike Workshop"), w("ब्युटी पार्लर", "Beauty Parlour")];
 /** Yellow warning signs. */
-export const WARN: Record<string, Words> = { slow: w("बिस्तारै!", "SLOW!"), bend: w("घुम्ती", "SHARP BEND"), split: w("बाटो छुट्टिन्छ", "ROAD SPLITS"), slide: w("पहिरो", "LANDSLIDE"), bridge: w("पुल", "BRIDGE"), narrow: w("साँघुरो बाटो", "NARROW ROAD"), wide: w("फराकिलो बाटो", "ROAD WIDENS"), bumps: w("खाल्डाखुल्डी", "BUMPY ROAD"), gravel: w("ग्राभेल", "GRAVEL"), snow: w("हिउँ", "SNOW"), fog: w("कुहिरो", "FOG"), wild: w("वन्यजन्तु", "WILD ANIMALS"), tilt: w("ढल्केको बाटो", "TILTED ROAD") };
+export const WARN: Record<string, Words> = { slow: w("बिस्तारै!", "SLOW!"), bend: w("घुम्ती", "SHARP BEND"), split: w("बाटो छुट्टिन्छ", "ROAD SPLITS"), slide: w("पहिरो", "LANDSLIDE"), bridge: w("पुल", "BRIDGE"), narrow: w("साँघुरो बाटो", "NARROW ROAD"), wide: w("फराकिलो बाटो", "ROAD WIDENS"), bumps: w("खाल्डाखुल्डी", "BUMPY ROAD"), gravel: w("ग्राभेल", "GRAVEL"), snow: w("हिउँ", "SNOW"), fog: w("कुहिरो", "FOG"), wild: w("वन्यजन्तु", "WILD ANIMALS"), tilt: w("ढल्केको बाटो", "TILTED ROAD"), underpass: w("अन्डरपास", "UNDERPASS"), onelane: w("आधा बाटो बिग्रेको", "HALF ROAD BROKEN") };
 const HERE = w("पोखरा", "Pokhara");
 
 /** What each panel of a sprite says, in the order the panels were built. seed tells one bus or café from the next. */

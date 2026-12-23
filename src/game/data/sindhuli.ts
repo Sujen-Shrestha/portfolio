@@ -1,5 +1,5 @@
 import type { MapDef, Site } from "../sim/types";
-import { bridge, dress, lay, pit, placeSites, rail, road, shapeLand, vary, w, type Marks } from "./course";
+import { bridge, dress, lay, pit, placeSites, rail, road, shapeLand, standClear, vary, w, type Marks } from "./course";
 
 const PATROLS = [1600, 3600, 5750];
 const LENGTH = 6600, HALF = 5.4;
@@ -42,6 +42,7 @@ for (let i = 2800 / 5; i <= 2935 / 5; i++) segments[i].mirrors = true;
 shapeLand(segments, sites, marks);
 dress(segments, sites, marks, { patrols: PATROLS, seed: 519, half: HALF, slides: SLIDES, left: ["bush", "pine", "rock", "tree"], right: ["house", "wall", "bamboo", "rock", "pine", "maize"], town: ["shop", "house", "hotel", "shop", "cafe"], hill: ["pine", "house", "tree", "maize", "pine"], towns: [[120, 560], [1050, 1380], [5150, 5550], [6000, 6500]], every: [2, 3, 2, 2] });
 placeSites(segments, sites, marks, { tall: "pine", round: "tree", low: "bush" }, HALF + 3);
+standClear(segments, HALF);
 segments[2950 / 5].props.push({ kind: "shrine", x: HALF + 4.2 });
 
 const areas = [

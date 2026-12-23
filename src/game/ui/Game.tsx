@@ -16,6 +16,7 @@ import { createForecast } from "../sim/standings";
 import type { RaceState } from "../sim/types";
 import { Hud } from "./Hud";
 import { readHud, type HudData } from "./readHud";
+import { paintMirror } from "../render/mirror";
 import { Loading, PlaceLoading } from "./Loading";
 import { Maps } from "./Maps";
 import { Menu } from "./Menu";
@@ -77,7 +78,7 @@ export default function Game({ active }: { active: boolean }) {
     au.setLanguage(saveRef.current.language);
     sc.setLanguage(saveRef.current.language);
     alive.current = true;
-    let quality = 1, after = 0, bars = 0;
+    let quality = 1, after = 0, bars = 0, turn = 0;
 
     const fit = () => {
       sc.resize(el.clientWidth, el.clientHeight, Math.min(window.devicePixelRatio || 1, 1.5) * quality);
@@ -108,6 +109,10 @@ export default function Game({ active }: { active: boolean }) {
         const s = race.current;
         if (!s) return;
         sc.draw(s, alpha);
+        // One glass a frame, turn about.
+        turn ^= 1;
+        const glass = s.riders[0].mode === "riding" ? el.querySelectorAll<HTMLCanvasElement>(".sr-glass")[turn] : undefined;
+        if (glass) paintMirror(glass, s, turn ? 1 : -1);
         // The bars follow every frame; the rest of the dashboard can update less often.
         bars += (s.riders[0].lean - bars) * 0.3;
         el.querySelector<SVGElement>(".sr-dash > svg")?.style.setProperty("transform", `rotate(${(bars * 4.5).toFixed(2)}deg)`);

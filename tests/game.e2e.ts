@@ -116,7 +116,7 @@ test("the smallest window still shows the race and Resume", async ({ page }) => 
   await page.mouse.up();
   const small = (await win(page).boundingBox())!;
   expect(small.width).toBeLessThan(330);
-  const canvas = (await game(page).locator("canvas").boundingBox())!;
+  const canvas = (await game(page).getByLabel("Race view").boundingBox())!;
   const area = (await game(page).boundingBox())!;
   expect(Math.abs(canvas.width - area.width)).toBeLessThan(2);
   expect(Math.abs(canvas.height - area.height)).toBeLessThan(2);
@@ -305,7 +305,7 @@ test("the picture keeps moving after a landed hit and a restart", async ({ page 
   await game(page).getByRole("button", { name: "Restart" }).click();
   await expect(game(page)).toHaveAttribute("data-state", "racing");
   await page.waitForTimeout(300);
-  const shot = () => game(page).locator("canvas").evaluate((c: HTMLCanvasElement) => new Promise<string>((done) => requestAnimationFrame(() => done(c.toDataURL()))));
+  const shot = () => game(page).getByLabel("Race view").evaluate((c: HTMLCanvasElement) => new Promise<string>((done) => requestAnimationFrame(() => done(c.toDataURL()))));
   const before = await shot();
   await page.waitForTimeout(500);
   expect((await shot()) === before).toBe(false);
@@ -699,4 +699,23 @@ test("the fast pen puts its strength and place back after each save", async ({ p
     return { gl: read("gl"), plain: read("2d") };
   });
   seen.plain.flat().forEach((v, i) => expect(Math.abs(seen.gl.flat()[i] - v), `value ${i}`).toBeLessThan(4));
+});
+
+test("the mirrors show the road behind, and whoever is on it", async ({ page }) => {
+  await ride(page);
+  const glass = page.locator(".sadak .sr-glass");
+  await expect(glass).toHaveCount(2);
+  const colours = () => glass.evaluateAll((l) => l.map((e) => { const cv = e as HTMLCanvasElement, d = cv.getContext("2d")!.getImageData(0, 0, cv.width, cv.height).data, s = new Set<number>(); for (let i = 0; i < d.length; i += 40) s.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]); return s.size; }));
+  await expect.poll(async () => Math.min(...(await colours())), { timeout: 10000 }).toBeGreaterThan(20);
+  const changed = await page.evaluate(async () => {
+    const at = (p: string) => import(/* @vite-ignore */ p);
+    const [{ paintMirror }, { createRace }, { mapById }, { BIKES }] = await Promise.all(["render/mirror", "sim/race", "data/maps", "data/bikes"].map((f) => at(`/src/game/${f}.ts`)));
+    const s = createRace({ map: mapById("pokhara"), seed: 1, playerBike: BIKES.commuter, rivals: 1 }), p = s.riders[0];
+    Object.assign(p, { z: 2000, x: -1 }); s.riders = s.riders.slice(0, 2); s.vehicles = [];
+    const paint = (side: number) => { const cv = Object.assign(document.createElement("canvas"), { width: 272, height: 160 }); paintMirror(cv, s, side); return cv.getContext("2d")!.getImageData(0, 0, 272, 160).data; };
+    const diff = (side: number) => { Object.assign(s.riders[1], { z: 1000 }); const a = paint(side); Object.assign(s.riders[1], { z: 1993, x: -3.5 }); const b = paint(side); let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) > 12) n++; return n; };
+    return [diff(-1), diff(1)];
+  });
+  expect(changed[0]).toBeGreaterThan(1500); // close behind on the left
+  expect(changed[1]).toBe(0);
 });

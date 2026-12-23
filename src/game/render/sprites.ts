@@ -11,6 +11,9 @@ import type { SignWord } from "./signs";
 type Frame = [number, number, number, number, number, number, number, [number, number, number, number][]?];
 const ATLAS = frames as unknown as Record<string, Frame>;
 
+/** The landmarks: drawn large, and settled into the land. */
+export const BIG = new Set(["stupa", "barahi", "falls", "museum", "temple", "viewpoint", "swayambhu", "boudha", "pashupati", "buspark", "jhulunge", "truss", "cablecar", "bandipur", "gompa", "caves", "chortens", "walledcity", "tharu", "machan", "parkgate", "fort"]);
+
 let sheet: Picture | null = null;
 export const setSheet = (img: Picture) => { sheet = img; found.clear(); };
 /** The chosen map's own scenery, swapped with each change of map. */
@@ -143,25 +146,53 @@ export function drawSprite(ctx: Pen, name: string, x: number, y: number, scale: 
   if (words && !flip && !turn) letter(ctx, f, x, y, k, words);
 }
 
+/** Half-size copies of the sheets, for the mirrors. */
+const halves = new Map<Picture, HTMLCanvasElement>();
+/** Do while loading what would otherwise stop the race for a third of a second the first time it is seen: landmarks, and the mirrors' pictures. */
+export function getReady(foot: string) {
+  const inUse = [sheet, place?.img].flatMap((img) => (img ? [shown(img)] : []));
+  for (const old of halves.keys()) if (!inUse.includes(old)) halves.delete(old);
+  for (const img of inUse) if (!halves.has(img)) {
+    const cv = blank(img.width >> 1, img.height >> 1), c = cv.getContext("2d")!;
+    c.imageSmoothingQuality = "high"; c.drawImage(img, 0, 0, cv.width, cv.height);
+    halves.set(img, cv);
+  }
+  for (const name of BIG) footed(name, foot);
+}
+/** The same, small and without lettering, for a mirror. */
+export function drawSmall(c: CanvasRenderingContext2D, name: string, x: number, y: number, scale: number): void {
+  const hit = find(name), half = hit && halves.get(hit.img);
+  if (!half) return;
+  const [sx, sy, w, h, ax, ay, ppm] = hit.f, k = scale / ppm;
+  if (h * k >= 2.5) c.drawImage(half, sx / 2, sy / 2, w / 2, h / 2, x - ax * k, y - ay * k, w * k, h * k);
+}
+
 /** A landmark settled into the evening: hazed by distance, its foot in the colour of the hill. One canvas each, repainted only as the haze changes. */
 const based = new WeakMap<Picture, Map<string, HTMLCanvasElement>>();
+/** A landmark with its foot in the colour of the hill, kept once made. */
+function footed(name: string, tint: string): HTMLCanvasElement | null {
+  const hit = find(name);
+  if (!hit) return null;
+  const { f: [sx, sy, w, h], img } = hit;
+  let b = based.get(img)?.get(name);
+  if (b) return b;
+  b = blank(w, h);
+  const c = b.getContext("2d")!, foot = c.createLinearGradient(0, h * 0.72, 0, h);
+  c.drawImage(img, sx, sy, w, h, 0, 0, w, h);
+  c.globalCompositeOperation = "source-atop";
+  foot.addColorStop(0, `rgba(${tint},0)`); foot.addColorStop(1, `rgba(${tint},.6)`);
+  c.fillStyle = foot; c.fillRect(0, 0, w, h);
+  if (!based.has(img)) based.set(img, new Map());
+  based.get(img)!.set(name, b);
+  return b;
+}
 const settled = new Map<string, { cv: HTMLCanvasElement; level: number; air: string }>();
 export function drawLandmark(ctx: Pen, name: string, x: number, y: number, scale: number, haze: number, tint: { foot: string; air: string }, words?: SignWord[]): void {
   const hit = find(name);
   if (!hit) return;
   const { f, img } = hit, [sx, sy, w, h, ax, ay, ppm] = f, k = scale / ppm, level = Math.round(haze * 10);
   if (ctx.wash !== undefined) { // the card lays the haze on by itself; only the foot is painted beforehand
-    let b = based.get(img)?.get(name);
-    if (!b) {
-      b = blank(w, h);
-      const c = b.getContext("2d")!, foot = c.createLinearGradient(0, h * 0.72, 0, h);
-      c.drawImage(img, sx, sy, w, h, 0, 0, w, h);
-      c.globalCompositeOperation = "source-atop";
-      foot.addColorStop(0, `rgba(${tint.foot},0)`); foot.addColorStop(1, `rgba(${tint.foot},.6)`);
-      c.fillStyle = foot; c.fillRect(0, 0, w, h);
-      if (!based.has(img)) based.set(img, new Map());
-      based.get(img)!.set(name, b);
-    }
+    const b = footed(name, tint.foot)!;
     ctx.wash = { color: `rgb(${tint.air})`, amount: 0.08 + haze * 0.6 };
     ctx.drawImage(b, x - ax * k, y - ay * k, w * k, h * k);
     ctx.wash = null;

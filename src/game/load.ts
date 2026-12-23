@@ -10,7 +10,7 @@ import portraitsUrl from "./assets/portraits.webp";
 import wreckUrl from "./assets/wreck.webp";
 import { mapById } from "./data/maps";
 import { THEMES } from "./render/themes";
-import { setNight, setPlaceSheet, setSheet } from "./render/sprites";
+import { getReady, setNight, setPlaceSheet, setSheet } from "./render/sprites";
 import type { Language } from "./text";
 
 export const ART = { gang: gangUrl, busted: bustedUrl, wreck: wreckUrl, first: firstUrl, middle: middleUrl, last: lastUrl, portraits: portraitsUrl };
@@ -48,5 +48,6 @@ export async function loadPlace(id: string): Promise<void> {
   const picture = image(PLACE_ART[id]).then(() => {}, () => {});
   if (SHEETS[id]) { const [img, frames] = await Promise.all([image(SHEETS[id]), FRAMES[`./assets/sets/${id}.json`]()]); setPlaceSheet(frames, img); }
   setNight(THEMES[mapById(id).theme].night ?? null);
+  getReady(THEMES[mapById(id).theme].foot);
   await picture;
 }

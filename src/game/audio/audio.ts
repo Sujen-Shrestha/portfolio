@@ -8,6 +8,7 @@ import { createCues, heard, type Line } from "./cues";
 import { heatLevel } from "../sim/police";
 import { signalLit, TUMBLE } from "../sim/riding";
 import { roadAt } from "../sim/track";
+import { flashing } from "../sim/traffic";
 import { COUNTDOWN, type RaceState } from "../sim/types";
 
 type Marks = Record<string, [number, number][]>;
@@ -23,7 +24,7 @@ const TUNE = [0, null, 2, 4, 7, null, 4, 2, 0, 2, 4, null, 2, null, null, null, 
 export function createAudio() {
   let ctx: AudioContext | null = null, master: GainNode, voiceOut: GainNode, musicOut: GainNode, noise: AudioBuffer, on: Sound = { voice: true, effects: true, music: true };
   let engine: { a: OscillatorNode; b: OscillatorNode; g: GainNode; f: BiquadFilterNode }, wind: GainNode, siren: { o: OscillatorNode; g: GainNode };
-  let nextNote = 0, count = 0, lastHorn = 0, lastPass = 0, lastSpeed = 0, wasBraking = false;
+  let nextNote = 0, count = 0, lastHorn = 0, lastSlide = 0, lastPass = 0, lastSpeed = 0, wasBraking = false;
   let language: Language = "en", speaking = 0, bed: GainNode, tune: GainNode, water: GainNode, wasLit = false, lastGear = 0, lastMoo = 0, lastBell = 0;
   const cues = createCues(), voices: Partial<Record<Language, AudioBuffer>> = {}, fetching = new Set<Language>();
 
@@ -222,7 +223,8 @@ export function createAudio() {
         if (e.type === "finish") [0, 4, 7, 12].forEach((n, i) => flute(n, t + i * 0.12, 0.35));
         if (e.type === "busted") { tone("square", 1900, 1700, 0.5, 0.1); tone("square", 1950, 1750, 0.5, 0.1, t + 0.55); }
       }
-      const oncoming = s.vehicles.find((v) => v.speed < 0 && v.z > p.z && v.z - p.z < 70 && Math.abs(v.x - p.x) < 1.8);
+      if (riding && Math.abs(p.slip) > 1.4 && p.speed > 8 && p.y < 0.1 && t - lastSlide > 0.16) { lastSlide = t; hiss(4200 + Math.abs(p.slip) * 500, 0.2, 0.09); } // sliding on ice
+      const oncoming = s.vehicles.find((v) => flashing(s, v));
       const big = oncoming && (oncoming.kind === "bus" || oncoming.kind === "coach" || oncoming.kind === "truck");
       if (oncoming && riding && t - lastHorn > 1.4) { lastHorn = t; if (big) airHorn(t); else for (const f of [392, 494]) { tone("square", f, f, 0.16, 0.07); tone("square", f, f, 0.34, 0.07, t + 0.2); } }
     },

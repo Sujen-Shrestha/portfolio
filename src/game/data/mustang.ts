@@ -1,5 +1,5 @@
 import type { Fork, MapDef, Site } from "../sim/types";
-import { bridge, dress, forkRoad, lay, pit, placeSites, road, shapeLand, vary, w, type Marks } from "./course";
+import { bridge, dress, forkRoad, lay, mend, pit, placeSites, road, shapeLand, standClear, vary, w, type Marks } from "./course";
 
 const PATROLS = [1900, 5300];
 const LENGTH = 7400, HALF = 5.6;
@@ -27,6 +27,7 @@ lay(segments, 5000, 5180, { rough: 0.8 });
 lay(segments, 3640, 3800, { tilt: -0.8 });
 bridge(segments, HALF, 1800, 1850);
 pit(segments, HALF, 900, 7000, 170, 19);
+mend(segments); // the black road is new
 const sites: Site[] = [
   { id: "marpha", name: "Marpha", nepali: "मार्फा", z: 400 },
   { id: "jomsom", name: "Jomsom", nepali: "जोमसोम", z: 1350 },
@@ -44,6 +45,7 @@ dress(segments, sites, marks, { patrols: PATROLS, seed: 283, half: HALF, left: [
     { from: 3340, to: 5400, left: ["ochre", "yak", "chorten", "yak", "flags"], right: ["ochre", "yak", "maniwall", "flags"], hill: ["yak", "ochre", "yak"] },
   ] });
 placeSites(segments, sites, marks, { tall: "poplar", round: "ochre", low: "ochre" }, HALF + 3);
+standClear(segments, HALF);
 
 const areas = [
   { to: 900, names: [w("मार्फा", "Marpha"), w("टुकुचे", "Tukuche"), w("स्याउ बगैंचा", "Apple Garden")] },

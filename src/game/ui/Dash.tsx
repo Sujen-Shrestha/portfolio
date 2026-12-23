@@ -1,6 +1,5 @@
 import type { HudData } from "./readHud";
 import { MiniMap } from "./MiniMap";
-import { ART } from "../load";
 import { useText } from "./lang";
 
 const polar = (cx: number, cy: number, r: number, deg: number) => { const a = ((deg - 90) * Math.PI) / 180; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; };
@@ -69,7 +68,7 @@ const Mirror = ({ x, d }: { x: number; d: HudData }) => (
   <g>
     <path d={`M${x < 600 ? 240 : 960} 50L${x} -34`} stroke="#120a1f" strokeWidth="13" /><path d={`M${x < 600 ? 240 : 960} 50L${x} -34`} stroke="#8d95ac" strokeWidth="7" />
     <foreignObject x={x - 74} y={-118} width="148" height="96">
-      <span className="sr-mirror">{d.police !== null && <span style={{ backgroundImage: `url(${ART.portraits})`, transform: `scale(${Math.max(0.3, 1.25 - d.police / 45)})` }} />}</span>
+      <span className={d.police !== null ? "sr-mirror hunted" : "sr-mirror"}><canvas className="sr-glass" data-side={x < 600 ? "left" : "right"} width="272" height="160" /></span>
     </foreignObject>
   </g>
 );

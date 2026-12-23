@@ -20,6 +20,7 @@ export function placeTraffic(state: RaceState) {
   let id = 1;
   const add = (kind: VehicleKind, z: number, x: number, speed: number) => { const v: Vehicle = { id: id++, kind, z, x, speed, ...SIZE[kind], from: undefined, aim: undefined, turn: undefined, wait: undefined, way: undefined, lane: undefined, y: undefined, look: undefined }; state.vehicles.push(v); return v; };
   const half = halfOf(state.map), { mix, gap, cows } = state.map.traffic ?? { mix: MIX, gap: 1, cows: 1 }, spread = RULES[state.level].spread * gap, herd = RULES[state.level].spread / cows;
+  const dug = (z: number) => !!state.map.segments[Math.floor(z / 5)]?.trench; // no place to be on foot
   // Two lanes each way on a highway, one on a city street.
   const share = () => (half >= 6 ? LANES[next(state) < 0.5 ? 0 : 1] : SINGLE);
   const drive = (z: number, dir: number) => {
@@ -31,8 +32,8 @@ export function placeTraffic(state: RaceState) {
   // Traffic keeps left, so the right-hand lane is oncoming.
   for (let z = 190; z < end; z += spread * (130 + next(state) * 120)) drive(z, -1);
   for (let z = 260; z < end; z += spread * (150 + next(state) * 140)) drive(z, 1);
-  for (let z = 700; z < end; z += herd * (500 + next(state) * 500)) { const mid = next(state) < 0.5, road = roadAt(state.map, z, 1); add("cow", z, road.x + (mid ? 0 : road.half - 0.4), 0); }
-  for (let z = 150; z < end; z += 90 + next(state) * 160) { const side = next(state) < 0.5 ? -1 : 1, road = roadAt(state.map, z, side); add("pedestrian", z, road.x + side * (road.half + next(state) * (state.map.segments[Math.floor(z / 5)]?.deck ? 0.3 : 1)), 0); }
+  for (let z = 700; z < end; z += herd * (500 + next(state) * 500)) { const mid = next(state) < 0.5, road = roadAt(state.map, z, 1); if (!dug(z)) add("cow", z, road.x + (mid ? 0 : road.half - 0.4), 0); }
+  for (let z = 150; z < end; z += 90 + next(state) * 160) { const side = next(state) < 0.5 ? -1 : 1, road = roadAt(state.map, z, side); if (!dug(z)) add("pedestrian", z, road.x + side * (road.half + next(state) * (state.map.segments[Math.floor(z / 5)]?.deck ? 0.3 : 1)), 0); }
   // The wild ones keep to the forest way.
   for (const f of state.map.forks ?? []) for (const side of [-1, 1]) {
     const { beasts } = side < 0 ? f.left : f.right;
@@ -165,6 +166,15 @@ function inTheWay(state: RaceState, v: Vehicle, fallen: boolean) {
   v.stuck = false;
   if (dir > 0 && p.mode === "riding" && p.speed < v.speed && near(p)) return true;
   return state.riders.some((r) => r.mode === "crashed" && (near(r) || (r.fallen !== null && near(r.fallen))));
+}
+
+const WARNING = 3; // seconds before they would meet
+/** Whether an oncoming driver is flashing their lights: the player is where they are, or where they are about to be. */
+export function flashing(state: RaceState, v: Vehicle): boolean {
+  const p = state.riders[0], gap = v.z - p.z - v.l / 2;
+  if (v.speed >= 0 || p.mode !== "riding" || gap < 0 || gap > (p.speed - v.speed) * WARNING) return false;
+  const near = (x: number) => Math.abs(x - p.x) < v.w / 2 + 0.85;
+  return near(v.x) || (v.aim !== undefined && near(v.aim));
 }
 
 /** Pedestrians leap outward, away from any rider bearing down on them. */

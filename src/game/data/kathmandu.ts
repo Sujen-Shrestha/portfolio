@@ -1,5 +1,5 @@
 import type { Fork, MapDef, Site } from "../sim/types";
-import { bridge, dress, forkRoad, lay, pit, placeSites, road, shapeLand, vary, w, type Marks } from "./course";
+import { bridge, dip, dress, forkRoad, lay, pit, placeSites, road, shapeLand, standClear, vary, w, type Marks } from "./course";
 
 const PATROLS = [600, 1650, 2750, 3700, 4800, 5500];
 const LENGTH = 6200, HALF = 4.6;
@@ -18,9 +18,10 @@ const forks: Fork[] = [{ from: 4030, to: 4470, left: { half: 3.6, rough: 0.5, na
 forkRoad(segments, HALF, forks);
 bridge(segments, HALF, 2470, 2535); // the Bishnumati
 bridge(segments, HALF, 4960, 5030); // the Bagmati
-lay(segments, 900, 1080, { rough: 0.7 });
+dip(segments, 285, 560, 6.6, [395, 455]); // the only underpass in Nepal, at Kalanki
+lay(segments, 1300, 1480, { rough: 0.7 }); // the road is good as far as Swayambhu
 lay(segments, 3260, 3400, { rough: 0.8 });
-pit(segments, HALF, 300, 6100, 75, 88);
+pit(segments, HALF, 1300, 6100, 75, 88);
 const sites: Site[] = [
   { id: "kalanki", name: "Kalanki", nepali: "कलंकी", z: 420 },
   { id: "swayambhu", name: "Swayambhunath", nepali: "स्वयम्भूनाथ", z: 1180 },
@@ -46,10 +47,11 @@ dress(segments, sites, marks, {
 });
 segments.forEach((s, i) => {
   const z = i * 5;
-  if (i > 8 && i % 8 === 4 && !s.deck) for (const side of i % 16 === 4 || s.ways ? [-1, 1] : [1]) { const h = s.half ?? HALF, x = s.ways ? s.ways[side < 0 ? 0 : 1].x + side * s.ways[side < 0 ? 0 : 1].half : (s.mid ?? 0) + side * h; s.props.push({ kind: "pole", x: x + side * 1.9 }); }
+  if (i > 8 && i % 8 === 4 && !s.deck && !s.trench) for (const side of i % 16 === 4 || s.ways ? [-1, 1] : [1]) { const h = s.half ?? HALF, x = s.ways ? s.ways[side < 0 ? 0 : 1].x + side * s.ways[side < 0 ? 0 : 1].half : (s.mid ?? 0) + side * h; s.props.push({ kind: "pole", x: x + side * 1.9 }); }
   if ((z > 900 && z < 1290 && i % 7 === 0) || (z > 3440 && z < 3900 && i % 9 === 0)) s.flags = true;
 });
 placeSites(segments, sites, marks, { tall: "tree", round: "tree", low: "bush" }, HALF + 3.6);
+standClear(segments, HALF);
 
 const areas = [
   { to: 860, names: [w("कलंकी", "Kalanki"), w("सितापाइला", "Sitapaila"), w("बाफल", "Bafal"), w("रविभवन", "Rabi Bhawan")] },
@@ -62,7 +64,7 @@ const areas = [
 ];
 const routes = [w("रत्नपार्क", "Ratna Park"), w("कलंकी", "Kalanki"), w("लगनखेल", "Lagankhel"), w("चाबहिल", "Chabahil"), w("गोंगबु", "Gongabu"), w("कोटेश्वर", "Koteshwor"), w("बौद्ध", "Boudha"), w("सुन्धारा", "Sundhara"), w("भक्तपुर", "Bhaktapur"), w("बालाजु", "Balaju"), w("कीर्तिपुर", "Kirtipur"), w("जावलाखेल", "Jawalakhel")];
 export const KATHMANDU: MapDef = {
-  id: "kathmandu", course: "kathmandu-night-ring", name: "Kathmandu Ring Road", nepali: "काठमाडौं चक्रपथ", theme: "kathmandu", rough: 3,
+  id: "kathmandu", course: "kathmandu-underpass", name: "Kathmandu Ring Road", nepali: "काठमाडौं चक्रपथ", theme: "kathmandu", rough: 3,
   about: w("रातको चक्रपथ: साँघुरो बाटो, बाक्लो जाम, जताततै प्रहरी।", "The Ring Road by night: tight streets, thick traffic, police everywhere."),
   segments, length: LENGTH, half: HALF, hills: 0.16, sites, areas, routes, animals: ["cow"], loop: true, forks,
   patrols: PATROLS, pursuers: 1, pace: 1.5, traffic: { mix: ["micro", "bus", "micro", "tempo", "microbus", "taxi", "bus", "micro", "microbus", "taxi", "bus", "tempo"], gap: 0.6, cows: 1 },

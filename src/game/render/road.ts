@@ -21,7 +21,7 @@ function mixPalette(t: Theme) {
   return {
     verge: t.verge.map(fogged), tread: slope(t.tread), riser: slope(t.riser), crest: fogged(t.crest), bank: t.bank.map(fogged),
     low: t.low.map(fogged), glint: t.glint ? fogged(t.glint) : null, wall: t.wall ? { ...t.wall, colors: t.wall.colors.map(fogged) } : null,
-    tar: t.tar.map(fogged), dirt: t.dirt.map(fogged), gravel: t.gravel.map(fogged), snow: SNOW.map(fogged), stream: t.stream.map(fogged), dark: fogged("#2c2536"), stone: fogged("#6d6066"), slush: fogged("#b4c0d6"), edge: fogged("#f3ecff"), dash: fogged("#ffc83d"), clear: t.clear,
+    tar: t.tar.map(fogged), dirt: t.dirt.map(fogged), gravel: t.gravel.map(fogged), snow: SNOW.map(fogged), stream: t.stream.map(fogged), dark: fogged("#2c2536"), stone: fogged("#6d6066"), slush: fogged("#b4c0d6"), ice: fogged("#a4cdf2"), sheen: fogged("#f7fcff"), edge: fogged("#f3ecff"), dash: fogged("#ffc83d"), clear: t.clear,
   };
 }
 const palettes = new Map<ThemeId, ReturnType<typeof mixPalette>>();
@@ -48,7 +48,7 @@ export function layRoad(map: MapDef, cam: Camera, w: number, h: number): Slice[]
   return out;
 }
 
-export function drawStrip(c: Pen, map: MapDef, road: Slice[], n: number, time: number, w: number, h: number) {
+export function drawStrip(c: Pen, map: MapDef, road: Slice[], n: number, time: number, w: number, h: number, below?: () => void) {
   const near = road[n], far = road[n + 1], C = paletteOf(map.theme);
   const fog = Math.min(FOG_STEPS - 1, Math.floor((n / DRAW / C.clear) * FOG_STEPS));
   const band = Math.floor(near.i / 3) % 2;
@@ -97,6 +97,7 @@ export function drawStrip(c: Pen, map: MapDef, road: Slice[], n: number, time: n
     }
   }
 
+  below?.(); // whatever stands lower than the road goes behind it
   const here = map.segments[near.i], next = map.segments[far.i], base = halfOf(map);
   const arm = (g: typeof here, k: number) => g.ways?.[k] ?? { x: g.mid ?? 0, half: g.half ?? base };
   if (here.ways) { // the island between the arms
@@ -113,11 +114,14 @@ export function drawStrip(c: Pen, map: MapDef, road: Slice[], n: number, time: n
     if (here.deck) { for (const s of [-1, 1]) lane(s * (R + 0.9), s * (R - 0.1), C.edge[fog]); } // kerbs
     else for (const s of [-1, 1]) { lane(s * (R + 1.7), s * (R + 1.1), (snowy ? C.snow : C.verge)[band][fog]); lane(s * (R + 1.2), s * (R - 0.1), (snowy ? C.snow : C.dirt)[band][fog]); }
     lane(-R, R, (snowy ? C.snow : surface === "gravel" ? C.gravel : C.tar)[band][fog]);
+    const bad = way ? 0 : here.bad ?? 0;
+    if (bad) { lane(bad * 0.1, bad * R, C.gravel[band][fog]); if (n < 110) lane(-bad * 0.12, bad * 0.12, C.dark[fog]); if (n < 90) for (const x of [0.38, 0.62]) lane(bad * R * x - 0.28, bad * R * x + 0.28, C.dirt[band ^ 1][fog]); }
     if (surface !== "tar") { // worn wheel tracks, no paint
       if (n < 90) for (const x of R < 5 ? [-R * 0.4, R * 0.4] : [-R * 0.62, -R * 0.38, R * 0.38, R * 0.62]) lane(x - 0.28, x + 0.28, snowy ? C.slush[fog] : C.dirt[band ^ 1][fog]);
     } else if (n < 110) {
-      if (!rough) { lane(-R + 0.15, -R + 0.32, C.edge[fog]); lane(R - 0.32, R - 0.15, C.edge[fog]); }
-      if (R >= 6) { // highway: solid double centre line, broken white lane lines
+      if (!rough) { if (bad >= 0) lane(-R + 0.15, -R + 0.32, C.edge[fog]); if (bad <= 0) lane(R - 0.32, R - 0.15, C.edge[fog]); }
+      if (bad) { if (near.i % 3 === 0) lane(-bad * R / 2 - 0.07, -bad * R / 2 + 0.07, C.edge[fog]); }
+      else if (R >= 6) { // highway: solid double centre line, broken white lane lines
         lane(-0.22, -0.08, C.dash[fog]);
         lane(0.08, 0.22, C.dash[fog]);
         if (near.i % 3 === 0) for (const x of [-R / 2, R / 2]) lane(x - 0.07, x + 0.07, C.edge[fog]);
@@ -138,13 +142,18 @@ export function drawLitter(c: Pen, map: MapDef, road: Slice[], n: number) {
   };
   for (const k of here.ways ? [0, 1] : [0]) {
     const way = here.ways?.[k], R = way?.half ?? here.half ?? base, mid = way?.x ?? here.mid ?? 0, tilt = way ? 0 : (here.tilt ?? 0) * CAMBER;
-    const surface = way?.surface ?? here.surface, rough = way?.rough ?? here.rough ?? 0;
-    if (rough && surface === "tar") for (let j = 0; j < 3; j++) { // tar worn through to the dirt
-      const x = (((near.i * 37 + j * 61) % 100) / 50 - 1) * (R - 1.3), v = ((near.i * 23 + j * 41) % 10) / 10, wide = 0.5 + ((near.i * 13 + j * 7) % 10) / 9, dirt = C.dirt[j & 1][fog];
+    const bad = way ? 0 : here.bad ?? 0, onto = (x: number) => (bad ? bad * Math.max(0.5, Math.abs(x)) : x);
+    const surface = bad ? "gravel" : way?.surface ?? here.surface, rough = way?.rough ?? here.rough ?? 0;
+    if (surface === "snow" && near.i % 2 === 0) for (let j = 0; j < 2; j++) { // sheets of ice
+      const x = (((near.i * 43 + j * 67) % 100) / 50 - 1) * (R - 1.6), v = ((near.i * 19 + j * 37) % 10) / 10, wide = 1 + ((near.i * 11 + j * 5) % 10) / 9;
+      blot(mid + x, v, wide, 0.2, C.ice[fog], tilt); blot(mid + x - wide * 0.25, v, wide * 0.2, 0.12, C.sheen[fog], tilt);
+    }
+    if ((rough && surface === "tar") || (bad && near.i % 2)) for (let j = 0; j < 3; j++) { // tar worn through to the dirt
+      const x = onto((((near.i * 37 + j * 61) % 100) / 50 - 1) * (R - 1.3)) + bad * 0.6, v = ((near.i * 23 + j * 41) % 10) / 10, wide = 0.5 + ((near.i * 13 + j * 7) % 10) / 9, dirt = bad ? C.stone[fog] : C.dirt[j & 1][fog];
       blot(mid + x, v, wide, 0.2, C.dark[fog], tilt); blot(mid + x + wide * 0.5, v, wide * 0.7, 0.2, C.dark[fog], tilt); blot(mid + x, v, wide * 0.88, 0.17, dirt, tilt); blot(mid + x + wide * 0.5, v, wide * 0.6, 0.17, dirt, tilt);
     }
     if (n < 40 && (surface !== "tar" || rough)) for (let j = 0; j < 14; j++) {
-      const x = (((near.i * 29 + j * 47) % 89) / 44.5 - 1) * (R - 0.1), v = ((near.i * 17 + j * 31) % 53) / 53, big = 0.05 + ((near.i + j * 3) % 5) * 0.02;
+      const x = onto((((near.i * 29 + j * 47) % 89) / 44.5 - 1) * (R - 0.1)), v = ((near.i * 17 + j * 31) % 53) / 53, big = 0.05 + ((near.i + j * 3) % 5) * 0.02;
       if (surface === "snow") blot(mid + x, v, big * 3, 0.22, C.slush[fog], tilt);
       else { blot(mid + x, v, big, 0.6, C.stone[fog], tilt); blot(mid + x - big * 0.2, v, big * 0.6, 0.5, C.dirt[0][fog], tilt); }
     }
@@ -157,7 +166,7 @@ const FLAGS = ["#2f6fe0", "#ffffff", "#e2333a", "#23a35c", "#ffc21f"], FRAMES = 
 /** What stands along the very edge of the road and follows its every bend: barriers, bridge sides, the mirror wall, flags overhead. */
 export function drawEdge(c: Pen, map: MapDef, road: Slice[], n: number, time: number, w: number) {
   const near = road[n], far = road[n + 1], s = map.segments[near.i];
-  if (!s.rail && !s.deck && !s.mirrors && !s.flags) return;
+  if (!s.rail && !s.deck && !s.mirrors && !s.flags && !s.trench) return;
   const C = paletteOf(map.theme), fog = Math.min(FOG_STEPS - 1, Math.floor((n / DRAW / C.clear) * FOG_STEPS)), { haze, night } = THEMES[map.theme];
   const shelf = (tints[map.theme] ??= []), mixed = (shelf[fog] ??= new Map<string, string>());
   const tint = (hex: string) => {
@@ -172,6 +181,25 @@ export function drawEdge(c: Pen, map: MapDef, road: Slice[], n: number, time: nu
   const along = (x0: number, x1: number, low: number, high: number, color: string) => quad([at(near, x0, low), at(near, x0, high), at(far, x1, high), at(far, x1, low)], color);
   const post = (x: number, up: number, thick: number, color: string) => { const [px, py] = at(near, x, up), k = Math.max(1, thick * near.scale); c.fillStyle = color; c.fillRect(px - k / 2, py, k, up * near.scale); };
   const OUT = 1.25;
+  if ((s.trench ?? 0) > 0.15) { // concrete walls down either side, and the crossroads overhead
+    const next = map.segments[far.i], a = s.trench!, b = next.trench ?? 0, seam = near.i % 4 === 0;
+    const wall = (x0: number, x1: number, low: number, h0: number, h1: number, color: string) => { if (h0 > low || h1 > low) quad([at(near, x0, Math.min(low, h0)), at(near, x0, h0), at(far, x1, h1), at(far, x1, Math.min(low, h1))], color); };
+    for (const side of [-1, 1]) {
+      const x0 = (side < 0 ? l0 : r0) + side * 1.55, x1 = (side < 0 ? l1 : r1) + side * 1.55;
+      wall(x0, x1, 0, a, b, tint(s.roof ? "#6b6478" : near.i % 2 ? "#a9a2ad" : "#a19aa6"));
+      wall(x0, x1, 0, Math.min(0.9, a), Math.min(0.9, b), tint(near.i % 2 ? "#ffc83d" : "#2a2136")); // hazard stripes along the foot
+      quad([at(near, x0, a), at(near, x0, a + 0.95), at(far, x1, b + 0.95), at(far, x1, b)], tint("#d6cfd8")); // parapet
+      if (seam && n < 60) post(x0, a, 0.12, tint("#7d7684"));
+      if (s.roof && near.i % 2) quad([at(near, x0, 3.3), at(near, x0, 3.65), at(far, x1, 3.65), at(far, x1, 3.3)], "#ffe7ae");
+    }
+    if (s.roof) {
+      const xl = l0 - 1.6, xr = r0 + 1.6, yl = l1 - 1.6, yr = r1 + 1.6, low = 4.7;
+      const slab = (up: number, back: number, color: string) => quad([at(near, xl, up), at(near, xr, up), at(far, yr, back), at(far, yl, back)], color);
+      if (at(near, 0, low)[1] < at(far, 0, low)[1]) slab(low, low, tint(near.i % 2 ? "#4b4459" : "#544d62")); // seen from under it
+      if (at(near, 0, a)[1] > at(far, 0, b)[1]) slab(a, b, tint("#5f5d74"));
+      if (!map.segments[near.i - 1]?.roof) { quad([at(near, xl, low - 0.2), at(near, xl, a + 1), at(near, xr, a + 1), at(near, xr, low - 0.2)], tint("#b9b1bd")); quad([at(near, xl, low - 0.2), at(near, xl, low + 0.15), at(near, xr, low + 0.15), at(near, xr, low - 0.2)], tint("#ffc83d")); }
+    }
+  }
   for (const side of [-1, 1]) {
     if (!(s.deck || (side < 0 && s.rail))) continue;
     const x0 = side < 0 ? l0 - OUT : r0 + OUT, x1 = side < 0 ? l1 - OUT : r1 + OUT;

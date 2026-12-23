@@ -19,7 +19,8 @@ const LOOKAHEAD = 3; // seconds
 /** Steer round obstacles and through bends at up to `speed`, drifting toward `wantX` when it is safe. */
 export function drive(state: RaceState, r: Rider, speed: number, wantX: number | null, ram?: Rider, way?: -1 | 1): Input {
   // Everything sideways is measured from the middle of the road each thing is on.
-  const fork = forkNear(state.map, r.z, 260), road = roadAt(state.map, r.z, r.x), soon = roadAt(state.map, r.z + 25, r.x), me = r.x - road.x;
+  const fork = forkNear(state.map, r.z, 260), road = roadAt(state.map, r.z, r.x), soon = roadAt(state.map, r.z + 25, r.x), me = r.x - road.x, icy = road.surface === "snow";
+  const bad = state.map.segments[Math.floor((r.z + 40) / SEG)]?.bad ?? 0;
   const LANES = lanes(Math.min(road.half, soon.half));
   if (wantX !== null) wantX -= road.x;
   // What is in the way, how soon, and how wide.
@@ -47,6 +48,7 @@ export function drive(state: RaceState, r: Rider, speed: number, wantX: number |
   let best = me, bestCost = Infinity;
   for (const x of LANES) {
     let cost = Math.abs(x - me) * 0.5 + Math.abs(x) * 0.08 + (wantX === null ? 0 : Math.abs(x - wantX) * 1.2);
+    if (x * bad > 0) cost += 1.6; // the good side is quicker
     if (way && fork && r.z < fork.from && (x + road.x) * way < 1.2) cost += 30; // get onto the side of the way we want
     for (const h of hazards) {
       if (Math.abs(x - h.x) < h.half) cost += 40 / (h.t + 0.3);
@@ -65,7 +67,7 @@ export function drive(state: RaceState, r: Rider, speed: number, wantX: number |
   }
   const blocked = hazards.some((h) => h.t < 0.8 && Math.abs(me - h.x) < h.half && Math.abs(best - me) > 0.8);
   const hold = (sample(state.map, r.z).curve * r.speed * r.speed * BEND_PUSH) / (STEER_SPEED * grip2) + road.tilt * 0.21;
-  const steer = Math.max(-1, Math.min(1, (best - me) * 0.9 + hold));
+  const steer = Math.max(-1, Math.min(1, (best - me - (icy ? r.slide * 0.55 : 0)) * 0.9 + hold));
   return { throttle: r.speed < limit, brake: r.speed > limit + 1.5 || (blocked && r.speed > 14), steer, attack: null };
 }
 

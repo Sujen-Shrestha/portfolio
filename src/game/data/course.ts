@@ -46,6 +46,23 @@ export const bridge = (segments: Segment[], half: number, a: number, b: number, 
 export function lay(segments: Segment[], a: number, b: number, what: { surface?: Segment["surface"]; rough?: number; tilt?: number }) {
   each(segments, a, b, (s, z) => { const k = ease(Math.min((z - a) / 40, (b - z) / 40)); if (what.surface) s.surface = what.surface; if (what.rough) s.rough = what.rough; if (what.tilt) s.tilt = what.tilt * k; });
 }
+/** Leave one side of the road broken and the other good. */
+export const halfBad = (segments: Segment[], a: number, b: number, side: -1 | 1) => each(segments, a, b, (s) => { s.bad = side; if (s.holes) s.holes = s.holes.map((x) => side * Math.max(0.9, Math.abs(x))); });
+/** Take the road down between walls, under whatever crosses above from one distance to another. */
+export const dip = (segments: Segment[], a: number, b: number, deep: number, roof: [number, number]) => each(segments, a, b, (s, z) => { const k = ease(Math.min((z - a) / 95, (b - z) / 95)); s.trench = deep * k; s.y -= deep * k; if (z >= roof[0] && z <= roof[1]) s.roof = true; });
+/** Mend the potholes wherever the tar is. */
+export const mend = (segments: Segment[]) => segments.forEach((s) => { if (s.surface === "tar") s.holes = undefined; });
+/** Metres each of the broader things reaches to either side of where it stands; the rest stay under 2.5. */
+const REACH: Record<string, number> = { mustard: 3.8, splitboard: 3.45, gumba: 3, bamboo: 2.95, maize: 2.9, maniwall: 2.8, newar: 2.75, sal: 2.75, hut: 2.7, croc: 2.7, checkpost: 2.7 };
+/** Move back anything whose branches or eaves would hang over the road. Lamp posts and gates are meant to. */
+export const standClear = (segments: Segment[], half: number) => segments.forEach((s) => {
+  const [l, r] = sides(s, half);
+  for (const p of s.props) {
+    if (p.kind === "pole" || p.kind === "parkgate" || (s.ways && p.x > s.ways[0].x && p.x < s.ways[1].x)) continue;
+    const reach = (REACH[p.kind] ?? 2.5) + 0.15;
+    if (p.kind !== "sign" && p.kind !== "board") p.x = p.x < 0 ? Math.min(p.x, l - reach) : Math.max(p.x, r + reach);
+  }
+});
 /** Scatter potholes over a stretch, one every so many metres. */
 export function pit(segments: Segment[], half: number, a: number, b: number, every: number, seed: number) {
   const rng = { rng: seed };
@@ -112,7 +129,7 @@ export function dress(segments: Segment[], sites: Site[], marks: Marks, d: Dress
     if (i < 6) return;
     const z = i * 5, [l, r] = sides(s, d.half), put = (kind: string, x: number) => s.props.push({ kind, x });
     if (d.patrols.includes(z)) put("checkpost", l - 3.6);
-    if (s.deck) return;
+    if (s.deck || s.roof) return;
     const q = { ...d, ...d.zones?.find((k) => z >= k.from && z < k.to) };
     const town = d.towns.some(([a, b]) => z > a && z < b), open = inClearing(sites, marks, z);
     const over = sites.some((p) => marks[p.id]?.x < 0 && z > p.z - 90 && z < p.z + 15); // keep a bridge in sight
@@ -138,7 +155,7 @@ function warn(segments: Segment[], d: Dress) {
   const taken = new Set<number>();
   const post = (z: number, say?: string, kind = "sign") => {
     let i = Math.round(z / 5);
-    while (taken.has(i) || taken.has(i - 1) || taken.has(i + 1) || segments[i]?.deck) i--; // never two on top of each other
+    while (taken.has(i) || taken.has(i - 1) || taken.has(i + 1) || segments[i]?.deck || segments[i]?.trench) i--; // never two on top of each other
     if (i < 7 || !segments[i]) return;
     taken.add(i);
     segments[i].props.push({ kind, x: sides(segments[i], d.half)[0] - (kind === "sign" ? 1.5 : 4.6), ...(say && { say }) });
@@ -150,6 +167,8 @@ function warn(segments: Segment[], d: Dress) {
     const z = i * 5, was = segments[i - 1], bend = (k: number) => Math.abs(segments[k]?.curve ?? 0) > 0.015;
     if (!was || i < 8) return;
     if (bend(i + 14) && !bend(i + 13)) post(z, "bend");
+    if (s.trench && !was.trench) post(z - 90, "underpass");
+    if (s.bad && s.bad !== was.bad) post(z - 80, "onelane");
     if (s.deck && !was.deck) post(z - 110, "bridge");
     if (s.rough && !was.rough && !s.ways) post(z - 60, "bumps");
     if (Math.abs(s.tilt ?? 0) > 0.2 && Math.abs(was.tilt ?? 0) <= 0.2) post(z - 80, "tilt");

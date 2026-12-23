@@ -40,6 +40,8 @@ export type Rider = {
   frame: number;
   weapon: Weapon | null;
   attack: { kind: AttackKind; side: -1 | 1; tick: number; landed: boolean } | null;
+  /** On ice: how fast the bike is really moving sideways, and how far that is from where it is steered, m/s. */
+  slide: number; slip: number;
   lastHitTick: number;
   lastHitBy: RiderId | null;
   lastBump: number;
@@ -88,6 +90,8 @@ export type Segment = { curve: number; y: number; surface: Surface; props: { kin
   /** Half the width here and how far the middle has shifted, where they differ from the map's; the two arms of a fork. */ half?: number; mid?: number; ways?: [Way, Way];
   /** 0 smooth to 1 broken; lean of the surface, 1 being steep with its right side high; potholes, metres from the middle. */ rough?: number; tilt?: number; holes?: number[];
   /** A barrier along the left edge; or a bridge, with one on each side and a drop beyond. */ rail?: RailKind; deck?: boolean | "truss";
+  /** One side of the road broken up while the other stays good: which one. */ bad?: -1 | 1;
+  /** How far the road is sunk below the ground, between walls; and whether something crosses over it. */ trench?: number; roof?: boolean;
   /** A wall of votive mirrors along the right edge; prayer flags strung across. */ mirrors?: boolean; flags?: boolean; /** Distance from the road centre to deep water on the left. */ lake?: number; /** 1 on open hillside, near 0 where a landmark needs level ground. */ rise?: number; /** The same for ground beyond a landmark, and a low hill to stand it on. */ knoll?: { x: number; h: number; /** Half-width of its level top. */ w: number; near: number } };
 export type ForkWay = { half: number; surface?: Surface; rough?: number; /** Metres ridden for each metre of progress; above 1 is the long way round. */ stretch?: number; name: Words; /** Animals that wander onto it. */ beasts?: string[] };
 export type Fork = { from: number; to: number; left: ForkWay; right: ForkWay };

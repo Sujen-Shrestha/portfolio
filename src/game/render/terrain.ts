@@ -18,8 +18,9 @@ const wave = (i: number, k: number) => Math.sin(i * 0.043 + k * 0.7) * 0.5 + Mat
 const cache = new WeakMap<MapDef, { water: number; sections: Section[] }>();
 
 function build(map: MapDef) {
-  const water = Math.min(...map.segments.map((s) => s.y)) - 1.6 - (map.drop ?? 0), hills = map.hills ?? 1;
-  const sections = map.segments.map((s, i): Section => {
+  const water = Math.min(...map.segments.map((s) => s.y + (s.trench ?? 0))) - 1.6 - (map.drop ?? 0), hills = map.hills ?? 1;
+  const sections = map.segments.map((g, i): Section => {
+    const s = g.trench ? { ...g, y: g.y + g.trench } : g; // the land goes on above a sunken road
     const [l, r] = edges(map, i), EDGE = r + VERGE, WEST = VERGE - l;
     if (s.deck) { // nothing out there but the river
       const down = (side: number, from: number, n: number, far: number): Point[] => Array.from({ length: n }, (_, k) => [side * (from - 0.8 + (k ? 0.2 : 0) + (k > 1 ? ((far - from) * (k - 1)) / (n - 2) : 0)), k ? water : s.y]);

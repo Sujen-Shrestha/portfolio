@@ -1,5 +1,5 @@
 import type { Fork, MapDef, Site } from "../sim/types";
-import { bridge, dress, forkRoad, lay, pit, placeSites, road, shapeLand, w, type Marks } from "./course";
+import { bridge, dress, forkRoad, lay, pit, placeSites, road, shapeLand, standClear, w, type Marks } from "./course";
 
 const PATROLS = [1900, 4300, 7700];
 const LENGTH = 8200, HALF = 7;
@@ -33,6 +33,7 @@ dress(segments, sites, marks, {
   zones: [{ from: 2050, to: 2700, left: WILD, right: WILD, hill: ["sal", "tree", "sal"] }, { from: 4500, to: 6800, left: WILD, right: WILD, hill: ["sal", "sal", "tree", "sal", "elephant", "sal", "deer", "sal"] }],
 });
 placeSites(segments, sites, marks, { tall: "sal", round: "tree", low: "bush" });
+standClear(segments, HALF);
 // A gate across the forest track, and what lives along it.
 const park = (z: number) => segments[z / 5].ways![0];
 segments[1000].props.push({ kind: "parkgate", x: park(5000).x });

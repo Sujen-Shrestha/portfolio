@@ -14,7 +14,7 @@ export const IDLE: Input = { throttle: false, brake: false, steer: 0, attack: nu
 
 export function makeRider(id: RiderId, kind: Rider["kind"], bike: Bike, z: number, x: number): Rider {
   return {
-    id, kind, bike, z, x, y: 0, speed: 0, vx: 0, vy: 0, lean: 0, signal: 0, signalAge: 0, signalHold: 0, braking: 0, mode: "riding", modeTicks: 0, safeTicks: 0,
+    id, kind, bike, z, x, y: 0, speed: 0, vx: 0, vy: 0, lean: 0, slide: 0, slip: 0, signal: 0, signalAge: 0, signalHold: 0, braking: 0, mode: "riding", modeTicks: 0, safeTicks: 0,
     stamina: 100, frame: 100, weapon: null, attack: null, lastHitTick: -9999, lastHitBy: null, lastBump: -9999, fallen: null, starting: 0, cheerTicks: 0, cheerFor: null, target: null, huntTicks: 0, grudges: {}, finishTick: null,
   };
 }

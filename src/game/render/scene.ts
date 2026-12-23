@@ -1,6 +1,8 @@
 import { barriers } from "../sim/police";
 import { overEdge, roadAt, sample } from "../sim/track";
 import { brakeLit, gust, signalLit, TUMBLE } from "../sim/riding";
+import { flashing } from "../sim/traffic";
+import { label } from "./label";
 import { DT, SEG, type RaceState, type Rider } from "../sim/types";
 import { createBackdrop } from "./backdrop";
 import { createEffects } from "./effects";
@@ -8,22 +10,28 @@ import { cameraBack } from "./outro";
 import { createPen, type Painter } from "./pen";
 import { project, type Camera } from "./project";
 import { DRAW, drawEdge, drawLitter, drawStrip, layRoad, type Slice } from "./road";
-import { groundAt, waterLevel } from "./terrain";
+import { edges, groundAt, waterLevel } from "./terrain";
+import { drawTyre, roll, STEP } from "./tyre";
 import { drawWires, type Pole } from "./wires";
 import { createGlow } from "./glow";
 import { signText, type SignWord } from "./signs";
 import { THEMES } from "./themes";
 import type { Language } from "../text";
-import { bikeFrame, drawLandmark, drawSprite, hasSigns, LEAN_STEP, lampHeight, riderFlip, riderFrame, riderTilt, swingOf, vehicleFrame } from "./sprites";
+import { BIG, bikeFrame, drawLandmark, drawSprite, hasSigns, LEAN_STEP, lampHeight, riderFlip, riderFrame, riderTilt, swingOf, vehicleFrame } from "./sprites";
 
 const BEHIND = 4.7; // metres from camera to player
 const NO_MIRROR = new Set(["shop", "sign", "splitboard", "checkpost", "shrine", "gumba", "bus-back", "bus-front", "micro-back", "micro-front", "microbus-back", "microbus-front", "coach-front", "coach-back", "taxi-front", "taxi-back"]);
-const BIG = new Set(["stupa", "barahi", "falls", "museum", "temple", "viewpoint", "swayambhu", "boudha", "pashupati", "buspark", "jhulunge", "truss", "cablecar", "bandipur", "gompa", "caves", "chortens", "walledcity", "tharu", "machan", "parkgate", "fort"]);
 const LIT = new Set(["shop", "cafe", "hotel", "newar", "block", "gumba", "stall", "checkpost"]); // open after dark
 const AFLOAT = new Set(["boat", "barahi"]);
 const SPANS = new Set(["jhulunge", "truss"]); // bridges that leave the road at its own height
 
-type Item = { z: number; x: number; y: number; name: string; flip: boolean; shadow: number; /** Tells one sign from the next. */ seed?: number; say?: string; turn?: number; lamps?: { side: number; brake: number; lean: number; /** Where the indicator sits: out from the middle, and up. */ at?: [number, number] }; swing?: { side: number; power: number; arc: boolean } };
+/** How far left and right of where it stands a thing beside the road is drawn, in metres, given its frame on the sheet. */
+export function REACHES(kind: string, x: number, f: number[]): [number, number] {
+  const k = BIG.has(kind) ? 1.5 : 1, a = (-f[4] / f[6]) * k, b = ((f[2] - f[4]) / f[6]) * k;
+  return x < 0 && !NO_MIRROR.has(kind) ? [-b, -a] : [a, b];
+}
+
+type Item = { flash?: number; /** How far round the back wheel is, and how blurred. */ wheel?: [number, number]; z: number; x: number; y: number; name: string; flip: boolean; shadow: number; /** Tells one sign from the next. */ seed?: number; say?: string; turn?: number; lamps?: { side: number; brake: number; lean: number; /** Where the indicator sits: out from the middle, and up. */ at?: [number, number] }; swing?: { side: number; power: number; arc: boolean } };
 
 export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: boolean; painter?: Painter }) {
   const { pen: c, painter } = createPen(canvas, opts.painter);
@@ -33,6 +41,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
   let W = 800, H = 600, camX = 0, camY: number | null = null, rush = 0, tilt = 0, last = 0;
   let yaws: Float32Array | null = null, yawMap = "";
   const seen = new Map<string, { x: number; y: number }>();
+  const spun = new Map<string, number>(); // how far round each back wheel is
   let vignette: HTMLCanvasElement | null = null;
   const bank = Object.assign(document.createElement("canvas"), { width: 2, height: 128 }); // fog lying on the fields, thicker toward the ground
   let banked = "";
@@ -97,28 +106,44 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
     }
 
     const road = layRoad(state.map, cam, W, H);
-    const placeAll = (n: number) => { items[n]?.sort((a, b) => b.z - a.z).forEach((it) => place(it, road, n, cam)); };
+    const EARLY = 48; // strips within which it matters which goes first
+    /** Down the bank or on the water: the road in front must cover it. */
+    const sunk = (it: Item, n: number) => { const i = road[n].i; return n < EARLY && it.x < edges(state.map, i)[0] - 1 && !SPANS.has(it.name) && (AFLOAT.has(it.name) || groundAt(state.map, i, it.x) < state.map.segments[i].y - 0.4); };
+    const placeAll = (n: number, low: boolean) => { items[n]?.forEach((it) => { if (sunk(it, n) === low) place(it, road, n, cam); }); };
     /** Everything standing on one strip, then its edges, then any fog lying on it. */
     const finish = (n: number) => {
       drawLitter(c, state.map, road, n);
-      placeAll(n);
+      placeAll(n, false);
       drawEdge(c, state.map, road, n, now, W);
+      const seg = state.map.segments[road[n].i];
+      if (seg.roof && n < 60) {
+        const s = road[n], m = seg.mid ?? 0;
+        if (road[n].i % 2) for (const side of [-1, 1]) glow.pool(s.sx + (m + side * 5) * s.scale, s.sy - 3.4 * s.scale, 2.6 * s.scale, 1.5 * s.scale, "warm", 0.4);
+        if (!state.map.segments[road[n].i - 1]?.roof && s.scale > 4) { // the name over the way in
+          const l = label(language === "ne" ? "कलंकी अन्डरपास" : "Kalanki Underpass", "#ffffff"), size = 1.15 * s.scale;
+          c.fillStyle = "#1d6b46"; c.fillRect(s.sx + m * s.scale - l.w * size * 0.54, s.sy - 6.85 * s.scale, l.w * size * 1.08, 1.45 * s.scale);
+          c.drawImage(l.cv, s.sx + m * s.scale - (l.w * size) / 2, s.sy - 6.1 * s.scale - (l.h * size) / 2, l.w * size, l.h * size);
+        }
+      }
       if (!theme.drift || n < 3 || n > 60 || road[n].i % 2) return;
       const s = road[n], i = s.i, x = Math.sin(i * 1.7) * 15 + Math.sin((opts.reducedMotion ? 0 : now * 0.16) + i) * 5;
       glow.fog(s.sx + x * s.scale, s.sy - 2.2 * s.scale, 26 * s.scale, 6 * s.scale, [240, 236, 220], 0.85 * theme.drift * Math.min(1, (n - 2) / 5) * (0.6 + 0.4 * Math.sin(i * 0.9)));
     };
     playerX = me.x;
+    if (state.phase !== "countdown") for (const r of state.riders) if (r.mode === "riding" || r.mode === "finished") spun.set(r.id, ((spun.get(r.id) ?? 0) + roll(r.speed) * dt) % (STEP * 4));
     const items = collect(state, ahead, road[0]?.i ?? 0, alpha);
     poles[0] = poles[1] = null;
+    const under0 = state.map.segments[road[0]?.i ?? 0];
     seen.clear();
+    for (const l of items) l?.sort((a, b) => b.z - a.z);
     for (let n = road.length - 2; n >= 0; n--) {
-      drawStrip(c, state.map, road, n, now, W, H);
+      drawStrip(c, state.map, road, n, now, W, H, items[n] && (() => placeAll(n, true)));
       // Two strips late, so the road just in front never slices through wheels.
       if (n + 2 < road.length - 1) finish(n + 2);
     }
     finish(1);
     finish(0);
-    for (const q of poles) if (q) { // on to the pole already behind us
+    for (const q of poles) if (q && q.i - road[0].i < 12 && !under0?.trench) { // on to the pole already behind us
       const k = (cam.focal * H) / 0.7;
       drawWires(c, q, { x: W / 2 + (q.at - cam.x) * k, y: horizon + (cam.y - roadY) * k, k });
     }
@@ -159,7 +184,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
       const n = Math.floor(v.z / SEG) - first;
       if (n < -3 || n > DRAW + 3) continue;
       const road = v.kind === "pedestrian" ? roadAt(state.map, v.z, v.x) : null, inner = road ? Math.abs(v.x) - Math.abs(v.x - road.x) + road.half : 0; // where the kerb is on their side
-      add(null, { z: ahead(v.z, v.speed) - v.l / 2, x: v.x, y: v.y ?? 0, name: vehicleFrame(v, state.tick, inner, state.map.animals), flip: false, shadow: v.w * 0.62, seed: v.id, lamps: v.kind !== "rock" && v.aim !== undefined && Math.floor(state.tick / 16) % 2 === 0 ? { side: Math.sign(v.aim - v.x), brake: 0, lean: 0, at: [v.w * 0.42, 0.85] } : undefined });
+      add(null, { z: ahead(v.z, v.speed) - v.l / 2, x: v.x, y: v.y ?? 0, name: vehicleFrame(v, state.tick, inner, state.map.animals), flip: false, shadow: v.w * 0.62, seed: v.id, flash: state.tick % 16 < 9 && flashing(state, v) ? (v.kind === "tempo" ? 0 : v.w * 0.36) : undefined, lamps: v.kind !== "rock" && v.aim !== undefined && Math.floor(state.tick / 16) % 2 === 0 ? { side: Math.sign(v.aim - v.x), brake: 0, lean: 0, at: [v.w * 0.42, 0.85] } : undefined });
     }
     for (const r of state.riders) {
       if (r.fallen && !r.starting) add(r.id + ":bike", { z: ahead(r.fallen.z, r.fallen.speed), x: r.fallen.x, y: r.fallen.y, name: bikeFrame(r), flip: false, shadow: 0.9 });
@@ -167,7 +192,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
       // Blink while protected after remounting.
       if (r.safeTicks > 0 && Math.floor(state.tick / 5) % 2 && !opts.reducedMotion) continue;
       const now = between(r, alpha);
-      add(r.id, { z: ahead(r.z, r.speed), x: now.x, y: now.y, name: riderFrame(r, state.tick), flip: r.mode === "crashed" && r.modeTicks >= TUMBLE ? false : riderFlip(r), shadow: 0.5, swing: swingOf(r), turn: riderTilt(r, state.tick), lamps: r.mode === "riding" ? { side: signalLit(r) ? r.signal : 0, brake: brakeLit(r) ? lampHeight(r) : 0, lean: r.lean } : undefined });
+      add(r.id, { z: ahead(r.z, r.speed), x: now.x, y: now.y, name: riderFrame(r, state.tick), flip: r.mode === "crashed" && r.modeTicks >= TUMBLE ? false : riderFlip(r), shadow: 0.5, swing: swingOf(r), wheel: !opts.reducedMotion && (r.mode === "riding" || r.mode === "finished") ? [spun.get(r.id) ?? 0, Math.min(1, r.speed / 40)] : undefined, turn: riderTilt(r, state.tick) + (r.mode === "riding" ? Math.max(-0.3, Math.min(0.3, r.slip * 0.055)) : 0), lamps: r.mode === "riding" ? { side: signalLit(r) ? r.signal : 0, brake: brakeLit(r) ? lampHeight(r) : 0, lean: r.lean } : undefined });
     }
     const b = state.roadblock;
     if (b) for (const x of barriers(b.gapX, roadAt(state.map, b.z, 0).half).xs) add(null, { z: b.z, x, y: 0, name: "barrier", flip: false, shadow: 0.7 });
@@ -212,7 +237,12 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
     if (THEMES[map!.theme].night && it.id && it.lamps) glow.pool(q.sx, q.sy - 4.5 * q.scale * (it.id === "player" ? 0.32 : 0.12), (it.id === "player" ? 4.6 : 1.7) * q.scale, (it.id === "player" ? 1.25 : 0.4) * q.scale, "white", it.id === "player" ? 0.42 : 0.3);
     if (BIG.has(it.name)) drawLandmark(c, it.name, q.sx, q.sy + (it.name === "barahi" || SPANS.has(it.name) ? 0 : 0.9 * q.scale), q.scale * 1.5, Math.min(1, n / 110), { foot, air }, wordsOn(it));
     else drawSprite(c, it.name, q.sx, q.sy - it.y * q.scale, q.scale, it.flip, it.turn, wordsOn(it));
+    if (it.wheel) drawTyre(c, it.name, q.sx, q.sy - it.y * q.scale, q.scale, it.flip, it.turn ?? 0, it.wheel[0], it.wheel[1], !!THEMES[map!.theme].night);
     if (THEMES[map!.theme].night) shine(it, q);
+    if (it.flash !== undefined) { // full beam, flicked at whoever is in the way
+      const r = Math.max(H * 0.012, 0.6 * q.scale);
+      for (const s of [-1, 1]) { glow.pool(q.sx + s * it.flash * q.scale, q.sy - 0.95 * q.scale, r * 2, r * 1.2, "white", 0.8); glow.lamp("flash", q.sx + s * it.flash * q.scale, q.sy - 0.95 * q.scale, r, 0); }
+    }
     if (it.lamps) { // the winking indicator and the brake light, swung with the bike
       const a = it.lamps.lean * 2 * LEAN_STEP;
       const lamp = (kind: "brake" | "turn", lx: number, ly: number, r: number, wide = 1) => glow.lamp(kind, q.sx + (lx * Math.cos(a) + ly * Math.sin(a)) * q.scale, q.sy - (it.y + ly * Math.cos(a) - lx * Math.sin(a)) * q.scale, r, a, wide);
@@ -238,7 +268,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
     if (k < 3.5 && it.name !== "pole") return;
     if (k < 2) return;
     if (it.name === "pole") { glow.pool(q.sx - side * 1.7 * k, q.sy - 8.1 * k, 1.5 * k, 1.5 * k, "warm", 0.95); glow.pool(q.sx - side * 2.6 * k, q.sy + 0.1 * k, 5.2 * k, 1.1 * k, "warm", 0.4); }
-    else if (it.name.endsWith("-front")) for (const s of [-1, 1]) { glow.pool(q.sx + s * 0.8 * k, q.sy - 0.95 * k, 0.95 * k, 0.95 * k, "white", 0.95); glow.pool(q.sx + s * 0.7 * k, q.sy + 0.35 * k, 2.2 * k, 0.4 * k, "white", 0.3); }
+    else if (it.name.endsWith("-front")) for (const s of it.name === "tempo-front" ? [0] : [-1, 1]) { glow.pool(q.sx + s * 0.8 * k, q.sy - 0.95 * k, 0.95 * k, 0.95 * k, "white", 0.95); glow.pool(q.sx + s * 0.7 * k, q.sy + 0.35 * k, 2.2 * k, 0.4 * k, "white", 0.3); }
     else if (it.name.endsWith("-back")) for (const s of [-1, 1]) glow.pool(q.sx + s * 0.85 * k, q.sy - 0.95 * k, 0.6 * k, 0.6 * k, "red", 0.75);
     else if (LIT.has(it.name)) { glow.pool(q.sx, q.sy - 1.5 * k, 3 * k, 2 * k, "warm", 0.34); glow.pool(q.sx - Math.sign(it.x) * 1.6 * k, q.sy + 0.1 * k, 3.2 * k, 0.55 * k, "warm", 0.26); }
     else if (BIG.has(it.name)) glow.pool(q.sx, q.sy - 5 * k, 17 * k, 11 * k, "warm", 0.3);

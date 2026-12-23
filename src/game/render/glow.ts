@@ -2,7 +2,7 @@ import type { Pen } from "./pen";
 
 /** Soft light and fog, painted from a few small pictures made once: cheap enough for a street full of lamps. */
 const TINTS = { warm: "255,190,96", white: "255,236,196", red: "255,40,30" } as const;
-const LAMPS = { brake: ["#fff0e6", "#ff2418", "rgba(255,20,20,0)"], turn: ["#fff3c4", "#ffae1f", "rgba(255,140,20,0)"] } as const;
+const LAMPS = { brake: ["#fff0e6", "#ff2418", "rgba(255,20,20,0)"], flash: ["#ffffff", "#fff6cf", "rgba(255,240,190,0)"], turn: ["#fff3c4", "#ffae1f", "rgba(255,140,20,0)"] } as const;
 export function createGlow(c: Pen) {
   const blobs = new Map<string, HTMLCanvasElement>();
   const blob = (rgb: string, core: number) => {

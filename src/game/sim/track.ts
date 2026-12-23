@@ -18,6 +18,8 @@ export function sample(map: MapDef, z: number) {
 }
 
 export type Road = { x: number; half: number; surface: Surface; rough: number; tilt: number; stretch: number };
+/** The bad side of a half-mended road. */
+const BROKEN = { surface: "gravel" as const, rough: 0.8 };
 /** The road under someone at x: where a fork divides it, the arm on their side. */
 export function roadAt(map: MapDef, z: number, x: number): Road {
   const segs = map.segments, f = Math.max(0, Math.min(segs.length - 2, z / SEG)), i = Math.floor(f), t = f - i, a = segs[i], b = segs[i + 1], base = halfOf(map);
@@ -25,7 +27,7 @@ export function roadAt(map: MapDef, z: number, x: number): Road {
     const k = x < 0 ? 0 : 1, p = a.ways[k], q = b.ways?.[k] ?? p;
     return { x: lerp(p.x, q.x, t), half: lerp(p.half, q.half, t), surface: p.surface, rough: p.rough ?? 0, tilt: 0, stretch: p.stretch ?? 1 };
   }
-  return { x: lerp(a.mid ?? 0, b.mid ?? a.mid ?? 0, t), half: lerp(a.half ?? base, b.half ?? base, t), surface: a.surface, rough: a.rough ?? 0, tilt: lerp(a.tilt ?? 0, b.tilt ?? 0, t), stretch: 1 };
+  return { x: lerp(a.mid ?? 0, b.mid ?? a.mid ?? 0, t), half: lerp(a.half ?? base, b.half ?? base, t), ...(a.bad && (x - (a.mid ?? 0)) * a.bad > 0 ? BROKEN : { surface: a.surface, rough: a.rough ?? 0 }), tilt: lerp(a.tilt ?? 0, b.tilt ?? 0, t), stretch: 1 };
 }
 /** Whether someone is past the edge of the world: in the lake, down the cliff, or off a bridge. */
 export function overEdge(map: MapDef, z: number, x: number): boolean {
