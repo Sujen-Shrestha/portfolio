@@ -1,0 +1,140 @@
+import { sample } from "../sim/track";
+import { DT, SEG, type RaceState } from "../sim/types";
+import { createBackdrop } from "./backdrop";
+import { createEffects } from "./effects";
+import { project, type Camera } from "./project";
+import { DRAW, drawStrip, layRoad, type Slice } from "./road";
+import { drawSprite, riderFlip, riderFrame, vehicleFrame } from "./sprites";
+
+const BEHIND = 4.7; // metres from camera to player
+const NO_MIRROR = new Set(["shop", "sign"]);
+
+type Item = { z: number; x: number; y: number; name: string; flip: boolean; shadow: number };
+
+export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: boolean }) {
+  const c = canvas.getContext("2d", { alpha: false })!;
+  const backdrop = createBackdrop();
+  const fx = createEffects(opts.reducedMotion);
+  let W = 800, H = 600, camX = 0, camY: number | null = null, rush = 0, tilt = 0, last = 0;
+  let yaws: Float32Array | null = null, yawMap = "";
+  const seen = new Map<string, { x: number; y: number }>();
+  let vignette: CanvasGradient | null = null;
+
+  const headingAt = (state: RaceState, z: number) => {
+    if (!yaws || yawMap !== state.map.id) {
+      yawMap = state.map.id;
+      yaws = new Float32Array(state.map.segments.length + 1);
+      state.map.segments.forEach((s, i) => { yaws![i + 1] = yaws![i] + s.curve * SEG; });
+    }
+    const i = Math.min(yaws.length - 2, Math.max(0, Math.floor(z / SEG)));
+    return yaws[i] + (yaws[i + 1] - yaws[i]) * (z / SEG - i);
+  };
+
+  function draw(state: RaceState, alpha: number) {
+    if (state.tick < fx.holdUntil) return; // hit-stop
+    const now = performance.now() / 1000, dt = Math.min(0.05, last ? now - last : 0.016);
+    last = now;
+    const ahead = (z: number, speed: number) => z - (state.phase === "countdown" ? 0 : speed * DT * (1 - alpha));
+    const p = state.riders[0], pz = ahead(p.z, p.speed), pace = p.speed / p.bike.topSpeed;
+
+    camX += (p.x * 0.82 - camX) * Math.min(1, dt * 9);
+    const roadY = sample(state.map, pz).y;
+    camY = camY === null || Math.abs(roadY - camY) > 20 ? roadY : camY + (roadY + p.y * 0.5 - camY) * Math.min(1, dt * 14);
+    const want = p.speed > 0.8 * p.bike.topSpeed && p.mode === "riding" ? Math.min(1, (pace - 0.8) * 4) : 0;
+    rush += (want - rush) * Math.min(1, dt * 4);
+    tilt += ((opts.reducedMotion ? 0 : -p.lean * 0.028 * Math.min(1, pace * 1.5)) - tilt) * Math.min(1, dt * 6);
+    const slope = sample(state.map, pz + 12).slope;
+    const cam: Camera = { x: camX, y: camY + 2.15, z: pz - BEHIND - pace * 0.7, focal: 0.8 - 0.14 * Math.min(1, pace), horizon: 0.4 + slope * 0.35 };
+
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.save();
+    const [ox, oy] = fx.offset(now);
+    c.translate(W / 2 + ox * H, H / 2 + oy * H);
+    const zoom = 1 + Math.abs(tilt) * 1.1 + (ox || oy ? 0.03 : 0);
+    c.rotate(tilt);
+    c.scale(zoom, zoom);
+    c.translate(-W / 2, -H / 2);
+
+    const horizon = cam.horizon * H;
+    backdrop.draw(c, W, H, horizon, headingAt(state, pz), now);
+    c.fillStyle = "#4c8a4e";
+    c.fillRect(-W * 0.1, horizon, W * 1.2, H);
+
+    const road = layRoad(state.map, cam, W, H);
+    const placeAll = (n: number) => { items[n]?.sort((a, b) => b.z - a.z).forEach((it) => place(it, road, n, cam)); };
+    const items = collect(state, ahead, road[0]?.i ?? 0);
+    seen.clear();
+    for (let n = road.length - 2; n >= 0; n--) {
+      drawStrip(c, road[n], road[n + 1], n, W, H);
+      // Two strips late, so the road just in front never slices through wheels.
+      if (n + 2 < road.length - 1) placeAll(n + 2);
+    }
+    placeAll(1);
+    placeAll(0);
+
+    if (p.mode === "riding" && Math.abs(p.x) > 5 && p.speed > 5 && state.tick % 4 === 0) { const s = seen.get("player"); if (s) fx.dust(s.x, s.y); }
+    c.restore();
+    if (vignette) { c.fillStyle = vignette; c.fillRect(0, 0, W, H); }
+    fx.draw(c, W, H, dt, rush, now);
+  }
+
+  function collect(state: RaceState, ahead: (z: number, v: number) => number, first: number): (Item[] | undefined)[] {
+    const out: (Item[] | undefined)[] = [];
+    const add = (id: string | null, it: Item) => {
+      const n = Math.floor(it.z / SEG) - first;
+      if (n < 0 || n >= DRAW) return;
+      (out[n] ??= []).push(id ? Object.assign(it, { id }) : it);
+    };
+    for (let n = 0; n < DRAW; n++) {
+      const i = first + n;
+      for (const pr of state.map.segments[i]?.props ?? []) add(null, { z: i * SEG + 1, x: pr.x, y: 0, name: pr.kind, flip: pr.x < 0 && !NO_MIRROR.has(pr.kind), shadow: 1.2 });
+    }
+    add(null, { z: state.map.length, x: 0, y: 0, name: "gate", flip: false, shadow: 0 });
+    for (const v of state.vehicles) add(null, { z: ahead(v.z, v.speed) - v.l / 2, x: v.x, y: 0, name: vehicleFrame(v, state.tick), flip: false, shadow: v.w * 0.62 });
+    for (const r of state.riders) {
+      // Blink while protected after remounting.
+      if (r.safeTicks > 0 && Math.floor(state.tick / 5) % 2 && !opts.reducedMotion) continue;
+      add(r.id, { z: ahead(r.z, r.speed), x: r.x, y: r.y, name: riderFrame(r, state.tick), flip: riderFlip(r), shadow: 0.5 });
+    }
+    const b = state.roadblock;
+    if (b) for (let x = -6.2; x <= 6.3; x += 1.55) if (Math.abs(x - b.gapX) > 1.9) add(null, { z: b.z, x, y: 0, name: "barrier", flip: false, shadow: 0.7 });
+    return out;
+  }
+
+  function place(it: Item & { id?: string }, road: Slice[], n: number, cam: Camera) {
+    const a = road[n], b = road[n + 1];
+    const t = it.z / SEG - a.i;
+    const y = segs[a.i].y + (segs[b.i].y - segs[a.i].y) * t;
+    const q = project(cam, a.bend + (b.bend - a.bend) * t + it.x, y, it.z, W, H);
+    if (!q || q.sx < -W || q.sx > W * 2) return;
+    // Fade out whatever slips behind the camera instead of filling the screen with it.
+    const d = it.z - cam.z, solid = it.id === "player" ? 1 : Math.min(1, (d - 1.6) / 1.2);
+    if (solid <= 0) return;
+    c.globalAlpha = solid;
+    if (it.shadow) {
+      c.fillStyle = "rgba(26,12,44,.38)";
+      c.beginPath();
+      c.ellipse(q.sx, q.sy, it.shadow * q.scale, it.shadow * q.scale * 0.2, 0, 0, 7);
+      c.fill();
+    }
+    drawSprite(c, it.name, q.sx, q.sy - it.y * q.scale, q.scale, it.flip);
+    c.globalAlpha = 1;
+    if (it.id) seen.set(it.id, { x: q.sx / W, y: q.sy / H });
+  }
+  let segs: RaceState["map"]["segments"] = [];
+
+  return {
+    draw(state: RaceState, alpha: number) { segs = state.map.segments; draw(state, alpha); },
+    /** Call after every simulation step so no event is missed. */
+    notice(state: RaceState) { if (state.events.length) fx.notice(state, (id) => seen.get(id) ?? null); },
+    resize(w: number, h: number, dpr: number) {
+      W = canvas.width = Math.max(1, Math.round(w * dpr));
+      H = canvas.height = Math.max(1, Math.round(h * dpr));
+      vignette = c.createRadialGradient(W / 2, H * 0.5, H * 0.35, W / 2, H * 0.5, Math.max(W, H) * 0.75);
+      vignette.addColorStop(0, "rgba(40,10,70,0)");
+      vignette.addColorStop(1, "rgba(30,8,60,.55)");
+    },
+    dispose() { canvas.width = canvas.height = 1; },
+  };
+}
+export type Scene = ReturnType<typeof createScene>;

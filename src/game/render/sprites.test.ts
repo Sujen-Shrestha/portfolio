@@ -1,7 +1,6 @@
 import { readFileSync, statSync } from "node:fs";
 import { expect, test } from "vitest";
 import atlas from "../assets/atlas.json";
-import { RIVALS } from "../data/rivals";
 import { POKHARA } from "../data/pokhara";
 import { BIKES } from "../data/bikes";
 import { createRace } from "../sim/race";
