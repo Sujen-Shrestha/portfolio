@@ -14,7 +14,36 @@ export const setSheet = (img: CanvasImageSource) => { sheet = img; };
 /** The chosen map's own scenery, swapped with each change of map. */
 let place: { frames: Record<string, Frame>; img: CanvasImageSource } | null = null;
 export const setPlaceSheet = (frames: unknown, img: CanvasImageSource) => { place = { frames: frames as Record<string, Frame>, img }; };
-const find = (name: string) => (place?.frames[name] ? { f: place.frames[name], img: place.img } : ATLAS[name] && sheet ? { f: ATLAS[name], img: sheet } : null);
+/** After dark every sheet is redrawn dimmed, but for what gives its own light: windows, lamps, brass. */
+let night: string | null = null;
+const dimmed = new Map<CanvasImageSource, HTMLCanvasElement>();
+const blank = (w: number, h: number) => Object.assign(document.createElement("canvas"), { width: w, height: h });
+export function setNight(color: string | null) {
+  if (color !== night) dimmed.clear();
+  night = color;
+  if (color) for (const img of [sheet, place?.img]) if (img) shown(img);
+}
+function shown(img: CanvasImageSource): CanvasImageSource {
+  if (!night) return img;
+  let cv = dimmed.get(img);
+  if (cv) return cv;
+  const { width, height } = img as HTMLImageElement;
+  const work = blank(width, height), c = work.getContext("2d", { willReadFrequently: true })!;
+  c.drawImage(img, 0, 0);
+  const data = c.getImageData(0, 0, width, height), d = data.data, n = parseInt(night.slice(1), 16), [kr, kg, kb] = [n >> 16, (n >> 8) & 255, n & 255].map((v) => v / 255);
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    if ((r > 215 && g > 135 && b < 190 && r - b > 75 && g > b) || (r > 244 && g < 70 && b < 70)) continue;
+    d[i] = r * kr; d[i + 1] = g * kg; d[i + 2] = b * kb;
+  }
+  c.putImageData(data, 0, 0);
+  // Copied to a canvas never read back, so it stays on the graphics card.
+  cv = blank(width, height);
+  cv.getContext("2d")!.drawImage(work, 0, 0);
+  dimmed.set(img, cv);
+  return cv;
+}
+const find = (name: string) => (place?.frames[name] ? { f: place.frames[name], img: shown(place.img) } : ATLAS[name] && sheet ? { f: ATLAS[name], img: shown(sheet) } : null);
 
 export function lookOf(id: string): string {
   if (id === "player") return "player";
@@ -70,7 +99,8 @@ export function swingOf(r: Rider): { side: number; power: number; arc: boolean }
 }
 
 export function vehicleFrame(v: Vehicle, tick: number, half = 5, animals = ["cow"]): string {
-  if (v.kind === "cow") return animals[v.id % animals.length];
+  if (v.kind === "rock") return "boulder";
+  if (v.kind === "cow") return v.look ?? animals[v.id % animals.length];
   if (v.kind === "pedestrian") return `pedestrian-${v.id % 3}${Math.floor(tick / 12) % 2 && Math.abs(v.x) > half + 1.2 ? "-jump" : ""}`;
   return `${v.kind}-${v.speed < 0 ? "front" : "back"}`;
 }

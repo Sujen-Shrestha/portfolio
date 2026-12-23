@@ -1,11 +1,12 @@
 import { RULES } from "../data/difficulty";
 import { crash } from "./riding";
 import { next } from "./rng";
-import { DT, halfOf, type RaceState, type Rider, type Vehicle, type VehicleKind } from "./types";
+import { forkNear, OPENS, roadAt } from "./track";
+import { DT, halfOf, type Fork, type MapDef, type RaceState, type Rider, type Vehicle, type VehicleKind } from "./types";
 
 const SIZE: Record<VehicleKind, { w: number; l: number }> = {
   microbus: { w: 2, l: 4.8 }, micro: { w: 1.9, l: 5.2 }, bus: { w: 2.5, l: 9.5 }, coach: { w: 2.5, l: 10.5 }, jeep: { w: 1.9, l: 4.2 }, truck: { w: 2.4, l: 7 }, tempo: { w: 1.5, l: 3 }, taxi: { w: 1.7, l: 3.8 },
-  tractor: { w: 1.9, l: 4 }, cow: { w: 1.1, l: 2.2 }, pedestrian: { w: 0.6, l: 0.6 },
+  tractor: { w: 1.9, l: 4 }, cow: { w: 1.1, l: 2.2 }, pedestrian: { w: 0.6, l: 0.6 }, rock: { w: 1.9, l: 1.9 },
 };
 const MIX: VehicleKind[] = ["micro", "taxi", "truck", "bus", "tempo", "microbus", "coach", "taxi", "jeep", "micro", "tractor", "bus", "truck"];
 const LANES = [0.25, 0.72], SINGLE = 0.54; // lane centres, as fractions of half the road
@@ -17,35 +18,105 @@ const CLEAR = 85; // metres around the player where nothing may appear
 export function placeTraffic(state: RaceState) {
   const end = state.map.length + 300;
   let id = 1;
-  const add = (kind: VehicleKind, z: number, x: number, speed: number) => state.vehicles.push({ id: id++, kind, z, x, speed, ...SIZE[kind], from: undefined, aim: undefined, turn: undefined, wait: undefined });
+  const add = (kind: VehicleKind, z: number, x: number, speed: number) => { const v: Vehicle = { id: id++, kind, z, x, speed, ...SIZE[kind], from: undefined, aim: undefined, turn: undefined, wait: undefined, way: undefined, lane: undefined, y: undefined, look: undefined }; state.vehicles.push(v); return v; };
   const half = halfOf(state.map), { mix, gap, cows } = state.map.traffic ?? { mix: MIX, gap: 1, cows: 1 }, spread = RULES[state.level].spread * gap, herd = RULES[state.level].spread / cows;
   // Two lanes each way on a highway, one on a city street.
-  const lane = () => (half >= 6 ? half * LANES[next(state) < 0.5 ? 0 : 1] : half * SINGLE);
+  const share = () => (half >= 6 ? LANES[next(state) < 0.5 ? 0 : 1] : SINGLE);
+  const drive = (z: number, dir: number) => {
+    const kind = pick(), at = dir * share(), v = add(kind, z, 0, -13 * dir), f = forkNear(state.map, z);
+    if (f) { v.lane = at; v.way = wayOf(f, v); }
+    v.x = f ? along(state.map, f, z, at, v.way!) : roadAt(state.map, z, at).half * at;
+  };
   const pick = () => mix[Math.floor(next(state) * mix.length)];
   // Traffic keeps left, so the right-hand lane is oncoming.
-  for (let z = 190; z < end; z += spread * (130 + next(state) * 120)) add(pick(), z, -lane(), 13);
-  for (let z = 260; z < end; z += spread * (150 + next(state) * 140)) add(pick(), z, lane(), -13);
-  for (let z = 700; z < end; z += herd * (500 + next(state) * 500)) add("cow", z, next(state) < 0.5 ? 0 : half - 0.4, 0);
-  for (let z = 150; z < end; z += 90 + next(state) * 160) add("pedestrian", z, (next(state) < 0.5 ? -1 : 1) * (half + next(state)), 0);
+  for (let z = 190; z < end; z += spread * (130 + next(state) * 120)) drive(z, -1);
+  for (let z = 260; z < end; z += spread * (150 + next(state) * 140)) drive(z, 1);
+  for (let z = 700; z < end; z += herd * (500 + next(state) * 500)) { const mid = next(state) < 0.5, road = roadAt(state.map, z, 1); add("cow", z, road.x + (mid ? 0 : road.half - 0.4), 0); }
+  for (let z = 150; z < end; z += 90 + next(state) * 160) { const side = next(state) < 0.5 ? -1 : 1, road = roadAt(state.map, z, side); add("pedestrian", z, road.x + side * (road.half + next(state) * (state.map.segments[Math.floor(z / 5)]?.deck ? 0.3 : 1)), 0); }
+  // The wild ones keep to the forest way.
+  for (const f of state.map.forks ?? []) for (const side of [-1, 1]) {
+    const { beasts } = side < 0 ? f.left : f.right;
+    if (beasts) for (let z = f.from + 190, k = 0; z < f.to - 120; z += herd * cows * (130 + next(state) * 110), k++) { const road = roadAt(state.map, z, side), v = add("cow", z, road.x + (next(state) * 2 - 1) * (road.half - 1), 0); v.look = beasts[k % beasts.length]; if (v.look === "elephant") Object.assign(v, { w: 1.8, l: 3 }); }
+  }
 }
 
 export function stepTraffic(state: RaceState) {
   const end = state.map.length + 300;
-  const pz = state.riders[0].z;
+  const pz = state.riders[0].z, fallen = state.vehicles.some((v) => v.kind === "rock");
+  comeDown(state);
   for (const v of state.vehicles) {
     if (v.kind === "pedestrian") { dodge(state, v); continue; }
-    if (inTheWay(state, v)) continue;
-    if (v.speed) changeLane(state, v);
+    if (v.kind === "rock") { roll(v); continue; }
+    if (inTheWay(state, v, fallen)) continue;
+    const was = v.z;
+    if (v.speed && v.lane === undefined) changeLane(state, v);
     v.z += v.speed * DT;
+    if (v.speed) follow(state.map, v, was);
+    if (v.speed > 0 && fallen) squeeze(state, v);
     if (v.speed > 0 && v.z > end && Math.abs(pz) > CLEAR) v.z = 0;
     else if (v.speed < 0 && v.z < 0 && Math.abs(end - pz) > CLEAR) v.z = end;
   }
 }
 
+/** Big vehicles take the wider way; now and then a small one tries the other. */
+const wayOf = (f: Fork, v: Vehicle): -1 | 1 => { const wide = f.left.half > f.right.half ? -1 : 1; return v.w < 2.2 && v.id % 3 === 0 ? (-wide as -1 | 1) : wide; };
+/** Where a driver holding this place across the road belongs, before, on and after a fork. */
+function along(map: MapDef, f: Fork, z: number, lane: number, way: -1 | 1) {
+  const { half } = way < 0 ? f.left : f.right, mine = half >= 6 ? lane : Math.sign(lane) * SINGLE;
+  if (z >= f.from && z < f.to) { const r = roadAt(map, z, way); return r.x + mine * r.half; }
+  const t = Math.min(1, (z < f.from ? f.from - z : z - f.to) / OPENS), k = t * t * (3 - 2 * t);
+  return (way + mine) * half * (1 - k) + lane * halfOf(map) * k;
+}
+/** Keep to the lane as the road widens, narrows and divides. */
+function follow(map: MapDef, v: Vehicle, was: number) {
+  const f = map.forks && forkNear(map, v.z);
+  if (f) {
+    if (v.lane === undefined) { v.lane = v.x / halfOf(map); v.way = wayOf(f, v); v.aim = v.from = v.turn = undefined; }
+    v.x = along(map, f, v.z, v.lane, v.way!);
+    return;
+  }
+  if (v.lane !== undefined) v.lane = v.way = undefined;
+  const a = map.segments[Math.max(0, Math.floor(was / 5))]?.half, b = map.segments[Math.max(0, Math.floor(v.z / 5))]?.half;
+  if (a === undefined && b === undefined) return;
+  const k = roadAt(map, v.z, v.x).half / roadAt(map, was, v.x).half;
+  v.x *= k;
+  if (v.aim !== undefined) { v.aim *= k; v.from! *= k; }
+}
+
+const NEAR = 230, ROLL = 75; // metres ahead of the player at which a slide starts, and ticks each rock takes to come down
+/** The hillside gives way ahead of the player, and buries all but the left of the road. */
+function comeDown(state: RaceState) {
+  const p = state.riders[0], z = state.slides[0];
+  if (z === undefined || p.z < z - NEAR) return;
+  state.slides = state.slides.slice(1);
+  if (p.z > z - 90) return; // too close to be fair
+  const { half } = roadAt(state.map, z, 0), last = Math.max(...state.vehicles.map((v) => v.id), 0);
+  for (let i = 0; i < 9; i++) {
+    const w = 1.5 + next(state) * 0.8, aim = -half + 3.4 + w / 2 + (i / 8) * (half * 2 - 3.6);
+    state.vehicles.push({ id: last + 1 + i, kind: "rock", z: z + (next(state) - 0.5) * 30, x: half + 16, speed: 0, w, l: w, from: half + 12 + next(state) * 6, aim, turn: -Math.floor(next(state) * 70), wait: undefined, way: undefined, lane: undefined, y: 15, look: undefined });
+  }
+  state.events.push({ type: "slide", rider: p.id });
+}
+function roll(v: Vehicle) {
+  if (v.aim === undefined) return;
+  const t = Math.max(0, ++v.turn!) / ROLL;
+  v.x = v.from! + (v.aim - v.from!) * t;
+  v.y = 15 * (1 - t) * Math.abs(Math.cos(t * 7)); // bounding down the slope
+  if (t >= 1) { v.x = v.aim; v.y = 0; v.aim = v.from = v.turn = undefined; }
+}
+/** Drivers on our side edge past fallen rock along the left. */
+function squeeze(state: RaceState, v: Vehicle) {
+  if (!state.vehicles.some((r) => r.kind === "rock" && r.z > v.z - 10 && r.z < v.z + 80)) return;
+  v.aim = v.from = v.turn = undefined;
+  v.wait = 200;
+  const x = -roadAt(state.map, v.z, v.x).half + 0.35 + v.w / 2;
+  v.x += Math.max(-1.6 * DT, Math.min(1.6 * DT, x - v.x));
+}
+
 /** Drivers wander between the lanes on their own side; where there is only one, they pull out to the middle for a while. */
 function changeLane(state: RaceState, v: Vehicle) {
   if (v.aim === undefined && v.wait !== undefined && --v.wait > 0) return;
-  const half = halfOf(state.map), side = v.speed > 0 ? -1 : 1, wide = half >= 6;
+  const { half } = roadAt(state.map, v.z, v.x), side = v.speed > 0 ? -1 : 1, wide = halfOf(state.map) >= 6;
   const lanes = wide ? LANES.map((f) => side * half * f) : [side * half * SINGLE, 0];
   if (v.aim === undefined) {
     if (v.wait === undefined) { v.wait = 120 + Math.floor(next(state) * 480); return; }
@@ -84,11 +155,14 @@ function roomFor(state: RaceState, v: Vehicle, aim: number) {
 }
 
 /** Drivers stop for a fallen rider or bike just ahead, and hang back behind the player setting off. */
-function inTheWay(state: RaceState, v: Vehicle) {
+function inTheWay(state: RaceState, v: Vehicle, fallen: boolean) {
   if (!v.speed) return false;
   const dir = Math.sign(v.speed);
   const near = (o: { z: number; x: number }) => { const gap = (o.z - v.z) * dir - v.l / 2; return gap > 0.5 && gap < 7 && Math.abs(o.x - v.x) < v.w / 2 + 0.8; };
   const p = state.riders[0];
+  // Rock across the lane, or a queue already waiting behind it.
+  if (fallen && state.vehicles.some((o) => { if (o === v || (o.kind !== "rock" && !(o.stuck && o.speed * dir > 0))) return false; const gap = (o.z - v.z) * dir - (v.l + o.l) / 2; return gap > -1 && gap < (o.kind === "rock" ? 9 : 3) && Math.abs((o.aim ?? o.x) - v.x) < (v.w + o.w) / 2 - 0.1; })) return (v.stuck = true);
+  v.stuck = false;
   if (dir > 0 && p.mode === "riding" && p.speed < v.speed && near(p)) return true;
   return state.riders.some((r) => r.mode === "crashed" && (near(r) || (r.fallen !== null && near(r.fallen))));
 }
@@ -105,7 +179,7 @@ function dodge(state: RaceState, v: Vehicle) {
 }
 
 const SHOVE = 0.11; // metres per tick a rider slides clear of a vehicle's side
-const touching = (r: Rider, o: Vehicle) => o.kind !== "pedestrian" && Math.abs(o.x - r.x) < o.w / 2 + 0.35 && Math.abs(o.z - r.z) < o.l / 2 + 0.9;
+const touching = (r: Rider, o: Vehicle) => o.kind !== "pedestrian" && (o.y ?? 0) < 1.6 && Math.abs(o.x - r.x) < o.w / 2 + 0.35 && Math.abs(o.z - r.z) < o.l / 2 + 0.9;
 
 const KNOCK = 14; // closing speed, m/s, at which a rival comes off
 /** At speed, riders who run into something solid crash; slower, they scrape along it. The vehicle carries on. */
@@ -129,7 +203,7 @@ function meetTraffic(state: RaceState, p: Rider) {
   const v = state.vehicles.find((o) => touching(p, o));
   if (!v) return;
   const impact = Math.abs(p.speed - v.speed), rules = RULES[state.level];
-  if (v.id !== state.shoving && impact >= rules.knockAt && rules.knocks.includes(v.kind) && !state.knocked.includes(v.id)) {
+  if (v.id !== state.shoving && impact >= rules.knockAt && (v.kind === "rock" || rules.knocks.includes(v.kind)) && !state.knocked.includes(v.id)) {
     state.knocked.push(v.id);
     crash(state, p, `vehicle-${v.id}`);
     return;
@@ -153,6 +227,6 @@ export function nearMiss(state: RaceState) {
     state.brush = null;
     state.events.push({ type: "nearmiss", rider: p.id, other: `vehicle-${last.id}` });
   }
-  const v = state.vehicles.find((o) => o.kind !== "pedestrian" && o.id !== state.shoving && p.y < 1 && beside(o) && Math.abs(o.x - p.x) < o.w / 2 + 1.1 && Math.abs(p.speed - o.speed) > 12);
+  const v = state.vehicles.find((o) => o.kind !== "pedestrian" && o.kind !== "rock" && o.id !== state.shoving && p.y < 1 && beside(o) && Math.abs(o.x - p.x) < o.w / 2 + 1.1 && Math.abs(p.speed - o.speed) > 12);
   state.brush = v?.id ?? null;
 }

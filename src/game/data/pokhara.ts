@@ -2,7 +2,7 @@ import { PATROLS } from "../sim/police";
 import { buildSegments } from "../sim/track";
 import { next } from "../sim/rng";
 import type { MapDef, Site } from "../sim/types";
-import { inClearing, placeSites, shapeLand, w, type Marks } from "./course";
+import { inClearing, lay, pit, placeSites, shapeLand, w, type Marks } from "./course";
 
 const LENGTH = 7000;
 const HALF = 7; // a proper highway; city maps will be narrower
@@ -74,6 +74,8 @@ segments.forEach((s, i) => {
   s.lake = SHORE + Math.sin(i / 9) * 1.6 + AWAY * Math.max(0, 1 - gap / 120) ** 2;
 });
 shapeLand(segments, sites, marks);
+lay(segments, 2560, 2720, { rough: 0.5 });
+pit(segments, HALF, 1200, 6600, 210, 64);
 
 // Dress the roadside: shore on the left, terraces and shops on the right.
 const rng = { rng: 977 };
@@ -86,10 +88,12 @@ segments.forEach((s, i) => {
   const z = i * 5, town = inTown(z), open = inClearing(sites, marks, z);
   const room = s.lake! - 9.8; // metres of bank to stand things on
   const view = z > 860 && z < 1020; // keep the island temple in sight
-  if (i % 4 === 0 && !view) s.props.push({ kind: LEFT[Math.floor(next(rng) * LEFT.length)], x: -(9.8 + next(rng) * Math.min(7, Math.max(0.2, room - 1))) });
-  if (i % 9 === 0 && s.lake! < 18) s.props.push({ kind: "boat", x: -(s.lake! + 3 + next(rng) * 14) });
+  if (i % 3 === 0 && !view) s.props.push({ kind: LEFT[Math.floor(next(rng) * LEFT.length)], x: -(9.8 + next(rng) * Math.min(7, Math.max(0.2, room - 1))) });
+  if (i % 5 === 0 && s.lake! < 18) s.props.push({ kind: "boat", x: -(s.lake! + 3 + next(rng) * 14) });
   const right = town ? TOWN : RIGHT;
   if (i % (town ? 2 : 3) === 0 && !open) s.props.push({ kind: right[Math.floor(next(rng) * right.length)], x: 11.2 + next(rng) * (town ? 2 : 8) });
+  // Inland, the left is as wooded and lived-in as the right.
+  if (room > 14) { if (i % 2 === 0) s.props.push({ kind: next(rng) < 0.7 ? "pine" : "tree", x: -(19 + next(rng) * Math.min(38, room - 8)) }); if (i % 5 === 0) s.props.push({ kind: "house", x: -(17 + next(rng) * Math.min(20, room - 8)) }); }
   // Woods and houses climbing the hillsides, out of reach.
   if (i % 2 === 0 && !open) s.props.push({ kind: next(rng) < 0.7 ? "pine" : "tree", x: 24 + next(rng) * 45 });
   if (i % 7 === 0 && !open) s.props.push({ kind: "house", x: 22 + next(rng) * 30 });

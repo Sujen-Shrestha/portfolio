@@ -4,7 +4,8 @@ import { REACH_X, REACH_Z } from "./combat";
 import { crash } from "./riding";
 import { next } from "./rng";
 import { drive } from "./rivals";
-import { DT, halfOf, TICKS, type Input, type RaceState, type Rider } from "./types";
+import { forkNear, roadAt } from "./track";
+import { DT, TICKS, type Input, type RaceState, type Rider } from "./types";
 
 export const POLICE_BIKE = { ...BIKES.classic, id: "police", name: "Traffic Police", topSpeed: 44, accel: 12, grip: 1.05 };
 export const PATROLS = [600, 1900, 3050, 4650, 5850];
@@ -71,14 +72,14 @@ function alarm(state: RaceState, officers: Rider[], p: Rider, wanted: boolean) {
 
 function assign(state: RaceState, officers: Rider[], p: Rider, level: number) {
   state.pursuers = state.pursuers.filter((id) => officers.some((o) => o.id === id && o.mode === "riding"));
-  const want = Math.min(RULES[state.level].pursuers, level);
+  const want = Math.min(state.map.pursuers ?? 9, RULES[state.level].pursuers, level);
   if (level === 0) state.pursuers = [];
   while (state.pursuers.length < want) {
     const c = officers.filter((o) => o.mode === "riding" && !state.pursuers.includes(o.id)).sort((a, b) => Math.abs(a.z - p.z) - Math.abs(b.z - p.z))[0];
     if (!c) return;
     // Too far to join from where they are: come up from behind, out of view.
     if (Math.abs(c.z - p.z) > SIGHT && p.z > 45) {
-      Object.assign(c, { z: p.z - 35, x: -2, speed: p.speed, stamina: 100 });
+      Object.assign(c, { z: p.z - 35, x: roadAt(state.map, p.z - 35, p.x).x - 1.8, speed: p.speed, stamina: 100 });
     }
     c.target = null;
     state.pursuers.push(c.id);
@@ -102,16 +103,16 @@ function hunt(state: RaceState, officers: Rider[]) {
 function block(state: RaceState, p: Rider, level: number) {
   const b = state.roadblock;
   if (!b) {
-    if (level < 3 || !RULES[state.level].roadblocks || p.z + 350 > state.map.length) return;
+    if (level < 3 || !RULES[state.level].roadblocks || p.z + 350 > state.map.length || forkNear(state.map, p.z + 300) || (state.map.slides ?? []).some((z) => Math.abs(z - p.z - 300) < 80)) return;
     const gaps = [-3.2, -2.1, -1, 1, 2.1, 3.2];
-    state.roadblock = { z: p.z + 300, gapX: (gaps[Math.floor(next(state) * gaps.length)] * halfOf(state.map)) / 5 };
+    state.roadblock = { z: p.z + 300, gapX: (gaps[Math.floor(next(state) * gaps.length)] * roadAt(state.map, p.z + 300, 0).half) / 5 };
     state.events.push({ type: "roadblock", rider: p.id });
     return;
   }
   for (const r of state.riders) {
     if (r.kind === "police" || r.mode !== "riding" || r.y > 1.6) continue;
     const crossing = r.z >= b.z && r.z - r.speed * DT < b.z;
-    if (crossing && Math.abs(r.x) < halfOf(state.map) + 2 && Math.abs(r.x - b.gapX) > GAP) crash(state, r, "roadblock");
+    if (crossing && Math.abs(r.x) < roadAt(state.map, b.z, 0).half + 2 && Math.abs(r.x - b.gapX) > GAP) crash(state, r, "roadblock");
   }
   if (p.z > b.z + 40) {
     state.roadblock = null;
@@ -135,11 +136,11 @@ function arrest(state: RaceState, officers: Rider[]) {
 }
 
 export function policeInput(state: RaceState, c: Rider): Input {
-  const chasing = state.pursuers.includes(c.id);
+  const chasing = state.pursuers.includes(c.id), road = roadAt(state.map, c.z, c.x), out = c.x - road.x;
   const p = chasing ? state.riders[0] : state.riders.find((r) => r.id === c.target);
   if (!p || (p.mode !== "riding" && p.mode !== "crashed")) {
     // Pull over to the left verge first, then stop: never brake in someone's path.
-    const verge = -(halfOf(state.map) + 0.6), off = c.x < -halfOf(state.map) + 0.4;
+    const verge = road.x - road.half - 0.6, off = c.x < verge + 1;
     if (!off && c.speed > 3) return { ...drive(state, c, 27, verge), steer: -0.8 };
     return { throttle: false, brake: true, steer: Math.max(-1, Math.min(1, (verge - c.x) * 0.5)), attack: null };
   }
@@ -150,8 +151,8 @@ export function policeInput(state: RaceState, c: Rider): Input {
   const side = c.id.endsWith("0") ? -1 : 1;
   const speed = p.mode === "crashed" ? Math.max(0, Math.min(38, p.speed + (gap - 1) * 1.8)) : Math.max(0, p.speed + Math.max(-6, Math.min(CHASE.closing[level], (gap + 0.5) * 0.5)));
   // Setting off: gather speed on the verge rather than pulling out in front of anyone.
-  if (Math.abs(c.x) > halfOf(state.map) && p.mode === "riding" && c.speed < p.speed - 6) {
-    return { throttle: true, brake: false, steer: Math.max(-1, Math.min(1, (Math.sign(c.x) * (halfOf(state.map) + 0.6) - c.x) * 0.9)), attack: null };
+  if (Math.abs(out) > road.half && p.mode === "riding" && c.speed < p.speed - 6) {
+    return { throttle: true, brake: false, steer: Math.max(-1, Math.min(1, (Math.sign(out) * (road.half + 0.6) - out) * 0.9)), attack: null };
   }
   const input = drive(state, c, speed, p.x + side * 1.5);
   if (level >= 2 && !c.attack && p.mode === "riding" && p.safeTicks === 0 &&

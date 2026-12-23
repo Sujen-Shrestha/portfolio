@@ -1,6 +1,6 @@
 import { next } from "../sim/rng";
-import type { Segment, Site } from "../sim/types";
-import { buildSegments } from "../sim/track";
+import type { Fork, RailKind, Segment, Site, Way } from "../sim/types";
+import { buildSegments, OPENS, PARTS } from "../sim/track";
 import type { Words } from "../text";
 
 export const w = (ne: string, en: string): Words => ({ ne, en });
@@ -11,6 +11,46 @@ const onLand = (sites: Site[], marks: Marks) => sites.filter((s) => marks[s.id]?
 
 /** Sections written short: length, bend, climb. Gravel if the whole stretch is. */
 export const road = (parts: [number, number?, number?][], surface?: Segment["surface"]) => buildSegments(parts.map(([len, curve, climb]) => ({ len, curve, climb, surface })));
+
+const ease = (t: number) => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); };
+const each = (segments: Segment[], a: number, b: number, f: (s: Segment, z: number) => void) => { for (let i = Math.max(0, Math.ceil(a / 5)); i <= Math.min(segments.length - 1, b / 5); i++) f(segments[i], i * 5); };
+/** Widen and narrow the road: half its width at each distance, eased between, and held after the last. */
+export function vary(segments: Segment[], half: number, points: [number, number][]) {
+  const marks: [number, number][] = [[Math.max(0, points[0][0] - 60), half], ...points];
+  segments.forEach((s, i) => {
+    const z = i * 5, k = marks.findIndex((p) => p[0] > z);
+    if (k === 0) return;
+    const [z0, h0] = marks[k < 0 ? marks.length - 1 : k - 1], [z1, h1] = marks[k] ?? [z0 + 1, h0];
+    s.half = h0 + (h1 - h0) * ease((z - z0) / (z1 - z0));
+  });
+}
+const PART = 12; // metres each arm of a fork swings out
+/** Divide the road: it opens out, parts round an island, and comes back together. */
+export function forkRoad(segments: Segment[], half: number, forks: Fork[]) {
+  for (const f of forks) {
+    const way = (side: -1 | 1, z: number): Way => { const w = side < 0 ? f.left : f.right; return { x: side * (w.half + PART * Math.min(ease((z - f.from) / PARTS), ease((f.to - z) / PARTS))), half: w.half, surface: w.surface ?? "tar", rough: w.rough, stretch: w.stretch }; };
+    const base = segments[Math.max(0, Math.round((f.from - OPENS) / 5) - 1)].half ?? half;
+    each(segments, f.from - OPENS, f.to + OPENS, (s, z) => {
+      if (z >= f.from && z < f.to) { s.ways = [way(-1, z), way(1, z)]; }
+      const k = ease(Math.min((z - f.from + OPENS) / OPENS, (f.to + OPENS - z) / OPENS)), h = base;
+      const left = -h + (h - 2 * f.left.half) * k, right = h + (2 * f.right.half - h) * k;
+      s.mid = (left + right) / 2; s.half = (right - left) / 2;
+    });
+  }
+}
+/** Stand a barrier along the left edge. */
+export const rail = (segments: Segment[], a: number, b: number, kind: RailKind = "steel") => each(segments, a, b, (s) => { s.rail = kind; });
+/** Carry the road over a river: rails on both sides, nothing beyond. */
+export const bridge = (segments: Segment[], half: number, a: number, b: number, truss = false) => each(segments, a, b, (s) => { s.deck = truss ? "truss" : true; s.lake = (s.half ?? half) + 2.6; });
+/** Break up, tilt or resurface a stretch. */
+export function lay(segments: Segment[], a: number, b: number, what: { surface?: Segment["surface"]; rough?: number; tilt?: number }) {
+  each(segments, a, b, (s, z) => { const k = ease(Math.min((z - a) / 40, (b - z) / 40)); if (what.surface) s.surface = what.surface; if (what.rough) s.rough = what.rough; if (what.tilt) s.tilt = what.tilt * k; });
+}
+/** Scatter potholes over a stretch, one every so many metres. */
+export function pit(segments: Segment[], half: number, a: number, b: number, every: number, seed: number) {
+  const rng = { rng: seed };
+  each(segments, a, b, (s) => { if (!s.deck && !s.ways && next(rng) < 5 / every) s.holes = [(next(rng) * 2 - 1) * ((s.half ?? half) - 0.9)]; });
+}
 
 /** Level the hillside around each landmark, and raise a low hill under it, cresting just in front so the slope hides its foot. */
 export function shapeLand(segments: Segment[], sites: Site[], marks: Marks) {
@@ -30,18 +70,21 @@ export const inClearing = (sites: Site[], marks: Marks, z: number) => onLand(sit
 /** Name boards, the landmarks themselves, and a grove around each. */
 export function placeSites(segments: Segment[], sites: Site[], marks: Marks, grove: { tall: string; round: string; low: string }, board = 9.6) {
   const { tall, round, low } = grove;
+  const beyond = (k: number, x: number) => Math.max(x, sides(segments[k], board - 2.6)[1] + 4);
   for (const p of sites) {
-    segments[p.z / 5 - 16].props.push({ kind: "board", x: board });
+    segments[p.z / 5 - 16].props.push({ kind: "board", x: beyond(p.z / 5 - 16, board) });
     const m = marks[p.id];
     if (!m) continue;
     segments[p.z / 5].props.push({ kind: m.kind, x: m.x });
     if (m.x < 0) continue;
     for (const [dz, dx, kind] of [[4, -1.25, tall], [3, 1.2, round], [5, 1.6, tall], [6, -0.7, round], [7, 0.75, tall], [8, 1.9, tall], [-1, -1.15, low], [-2, 1.1, low], [-2, -0.55, low], [-3, 0.7, low], [-1, 1.45, round], [9, 0.2, tall], [11, 1.3, round], [12, -0.4, tall]] as const) {
-      segments[p.z / 5 + dz].props.push({ kind, x: Math.max(11, m.x + dx * (m.wide ?? 10)) });
+      segments[p.z / 5 + dz].props.push({ kind, x: beyond(p.z / 5 + dz, Math.max(11, m.x + dx * (m.wide ?? 10))) });
     }
   }
 }
 
+/** What stands in one part of a route, in place of the usual. */
+type Zone = { from: number; to: number; left?: string[]; right?: string[]; town?: string[]; hill?: string[] };
 type Dress = {
   patrols: number[];
   seed: number; half: number;
@@ -54,23 +97,65 @@ type Dress = {
   set?: number;
   /** Towns line both sides of the road. */
   both?: boolean;
+  zones?: Zone[];
+  /** What grows between the arms of a fork. */
+  island?: string[];
+  forks?: Fork[]; slides?: number[];
 };
+/** The outer edges of the road at a segment. */
+const sides = (s: Segment, half: number): [number, number] => (s.ways ? [s.ways[0].x - s.ways[0].half, s.ways[1].x + s.ways[1].half] : [(s.mid ?? 0) - (s.half ?? half), (s.mid ?? 0) + (s.half ?? half)]);
 /** Dress the roadside from lists of what grows and stands there. */
 export function dress(segments: Segment[], sites: Site[], marks: Marks, d: Dress) {
   const rng = { rng: d.seed }, pick = (l: string[]) => l[Math.floor(next(rng) * l.length)];
-  const [el, er, et, eh] = d.every, edge = d.half + (d.set ?? 4.4);
+  const [el, er, et, eh] = d.every, set = d.set ?? 4.4;
   segments.forEach((s, i) => {
     if (i < 6) return;
-    const z = i * 5, town = d.towns.some(([a, b]) => z > a && z < b), open = inClearing(sites, marks, z);
-    const over = sites.some((q) => marks[q.id]?.x < 0 && z > q.z - 90 && z < q.z + 15); // keep a bridge in sight
-    const room = Math.max(0.2, Math.min(7, (s.lake ?? 60) - d.half - 4));
-    if (town && d.both) { if (i % et === 0) s.props.push({ kind: pick(d.town), x: -(edge + next(rng) * 2) }); }
-    else if (i % el === 0 && !over) { const kind = pick(d.left); s.props.push({ kind, x: -(d.half + (kind === "guard" ? 2.4 : 2.8 + next(rng) * room)) }); }
-    if (i % (town ? et : er) === 0 && !open) s.props.push({ kind: pick(town ? d.town : d.right), x: edge + next(rng) * (town ? 2 : 8) });
-    if (i % eh === 0 && !open) s.props.push({ kind: pick(d.hill), x: edge + 13 + next(rng) * 42 });
-    // Slow down: a sharp bend, or now and then a reminder.
-    const bend = (k: number) => Math.abs(segments[k]?.curve ?? 0) > 0.015;
-    if ((bend(i + 14) && !bend(i + 13)) || (i % 90 === 30 && !bend(i))) s.props.push({ kind: "sign", x: -(d.half + 1.8) });
-    if (d.patrols.includes(z)) s.props.push({ kind: "checkpost", x: -(d.half + 3.6) });
+    const z = i * 5, [l, r] = sides(s, d.half), put = (kind: string, x: number) => s.props.push({ kind, x });
+    if (d.patrols.includes(z)) put("checkpost", l - 3.6);
+    if (s.deck) return;
+    const q = { ...d, ...d.zones?.find((k) => z >= k.from && z < k.to) };
+    const town = d.towns.some(([a, b]) => z > a && z < b), open = inClearing(sites, marks, z);
+    const over = sites.some((p) => marks[p.id]?.x < 0 && z > p.z - 90 && z < p.z + 15); // keep a bridge in sight
+    const room = Math.max(0.2, Math.min(7, (s.lake ?? 60) + l - 4)), drop = (s.lake ?? 60) < 40;
+    if (town && d.both) { if (i % et === 0) put(pick(q.town), l - set - next(rng) * 2); }
+    else if (i % el === 0 && !over) put(pick(q.left), l - 2.8 - next(rng) * room);
+    if (i % (town ? et : er) === 0 && !open && !s.mirrors) put(pick(town ? q.town : q.right), r + set + next(rng) * (town ? 2 : 8));
+    if (i % eh === 0 && !open) put(pick(q.hill), r + set + 13 + next(rng) * 42);
+    // As much on the left as on the right: woods and houses inland, treetops where the ground falls away.
+    if (i % eh === 0 && !over) { if (!drop) put(pick(q.hill), l - set - 13 - next(rng) * 42); else if (i % 2 === 0) put(pick(TREES[pick(q.hill)] ?? q.hill), -(s.lake! * (0.86 + next(rng) * 0.5))); }
+    if (d.island && s.ways) {
+      const a = s.ways[0].x + s.ways[0].half + 3, b = s.ways[1].x - s.ways[1].half - 3;
+      if (b > a) for (let k = 0; k < (b - a > 10 ? 2 : 1); k++) put(pick(d.island), a + next(rng) * (b - a));
+    }
+  });
+  warn(segments, d);
+}
+/** Down a bank only trees will do. */
+const TREES: Record<string, string[]> = { house: ["pine"], maize: ["tree"], block: ["tree"], newar: ["tree"] };
+
+/** Yellow signs ahead of whatever is coming, on the rider's own side. */
+function warn(segments: Segment[], d: Dress) {
+  const taken = new Set<number>();
+  const post = (z: number, say?: string, kind = "sign") => {
+    let i = Math.round(z / 5);
+    while (taken.has(i) || taken.has(i - 1) || taken.has(i + 1) || segments[i]?.deck) i--; // never two on top of each other
+    if (i < 7 || !segments[i]) return;
+    taken.add(i);
+    segments[i].props.push({ kind, x: sides(segments[i], d.half)[0] - (kind === "sign" ? 1.5 : 4.6), ...(say && { say }) });
+  };
+  for (const f of d.forks ?? []) { post(f.from - 190, undefined, "splitboard"); post(f.from - 330, "split"); }
+  for (const z of d.slides ?? []) post(z - 270, "slide");
+  const wide = (s?: Segment) => (s && !s.ways && !d.forks?.some((f) => { const z = segments.indexOf(s) * 5; return z > f.from - 130 && z < f.to + 130; }) ? s.half ?? d.half : null);
+  segments.forEach((s, i) => {
+    const z = i * 5, was = segments[i - 1], bend = (k: number) => Math.abs(segments[k]?.curve ?? 0) > 0.015;
+    if (!was || i < 8) return;
+    if (bend(i + 14) && !bend(i + 13)) post(z, "bend");
+    if (s.deck && !was.deck) post(z - 110, "bridge");
+    if (s.rough && !was.rough && !s.ways) post(z - 60, "bumps");
+    if (Math.abs(s.tilt ?? 0) > 0.2 && Math.abs(was.tilt ?? 0) <= 0.2) post(z - 80, "tilt");
+    if (s.surface !== was.surface && s.surface !== "tar") post(z - 60, s.surface);
+    const a = wide(segments[i - 24]), b = wide(s), c = wide(was);
+    if (a && b && c && a - b > 0.8 && !(a - c > 0.8)) post(z - 110, "narrow");
+    if (i % 110 === 30 && !bend(i)) post(z);
   });
 }

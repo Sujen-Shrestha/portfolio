@@ -6,7 +6,9 @@ import { stepCombat } from "./combat";
 import { PATROLS, POLICE_BIKE, policeInput, stepPolice } from "./police";
 import { crash, STEER_SPEED, stepRider, TUMBLE } from "./riding";
 import { hitVehicles, nearMiss, placeTraffic, stepTraffic } from "./traffic";
-import { COUNTDOWN, halfOf, type Bike, type Input, type MapDef, type RaceState, type Rider, type RiderId } from "./types";
+import { roadAt } from "./track";
+import { next } from "./rng";
+import { COUNTDOWN, type Bike, type Input, type MapDef, type RaceState, type Rider, type RiderId } from "./types";
 
 export const IDLE: Input = { throttle: false, brake: false, steer: 0, attack: null };
 
@@ -28,15 +30,18 @@ export function createRace(opts: { map: MapDef; seed: number; playerBike: Bike; 
   // A lone officer waits a little way in.
   const patrols = opts.map.patrols ?? PATROLS;
   (rules.officers === 1 ? [patrols[1]] : patrols.slice(0, rules.officers)).forEach((z, i) => {
-    const c = makeRider(`police-${i}`, "police", POLICE_BIKE, z, -(halfOf(opts.map) + 0.6));
+    const c = makeRider(`police-${i}`, "police", POLICE_BIKE, z, -(roadAt(opts.map, z, -1).half + 0.6));
     c.weapon = "lathi";
     riders.push(c);
   });
   const state: RaceState = {
     tick: 0, rng: opts.seed | 0, map: opts.map, level, riders, vehicles: [],
-    heat: 0, unseenTicks: 0, lastOffence: 0, pursuers: [], busts: {}, leading: false, lastAlarm: -9999, brush: null, knocked: [], shoving: null, mercyUntil: 0, roadblock: null, phase: "countdown", events: [],
+    heat: 0, unseenTicks: 0, lastOffence: 0, pursuers: [], busts: {}, leading: false, lastAlarm: -9999, brush: null, knocked: [], shoving: null, mercyUntil: 0, roadblock: null, slides: [], phase: "countdown", events: [],
   };
   placeTraffic(state);
+  // One slope gives way for certain; any others might.
+  const spots = opts.map.slides ?? [];
+  if (spots.length) { const sure = Math.floor(next(state) * spots.length); state.slides = spots.filter((_, i) => i === sure || next(state) < 0.4); }
   return state;
 }
 

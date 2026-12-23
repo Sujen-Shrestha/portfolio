@@ -3,19 +3,20 @@ import { RIVALS } from "../data/rivals";
 import { ART, PLACE_ART } from "../load";
 import { bestKey, fineText, PRIZES, rupees, raceSeconds, type Save } from "../save";
 import { position } from "../sim/race";
+import { overEdge } from "../sim/track";
 import { SEG, type Edge, type RaceState } from "../sim/types";
 import type { Standing } from "../sim/standings";
 import { nameIn } from "../text";
 import { useText } from "./lang";
 import { clock } from "./Menu";
 
-export type Result = { outcome: "finished" | "busted" | "wrecked" | "drowned" | "crushed"; place: number; seconds: number | null; change: number; record: boolean; /** Everyone in finishing order; filled in once the others' times are known. */ table: Standing[]; map: string; edge: Edge };
+export type Result = { outcome: "finished" | "busted" | "wrecked" | "drowned" | "crushed"; place: number; seconds: number | null; change: number; record: boolean; /** Everyone in finishing order; filled in once the others' times are known. */ table: Standing[]; map: string; edge: Edge | "bridge" };
 const FACES = ["player", "police", "chiya", "thule", "baje", "momo", "yeti", "hero", "dai"]; // order in portraits.webp
 
 export function readResult(s: RaceState, before: Save, after: Save): Result {
   return {
-    map: s.map.id, edge: s.map.edge ?? "lake",
-    outcome: s.riders[0].mode === "wrecked" && s.riders[0].x < -(s.map.segments[Math.floor(s.riders[0].z / SEG)]?.lake ?? 99) ? "drowned" : s.riders[0].mode === "wrecked" && s.riders[0].frame > 0 ? "crushed" : (s.riders[0].mode as Result["outcome"]), place: position(s, "player"), seconds: raceSeconds(s), change: after.money - before.money,
+    map: s.map.id, edge: s.map.segments[Math.floor(s.riders[0].z / SEG)]?.deck ? "bridge" : s.map.edge ?? "lake",
+    outcome: s.riders[0].mode === "wrecked" && overEdge(s.map, s.riders[0].z, s.riders[0].x) ? "drowned" : s.riders[0].mode === "wrecked" && s.riders[0].frame > 0 ? "crushed" : (s.riders[0].mode as Result["outcome"]), place: position(s, "player"), seconds: raceSeconds(s), change: after.money - before.money,
     record: before.best[bestKey(s.map, s.level)] !== undefined && after.best[bestKey(s.map, s.level)] < before.best[bestKey(s.map, s.level)],
     table: [],
   };

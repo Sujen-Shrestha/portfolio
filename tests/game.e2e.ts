@@ -287,7 +287,7 @@ test("being caught by the police ends the race with a fine", async ({ page }) =>
   await edit(page, /sim\/police\.ts/, "[600, 1900", "[10, 1900");
   await page.route(/sim\/race\.ts/, async (r) => {
     const res = await r.fetch();
-    await r.fulfill({ response: res, body: (await res.text()).replace("-(halfOf(opts.map) + 0.6)", "-3").replace("heat: 0", "heat: 50") });
+    await r.fulfill({ response: res, body: (await res.text()).replace("-(roadAt(opts.map, z, -1).half + 0.6)", "-3").replace("heat: 0", "heat: 50") });
   });
   await race(page);
   await expect(game(page)).toHaveAttribute("data-state", "over", { timeout: 15_000 });
@@ -561,8 +561,11 @@ test("the map screen shows each place's route, distance and difficulty, and reme
     await expect(card.locator("svg.sr-route path").first()).toHaveAttribute("d", /^M/);
     await expect(card.getByRole("img", { name: /Difficulty \d of 5/ })).toBeVisible();
   }
+  const behind = game(page).locator("[data-map]");
+  await expect(behind).toHaveAttribute("data-map", "pokhara");
   await page.keyboard.press("ArrowRight");
   await expect(game(page).getByRole("button", { name: /Chitwan/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(behind).toHaveAttribute("data-map", "chitwan"); // the painting follows the choice
   await page.keyboard.press("Escape");
   await expect(game(page)).toHaveAttribute("data-state", "menu");
   await open(page);
@@ -582,6 +585,33 @@ for (const map of ["Chitwan", "Prithvi", "Kathmandu", "Mustang", "Sindhuli"]) te
   await page.keyboard.down("w");
   await expect.poll(() => speed(page), { timeout: 10_000 }).toBeGreaterThan(30);
   expect(errors).toEqual([]);
+});
+
+test("the wind is shown at the top, in the middle", async ({ page }) => {
+  await open(page);
+  await go(page, "Mustang");
+  await page.keyboard.down("w");
+  const wind = game(page).locator(".sr-wind");
+  await expect(wind).toBeVisible({ timeout: 45_000 });
+  const [w, g] = [(await wind.boundingBox())!, (await game(page).boundingBox())!];
+  expect(Math.abs(w.x + w.width / 2 - g.x - g.width / 2)).toBeLessThan(6);
+  expect(w.y - g.y).toBeLessThan(g.height * 0.3);
+});
+
+test("before the park a panel names both ways and the rider picks by lining up", async ({ page }) => {
+  await edit(page, /sim\/race\.ts/, "opts.playerBike, 10, -1.5", "opts.playerBike, 4440, -1.5");
+  await open(page);
+  await go(page, "Chitwan");
+  await expect(game(page)).toHaveAttribute("data-state", "racing", { timeout: 12_000 });
+  const fork = game(page).locator(".sr-fork");
+  await page.keyboard.down("w");
+  await expect(fork).toBeVisible({ timeout: 10_000 });
+  await expect(fork).toContainText("National Park");
+  await expect(fork).toContainText("Highway");
+  await expect(fork.locator(".on")).toContainText("National Park"); // starts left of the middle
+  await page.keyboard.down("d");
+  await expect(fork.locator(".on")).toContainText("Highway");
+  await page.screenshot({ path: "test-results/fork.png" });
 });
 
 test("after the line the camera pulls back for a couple of seconds, then everyone's time is listed", async ({ page }) => {

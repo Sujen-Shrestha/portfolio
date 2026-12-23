@@ -1,7 +1,7 @@
-import type { KeyboardEvent } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import { MAPS } from "../data/maps";
 import { LEVELS, RULES } from "../data/difficulty";
-import { ART, PLACE_ART } from "../load";
+import { PLACE_ART } from "../load";
 import { bestKey, type Save } from "../save";
 import type { MapDef } from "../sim/types";
 import { metres, nameIn } from "../text";
@@ -31,6 +31,13 @@ function Chillies({ n }: { n: number }) {
   );
 }
 
+/** The chosen road's painting, fading over the last one. */
+function Backdrop({ id }: { id: string }) {
+  const [under, setUnder] = useState(id);
+  useEffect(() => { const t = setTimeout(() => setUnder(id), 450); return () => clearTimeout(t); }, [id]);
+  return <>{under !== id && <img className="sr-art" src={PLACE_ART[under]} alt="" />}<img key={id} className="sr-art sr-fade" src={PLACE_ART[id]} data-map={id} alt="" /></>;
+}
+
 export function Maps({ save, onPick, onLevel, onRide, onBack }: { save: Save; onPick: (id: string) => void; onLevel: (l: Save["level"]) => void; onRide: () => void; onBack: () => void }) {
   const { l, t, n } = useText(), at = Math.max(0, MAPS.findIndex((m) => m.id === save.map)), map = MAPS[at];
   const arrows = (e: KeyboardEvent) => {
@@ -41,7 +48,7 @@ export function Maps({ save, onPick, onLevel, onRide, onBack }: { save: Save; on
   };
   return (
     <div className="sr-scene sr-maps" onKeyDown={arrows}>
-      <img className="sr-art" src={ART.gang} alt="" />
+      <Backdrop id={map.id} />
       <div className="sr-sheet">
         <h2>{t.maps}</h2>
         <div className="sr-picks">

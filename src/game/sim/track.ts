@@ -1,4 +1,4 @@
-import { SEG, type MapDef, type Segment } from "./types";
+import { halfOf, SEG, type MapDef, type Segment, type Surface } from "./types";
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -16,6 +16,27 @@ export function sample(map: MapDef, z: number) {
     surface: a.surface,
   };
 }
+
+export type Road = { x: number; half: number; surface: Surface; rough: number; tilt: number; stretch: number };
+/** The road under someone at x: where a fork divides it, the arm on their side. */
+export function roadAt(map: MapDef, z: number, x: number): Road {
+  const segs = map.segments, f = Math.max(0, Math.min(segs.length - 2, z / SEG)), i = Math.floor(f), t = f - i, a = segs[i], b = segs[i + 1], base = halfOf(map);
+  if (a.ways) {
+    const k = x < 0 ? 0 : 1, p = a.ways[k], q = b.ways?.[k] ?? p;
+    return { x: lerp(p.x, q.x, t), half: lerp(p.half, q.half, t), surface: p.surface, rough: p.rough ?? 0, tilt: 0, stretch: p.stretch ?? 1 };
+  }
+  return { x: lerp(a.mid ?? 0, b.mid ?? a.mid ?? 0, t), half: lerp(a.half ?? base, b.half ?? base, t), surface: a.surface, rough: a.rough ?? 0, tilt: lerp(a.tilt ?? 0, b.tilt ?? 0, t), stretch: 1 };
+}
+/** Whether someone is past the edge of the world: in the lake, down the cliff, or off a bridge. */
+export function overEdge(map: MapDef, z: number, x: number): boolean {
+  const s = map.segments[Math.floor(z / SEG)];
+  if (!s) return false;
+  return x < -(s.lake ?? 999) || (!!s.deck && x > (s.mid ?? 0) + (s.half ?? halfOf(map)) + 2.6);
+}
+/** Metres over which a road opens out before a fork, and over which the arms part. */
+export const OPENS = 120, PARTS = 200;
+/** The fork at or near z, counting so many metres before it. */
+export const forkNear = (map: MapDef, z: number, before = OPENS) => map.forks?.find((f) => z > f.from - before && z < f.to + OPENS);
 
 /** One stretch of road: bend and climb both ease in and out. */
 export type Section = { len: number; curve?: number; climb?: number; surface?: Segment["surface"] };

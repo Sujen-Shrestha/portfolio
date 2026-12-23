@@ -49,10 +49,11 @@ export function createEffects(reducedMotion: boolean) {
           if (mine) { shout(pick("crash"), p.x, p.y - 0.22, "#ff7a3d"); shake = Math.max(shake, e.rider === "player" ? 1.4 : 0.5); if (e.rider === "player") { flash = 0.35; flashColor = "255,120,60"; } }
         }
         if (e.type === "splash" && p) {
-          const cliff = state.map.edge === "cliff";
+          const cliff = state.map.edge === "cliff" && !state.map.segments[Math.floor(state.riders[0].z / 5)]?.deck;
           burst(p.x, p.y, 26, cliff ? ["#d9b48a", "#a87a58", "#f3e2c4"] : ["#bfe4ff", "#5f8fe0", "#ffffff"], 0.8);
           if (e.rider === "player") { shake = Math.max(shake, 1); shout(pick(cliff ? "fall" : "splash"), p.x, p.y - 0.15, cliff ? "#ff7a3d" : "#8fd6ff"); }
         }
+        if (e.type === "slide") { shout(pick("slide"), 0.5, 0.3, "#ffb04a"); shake = Math.max(shake, 1.6); }
         if (e.type === "alarm") { shout(pick("alarm"), 0.5, 0.34, "#ffd23d"); police = 2.6; }
         if (e.type === "trample") { const q = at("player"); if (q) { burst(q.x, q.y, 14, ["#d9b48a", "#fff6c4", "#ff5a2a"], 0.6, true); shout(pick("trample"), q.x, q.y - 0.2, "#ff4a4a"); } shake = Math.max(shake, 1.3); flash = 0.35; flashColor = "255,60,60"; }
         if (e.rider !== "player") continue;
@@ -65,7 +66,7 @@ export function createEffects(reducedMotion: boolean) {
         if (e.type === "roadblock" || (e.type === "heat" && !state.events.some((o) => o.type === "alarm"))) shout(pick(e.type), 0.5, 0.3, "#7fb0ff");
       }
     },
-    dust(x: number, y: number) { burst(x, y, 2, ["#d9b48a", "#b98c5e"], 0.14); seq++; },
+    dust(x: number, y: number, snow = false) { burst(x, y, 2, snow ? ["#ffffff", "#dde6f3"] : ["#d9b48a", "#b98c5e"], 0.14); seq++; },
     sparks(x: number, y: number) { burst(x, y, 4, ["#ffe27a", "#ff9a2e"], 0.35, true); seq++; },
     smoke(x: number, y: number, frame: number) { const g = frame <= 20 ? "#3a3246" : "#8d86a0"; parts.push({ x: x + ((seq++ % 5) - 2) / 300, y, vx: 0.02, vy: -0.22, life: 0, max: 0.8, size: 0.02, color: g, star: false, float: true }); },
     offset(time: number): [number, number] {

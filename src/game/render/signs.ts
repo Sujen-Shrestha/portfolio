@@ -8,10 +8,12 @@ const w = (ne: string, en: string): Words => ({ ne, en });
 const of = (words: Words, color: string, size = 0.72): Entry => ({ words, color, size });
 const join = (l: Words, r: Words, sep = " "): Words => ({ ne: l.ne + sep + r.ne, en: l.en + sep + r.en });
 const FIRMS = [w("मोबाइल", "Mobile"), w("मोमो", "Momo"), w("मेडिकल", "Medical"), w("टेलर्स", "Tailors"), w("किराना", "Grocery"), w("बाइक वर्कसप", "Bike Workshop"), w("ब्युटी पार्लर", "Beauty Parlour")];
+/** Yellow warning signs. */
+export const WARN: Record<string, Words> = { slow: w("बिस्तारै!", "SLOW!"), bend: w("घुम्ती", "SHARP BEND"), split: w("बाटो छुट्टिन्छ", "ROAD SPLITS"), slide: w("पहिरो", "LANDSLIDE"), bridge: w("पुल", "BRIDGE"), narrow: w("साँघुरो बाटो", "NARROW ROAD"), wide: w("फराकिलो बाटो", "ROAD WIDENS"), bumps: w("खाल्डाखुल्डी", "BUMPY ROAD"), gravel: w("ग्राभेल", "GRAVEL"), snow: w("हिउँ", "SNOW"), fog: w("कुहिरो", "FOG"), wild: w("वन्यजन्तु", "WILD ANIMALS"), tilt: w("ढल्केको बाटो", "TILTED ROAD") };
 const HERE = w("पोखरा", "Pokhara");
 
 /** What each panel of a sprite says, in the order the panels were built. seed tells one bus or café from the next. */
-function entries(name: string, seed: number, z: number, map: MapDef): Entry[] {
+function entries(name: string, seed: number, z: number, map: MapDef, say?: string): Entry[] {
   const routes = map.routes ?? [HERE], area = map.areas?.find((a) => z < a.to)?.names ?? [HERE];
   const to = routes[seed % routes.length], from = routes[(seed * 5 + 3) % routes.length], local = area[seed % area.length];
   switch (name) {
@@ -32,7 +34,10 @@ function entries(name: string, seed: number, z: number, map: MapDef): Entry[] {
     case "truck-back": return [of(w("फेरि भेटौंला", "See you again"), "#ffe28a", 0.8), of(w("हर्न प्लिज", "Horn please"), "#fff", 0.8)];
     case "tempo-front": case "tempo-back": return [of(w("सफा टेम्पो", "Safa Tempo"), "#1d7a45")];
     case "taxi-front": case "taxi-back": return [of(w("ट्याक्सी", "TAXI"), "#1a0f2b", 0.9)];
-    case "sign": return [of(w("बिस्तारै!", "SLOW!"), "#c81f2b", 0.42)];
+    case "sign": return [of(WARN[say ?? "slow"], "#c81f2b", 0.42)];
+    case "splitboard": { const f = map.forks?.find((q) => q.from > z - 30); return f ? [of(f.left.name, "#ffe28a", 0.6), of(f.right.name, "#ffffff", 0.6)] : []; }
+    case "shrine": return [of(w("सेतीदेवी माई", "Seti Devi Mai"), "#ffd34d", 0.7)];
+    case "gumba": return [of(w("बौद्ध गुम्बा", "Boudha Gumba"), "#ffd34d", 0.7)];
     case "shop": return [of(join(local, w("चिया पसल", "Tea Shop")), "#fff", 0.66)];
     case "cafe": return [of(join(local, w("क्याफे", "Café")), "#ffe27a", 0.66)];
     case "hotel": return [of(join(w("होटल", "Hotel"), local), "#fff", 0.62)];
@@ -42,4 +47,4 @@ function entries(name: string, seed: number, z: number, map: MapDef): Entry[] {
   }
   return [];
 }
-export const signText = (name: string, seed: number, z: number, map: MapDef, l: Language): SignWord[] => entries(name, seed, z, map).map((e) => ({ text: e.words[l], color: e.color, size: e.size }));
+export const signText = (name: string, seed: number, z: number, map: MapDef, l: Language, say?: string): SignWord[] => entries(name, seed, z, map, say).map((e) => ({ text: e.words[l], color: e.color, size: e.size }));

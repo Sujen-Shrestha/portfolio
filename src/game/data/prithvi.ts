@@ -1,5 +1,5 @@
 import type { MapDef, Site } from "../sim/types";
-import { dress, placeSites, road, shapeLand, w, type Marks } from "./course";
+import { bridge, dress, lay, pit, placeSites, rail, road, shapeLand, w, type Marks } from "./course";
 
 const PATROLS = [1000, 2700, 4100, 6500];
 const LENGTH = 7800, HALF = 7;
@@ -21,10 +21,20 @@ const sites: Site[] = [
   { id: "mugling", name: "Mugling Bridge", nepali: "मुग्लिन पुल", z: 5700 },
   { id: "bandipur", name: "Bandipur", nepali: "बन्दीपुर", z: 7000 },
 ];
-const marks: Marks = { benighat: { kind: "jhulunge", x: -36 }, manakamana: { kind: "cablecar", x: 30, hill: 3, wide: 12 }, mugling: { kind: "truss", x: -36 }, bandipur: { kind: "bandipur", x: 32, hill: 6, wide: 14 } };
+const marks: Marks = { benighat: { kind: "jhulunge", x: -36 }, manakamana: { kind: "cablecar", x: 30, hill: 3, wide: 12 }, bandipur: { kind: "bandipur", x: 32, hill: 6, wide: 14 } };
 segments.forEach((s, i) => { s.lake = 13 + Math.sin(i / 8) * 1.4 + 30 * Math.max(0, 1 - (i * 5) / 260); });
+/** Krishnabhir, and another slope as bad. */
+const SLIDES = [1800, 3820];
+rail(segments, 250, 7700);
+for (const [a, b] of [[1450, 1560], [3060, 3160], [6120, 6220]]) for (let i = a / 5; i <= b / 5; i++) segments[i].rail = undefined;
+bridge(segments, HALF, 5650, 5750, true);
+bridge(segments, HALF, 2560, 2610);
+lay(segments, 1880, 2060, { rough: 0.7 });
+lay(segments, 4760, 4920, { rough: 0.6, surface: "gravel" });
+lay(segments, 6300, 6460, { tilt: 0.7 });
+pit(segments, HALF, 700, 7400, 150, 73);
 shapeLand(segments, sites, marks);
-dress(segments, sites, marks, { patrols: PATROLS, seed: 612, half: HALF, left: ["guard", "guard", "bush", "rock", "flags"], right: ["house", "bamboo", "rock", "shop", "pine", "wall"], town: ["fishstall", "hotel", "shop", "cafe", "fishstall"], hill: ["pine", "tree", "pine", "house"], towns: [[180, 520], [2150, 2600], [4180, 4400], [5450, 5950], [6600, 6880]], every: [3, 3, 2, 1] });
+dress(segments, sites, marks, { patrols: PATROLS, seed: 612, half: HALF, slides: SLIDES, left: ["bush", "tree", "rock", "flags", "bamboo"], right: ["house", "bamboo", "rock", "shop", "pine", "wall"], town: ["fishstall", "hotel", "shop", "cafe", "fishstall"], hill: ["pine", "tree", "pine", "house"], towns: [[180, 520], [2150, 2600], [4180, 4400], [5450, 5950], [6600, 6880]], every: [3, 3, 2, 1] });
 placeSites(segments, sites, marks, { tall: "pine", round: "tree", low: "bush" });
 
 const areas = [
@@ -38,8 +48,8 @@ const areas = [
 ];
 const routes = [w("काठमाडौं", "Kathmandu"), w("पोखरा", "Pokhara"), w("गोरखा", "Gorkha"), w("मुग्लिन", "Mugling"), w("दमौली", "Damauli"), w("नारायणगढ", "Narayangadh"), w("लमजुङ", "Lamjung"), w("धादिङबेसी", "Dhading Besi"), w("बिरगञ्ज", "Birgunj"), w("बुटवल", "Butwal")];
 export const PRITHVI: MapDef = {
-  id: "prithvi", course: "prithvi-gorge", name: "Prithvi Highway", nepali: "पृथ्वी राजमार्ग", theme: "prithvi", rough: 2,
+  id: "prithvi", course: "prithvi-mugling", name: "Prithvi Highway", nepali: "पृथ्वी राजमार्ग", theme: "prithvi", rough: 2,
   about: w("एकातिर त्रिशूली, अर्कोतिर ट्रकको लाम।", "The Trishuli on one side, a line of trucks on the other."),
-  segments, length: LENGTH, half: HALF, edge: "river", drop: 11, sites, areas, routes,
+  segments, length: LENGTH, half: HALF, edge: "river", drop: 11, sites, areas, routes, slides: SLIDES,
   patrols: PATROLS, traffic: { mix: ["truck", "coach", "truck", "bus", "micro", "truck", "coach", "jeep", "truck", "microbus"], gap: 0.8, cows: 0.8 },
 };

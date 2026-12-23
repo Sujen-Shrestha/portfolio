@@ -1,24 +1,26 @@
 import { sample } from "../sim/track";
 import { halfOf, SEG, type MapDef, type ThemeId } from "../sim/types";
 import { project, type Camera } from "./project";
-import { section, waterLevel, type Point } from "./terrain";
-import { THEMES, type Theme } from "./themes";
+import { CAMBER, edges, section, waterLevel, type Point } from "./terrain";
+import { SNOW, THEMES, type Theme } from "./themes";
 
 export const DRAW = 180;
 const FOG_STEPS = 24;
 
 type RGB = [number, number, number];
 const rgb = (hex: string): RGB => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+/** Colours after dark: dimmed to the light there is. */
+const dim = (c: RGB, night?: string): RGB => (night ? (rgb(night).map((n, i) => Math.round((c[i] * n) / 255)) as RGB) : c);
 const blend = (a: RGB, b: RGB, t: number) => a.map((v, i) => Math.round(v + (b[i] - v) * t)) as RGB;
 /** A theme's colours, each pre-blended into the haze by distance. */
 function mixPalette(t: Theme) {
   const thick = t.clear < 0.5 ? 0.97 : 0.8;
-  const fogged = (c: string | RGB) => Array.from({ length: FOG_STEPS }, (_, i) => `rgb(${blend(typeof c === "string" ? rgb(c) : c, t.haze, (i / (FOG_STEPS - 1)) ** 1.4 * thick)})`);
+  const fogged = (c: string | RGB) => Array.from({ length: FOG_STEPS }, (_, i) => `rgb(${blend(dim(typeof c === "string" ? rgb(c) : c, t.night), t.haze, (i / (FOG_STEPS - 1)) ** 1.4 * thick)})`);
   const slope = ([a, b]: [string, string]) => Array.from({ length: 8 }, (_, i) => fogged(blend(rgb(a), rgb(b), i / 7)));
   return {
     verge: t.verge.map(fogged), tread: slope(t.tread), riser: slope(t.riser), crest: fogged(t.crest), bank: t.bank.map(fogged),
     low: t.low.map(fogged), glint: t.glint ? fogged(t.glint) : null, wall: t.wall ? { ...t.wall, colors: t.wall.colors.map(fogged) } : null,
-    tar: t.tar.map(fogged), dirt: t.dirt.map(fogged), gravel: t.gravel.map(fogged), edge: fogged("#f3ecff"), dash: fogged("#ffc83d"), clear: t.clear,
+    tar: t.tar.map(fogged), dirt: t.dirt.map(fogged), gravel: t.gravel.map(fogged), snow: SNOW.map(fogged), stream: t.stream.map(fogged), dark: fogged("#2c2536"), stone: fogged("#6d6066"), slush: fogged("#b4c0d6"), edge: fogged("#f3ecff"), dash: fogged("#ffc83d"), clear: t.clear,
   };
 }
 const palettes = new Map<ThemeId, ReturnType<typeof mixPalette>>();
@@ -67,8 +69,9 @@ export function drawStrip(c: CanvasRenderingContext2D, map: MapDef, road: Slice[
   if (n % stride === 0) {
     const end = road[Math.min(road.length - 1, n + stride)];
     const A = section(map, near.i), B = section(map, end.i), level = waterLevel(map);
-    const shore = A.left.length - 1;
-    face([A.left[shore][0], level], [-1400, level], [B.left[shore][0], level], [-1400, level], C.low[(near.i >> 1) & 1][fog], end);
+    const shore = A.left.length - 1, over = !!map.segments[near.i].deck, river = C.stream[(near.i >> 1) & 1][fog];
+    if (over) face([1400, level], [-1400, level], [1400, level], [-1400, level], river, end);
+    else face([A.left[shore][0], level], [-1400, level], [B.left[shore][0], level], [-1400, level], C.low[(near.i >> 1) & 1][fog], end);
     if (C.wall) { // the other side of the gorge
       const { x, h: up, colors } = C.wall, lean = (i: number) => Math.sin(i * 0.05) * 9 + Math.sin(i * 0.021) * 14, a = lean(near.i), b = lean(end.i), col = colors[(near.i >> 2) & 1][fog];
       face([-x - a, level], [-x - 26 - a, level + up * 0.6 + a], [-x - b, level], [-x - 26 - b, level + up * 0.6 + b], col, end);
@@ -81,6 +84,7 @@ export function drawStrip(c: CanvasRenderingContext2D, map: MapDef, road: Slice[
       face([x, level], [x - len, level], [x - 1, level], [x - len + 2, level], C.glint[fog], mid);
       c.globalAlpha = 1;
     }
+    if (!over) {
     for (let k = shore; k > 0; k--) face(A.left[k], A.left[k - 1], B.left[k], B.left[k - 1], C.bank[k - 1][fog], end);
     const top = A.right.length - 1;
     face(A.right[top], A.right[top - 1], B.right[top], B.right[top - 1], C.crest[fog], end);
@@ -88,23 +92,118 @@ export function drawStrip(c: CanvasRenderingContext2D, map: MapDef, road: Slice[
       const t = (k - 1) >> 1;
       face(A.right[k], A.right[k - 1], B.right[k], B.right[k - 1], (k % 2 ? C.tread : C.riser)[t][fog], end);
     }
+    }
   }
 
-  const flat = (xa: number, xb: number, color: string) => face([xa, near.y], [xb, near.y], [xa, far.y], [xb, far.y], color, far);
-  const R = halfOf(map);
-  // Only beside the tarmac: anything under it would show through as a hairline between strips.
-  for (const s of [-1, 1]) { flat(s * (R + 1.7), s * (R + 1.1), C.verge[band][fog]); flat(s * (R + 1.2), s * (R - 0.1), C.dirt[band][fog]); }
-  const loose = map.segments[near.i].surface === "gravel";
-  flat(-R, R, (loose ? C.gravel : C.tar)[band][fog]);
-  if (loose) { // worn wheel tracks, no paint
-    if (n < 90) for (const x of [-R * 0.62, -R * 0.38, R * 0.38, R * 0.62]) flat(x - 0.28, x + 0.28, C.dirt[band ^ 1][fog]);
-  } else if (n < 110) {
-    flat(-R + 0.15, -R + 0.32, C.edge[fog]);
-    flat(R - 0.32, R - 0.15, C.edge[fog]);
-    if (R >= 6) { // highway: solid double centre line, broken white lane lines
-      flat(-0.22, -0.08, C.dash[fog]);
-      flat(0.08, 0.22, C.dash[fog]);
-      if (near.i % 3 === 0) for (const x of [-R / 2, R / 2]) flat(x - 0.07, x + 0.07, C.edge[fog]);
-    } else if (near.i % 4 < 2) flat(-0.09, 0.09, C.dash[fog]);
+  const here = map.segments[near.i], next = map.segments[far.i], base = halfOf(map);
+  const arm = (g: typeof here, k: number) => g.ways?.[k] ?? { x: g.mid ?? 0, half: g.half ?? base };
+  if (here.ways) { // the island between the arms
+    const a = here.ways, b = next.ways ?? a, [l0, r0, l1, r1] = [a[0].x + a[0].half + 1, a[1].x - a[1].half - 1, b[0].x + b[0].half + 1, b[1].x - b[1].half - 1];
+    if (r0 > l0) face([l0, near.y], [r0, near.y], [l1, far.y], [r1, far.y], C.tread[1][fog], far);
+  }
+  for (const k of here.ways ? [0, 1] : [0]) {
+    const a = arm(here, k), b = here.ways && !next.ways ? a : arm(next, k), R = a.half, R2 = b.half, way = here.ways?.[k];
+    const ta = way ? 0 : (here.tilt ?? 0) * CAMBER, tb = way ? 0 : (next.tilt ?? 0) * CAMBER;
+    /** A strip along the road, its edges given from the middle and scaled as the width changes. */
+    const lane = (xa: number, xb: number, color: string) => { const q = R2 / R; face([a.x + xa, near.y + xa * ta], [a.x + xb, near.y + xb * ta], [b.x + xa * q, far.y + xa * q * tb], [b.x + xb * q, far.y + xb * q * tb], color, far); };
+    const surface = way?.surface ?? here.surface, rough = way?.rough ?? here.rough ?? 0, snowy = surface === "snow";
+    // Only beside the tarmac: anything under it would show through as a hairline between strips.
+    if (here.deck) { for (const s of [-1, 1]) lane(s * (R + 0.9), s * (R - 0.1), C.edge[fog]); } // kerbs
+    else for (const s of [-1, 1]) { lane(s * (R + 1.7), s * (R + 1.1), (snowy ? C.snow : C.verge)[band][fog]); lane(s * (R + 1.2), s * (R - 0.1), (snowy ? C.snow : C.dirt)[band][fog]); }
+    lane(-R, R, (snowy ? C.snow : surface === "gravel" ? C.gravel : C.tar)[band][fog]);
+    if (surface !== "tar") { // worn wheel tracks, no paint
+      if (n < 90) for (const x of R < 5 ? [-R * 0.4, R * 0.4] : [-R * 0.62, -R * 0.38, R * 0.38, R * 0.62]) lane(x - 0.28, x + 0.28, snowy ? C.slush[fog] : C.dirt[band ^ 1][fog]);
+    } else if (n < 110) {
+      if (!rough) { lane(-R + 0.15, -R + 0.32, C.edge[fog]); lane(R - 0.32, R - 0.15, C.edge[fog]); }
+      if (R >= 6) { // highway: solid double centre line, broken white lane lines
+        lane(-0.22, -0.08, C.dash[fog]);
+        lane(0.08, 0.22, C.dash[fog]);
+        if (near.i % 3 === 0) for (const x of [-R / 2, R / 2]) lane(x - 0.07, x + 0.07, C.edge[fog]);
+      } else if (near.i % 4 < 2) lane(-0.09, 0.09, C.dash[fog]);
+    }
+  }
+}
+
+/** What lies on the road: broken patches, loose stones, old snow, potholes. Drawn once the strips in front are down, so none is cut off. */
+export function drawLitter(c: CanvasRenderingContext2D, map: MapDef, road: Slice[], n: number) {
+  if (n > 70) return;
+  const near = road[n], far = road[n + 1], here = map.segments[near.i], C = paletteOf(map.theme), fog = Math.min(FOG_STEPS - 1, Math.floor((n / DRAW / C.clear) * FOG_STEPS)), base = halfOf(map);
+  /** A flat blot at a place on this strip: metres across, and share of the strip along. */
+  const blot = (x: number, v: number, rx: number, flat: number, color: string, tilt: number) => {
+    const k = near.scale + (far.scale - near.scale) * v, px = near.sx + (far.sx - near.sx) * v + x * k, py = near.sy + (far.sy - near.sy) * v - x * tilt * k, w = rx * k;
+    if (w < 0.7) return;
+    c.fillStyle = color; c.beginPath(); c.ellipse(px, py, w, Math.max(0.4, w * flat), 0, 0, 7); c.fill();
+  };
+  for (const k of here.ways ? [0, 1] : [0]) {
+    const way = here.ways?.[k], R = way?.half ?? here.half ?? base, mid = way?.x ?? here.mid ?? 0, tilt = way ? 0 : (here.tilt ?? 0) * CAMBER;
+    const surface = way?.surface ?? here.surface, rough = way?.rough ?? here.rough ?? 0;
+    if (rough && surface === "tar") for (let j = 0; j < 3; j++) { // tar worn through to the dirt
+      const x = (((near.i * 37 + j * 61) % 100) / 50 - 1) * (R - 1.3), v = ((near.i * 23 + j * 41) % 10) / 10, wide = 0.5 + ((near.i * 13 + j * 7) % 10) / 9, dirt = C.dirt[j & 1][fog];
+      blot(mid + x, v, wide, 0.2, C.dark[fog], tilt); blot(mid + x + wide * 0.5, v, wide * 0.7, 0.2, C.dark[fog], tilt); blot(mid + x, v, wide * 0.88, 0.17, dirt, tilt); blot(mid + x + wide * 0.5, v, wide * 0.6, 0.17, dirt, tilt);
+    }
+    if (n < 40 && (surface !== "tar" || rough)) for (let j = 0; j < 14; j++) {
+      const x = (((near.i * 29 + j * 47) % 89) / 44.5 - 1) * (R - 0.1), v = ((near.i * 17 + j * 31) % 53) / 53, big = 0.05 + ((near.i + j * 3) % 5) * 0.02;
+      if (surface === "snow") blot(mid + x, v, big * 3, 0.22, C.slush[fog], tilt);
+      else { blot(mid + x, v, big, 0.6, C.stone[fog], tilt); blot(mid + x - big * 0.2, v, big * 0.6, 0.5, C.dirt[0][fog], tilt); }
+    }
+    if (!way) for (const x of here.holes ?? []) { blot(mid + x, 0.5, 0.8, 0.24, C.dirt[0][fog], tilt); blot(mid + x, 0.5, 0.64, 0.2, C.dark[fog], tilt); blot(mid + x, 0.42, 0.44, 0.13, C.stone[fog], tilt); }
+  }
+}
+
+const FLAGS = ["#2f6fe0", "#ffffff", "#e2333a", "#23a35c", "#ffc21f"], FRAMES = ["#c81f3a", "#e8a520", "#ffffff", "#2f7de0", "#d9b48a"];
+/** What stands along the very edge of the road and follows its every bend: barriers, bridge sides, the mirror wall, flags overhead. */
+export function drawEdge(c: CanvasRenderingContext2D, map: MapDef, road: Slice[], n: number, time: number, w: number) {
+  const near = road[n], far = road[n + 1], s = map.segments[near.i];
+  if (!s.rail && !s.deck && !s.mirrors && !s.flags) return;
+  const C = paletteOf(map.theme), fog = Math.min(FOG_STEPS - 1, Math.floor((n / DRAW / C.clear) * FOG_STEPS)), { haze, night } = THEMES[map.theme];
+  const tint = (hex: string) => `rgb(${blend(dim(rgb(hex), night), haze, (fog / (FOG_STEPS - 1)) ** 1.4 * 0.8)})`;
+  const [l0, r0] = edges(map, near.i), [l1, r1] = edges(map, far.i);
+  const at = (q: Slice, x: number, up: number): Point => [q.sx + x * q.scale, q.sy - up * q.scale];
+  const quad = (pts: Point[], color: string) => { if (pts.every((p) => p[0] < -w * 0.15) || pts.every((p) => p[0] > w * 1.15)) return; c.fillStyle = color; c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(...p) : c.moveTo(...p))); c.fill(); };
+  /** An upright panel running along the road, between two heights. */
+  const along = (x0: number, x1: number, low: number, high: number, color: string) => quad([at(near, x0, low), at(near, x0, high), at(far, x1, high), at(far, x1, low)], color);
+  const post = (x: number, up: number, thick: number, color: string) => { const [px, py] = at(near, x, up), k = Math.max(1, thick * near.scale); c.fillStyle = color; c.fillRect(px - k / 2, py, k, up * near.scale); };
+  const OUT = 1.25;
+  for (const side of [-1, 1]) {
+    if (!(s.deck || (side < 0 && s.rail))) continue;
+    const x0 = side < 0 ? l0 - OUT : r0 + OUT, x1 = side < 0 ? l1 - OUT : r1 + OUT;
+    if (s.deck === "truss") {
+      along(x0, x1, 0.2, 0.5, tint("#8f3a24")); along(x0, x1, 0.95, 1.15, tint("#c4532f")); along(x0, x1, 5.3, 5.7, tint("#c4532f"));
+      const k = Math.max(1, near.scale * 0.16), up = near.i % 2; // the zigzag between the chords
+      c.strokeStyle = tint("#a8452a"); c.lineWidth = k; c.beginPath(); c.moveTo(...at(near, x0, up ? 5.4 : 0.3)); c.lineTo(...at(far, x1, up ? 0.3 : 5.4)); c.stroke();
+      post(x0, 5.6, 0.22, tint("#c4532f"));
+    } else if (s.deck) { along(x0, x1, 0, 0.35, tint("#cfc6bb")); along(x0, x1, 0.62, 0.72, tint("#e9e2d6")); along(x0, x1, 0.95, 1.1, tint("#e9e2d6")); post(x0, 1.1, 0.2, tint("#cfc6bb")); }
+    else if (s.rail === "stone") { along(x0, x1, 0, 0.8, tint(near.i % 2 ? "#e9f0e2" : "#2a2136")); along(x0, x1, 0.8, 0.9, tint("#b8ae9c")); }
+    else { // steel, on posts, with a reflector on each
+      along(x0, x1, 0.45, 0.85, tint("#aab2c6")); along(x0, x1, 0.58, 0.68, tint("#6f788e")); along(x0, x1, 0.8, 0.87, tint("#e6ebf6"));
+      post(x0, 0.95, 0.14, tint("#7d8599"));
+      if (n < 60) { const [px, py] = at(near, x0, 0.98), k = Math.max(1.5, near.scale * 0.09); c.fillStyle = near.i % 2 ? "#ff4a3a" : "#ffc21f"; c.fillRect(px - k, py - k, k * 2, k * 2); }
+    }
+  }
+  if (s.deck === "truss" && near.i % 3 === 0) { // portal over the road
+    const [ax, ay] = at(near, l0 - OUT, 5.7), [bx] = at(near, r0 + OUT, 5.7), k = Math.max(1, near.scale * 0.3);
+    c.fillStyle = tint("#c4532f"); c.fillRect(ax, ay, bx - ax, k);
+    c.strokeStyle = tint("#8f3a24"); c.lineWidth = k * 0.6; c.beginPath(); c.moveTo(ax, ay + k * 4); c.lineTo(ax + k * 4, ay + k); c.moveTo(bx, ay + k * 4); c.lineTo(bx - k * 4, ay + k); c.stroke();
+  }
+  if (s.mirrors) { // hundreds of mirrors, left by drivers for a safe journey
+    const x0 = r0 + 1.4, x1 = r1 + 1.4, H = 3.6;
+    along(x0, x1, 0, H, tint(near.i % 2 ? "#8d7a72" : "#84716a")); along(x0, x1, H, H + 0.25, tint("#c81f3a"));
+    if (n < 60) for (let row = 0; row < 4; row++) for (let col = 0; col < 5; col++) {
+      const id = near.i * 20 + row * 5 + col, mix = (u: number): [number, Slice] => [x0 + (x1 - x0) * u, { ...near, sx: near.sx + (far.sx - near.sx) * u, sy: near.sy + (far.sy - near.sy) * u, scale: near.scale + (far.scale - near.scale) * u }];
+      const u = (col + 0.12) / 5, v = u + 0.135 + ((id * 7) % 4) * 0.012, low = 0.35 + row * 0.8 + ((id * 13) % 5) * 0.03, high = low + 0.5 + ((id * 11) % 4) * 0.05, [xa, a] = mix(u), [xb, b] = mix(v), [xc, d] = mix(u + 0.02), [xe, e] = mix(v - 0.02);
+      quad([at(a, xa, low), at(a, xa, high), at(b, xb, high), at(b, xb, low)], tint(FRAMES[(id * 3) % 5]));
+      const glint = Math.sin(time * 2.2 + id * 1.7 + near.scale * 0.12) > 0.72;
+      quad([at(d, xc, low + 0.08), at(d, xc, high - 0.08), at(e, xe, high - 0.08), at(e, xe, low + 0.08)], glint ? "#ffffff" : tint(["#a9cfe8", "#c9e0ee", "#8fb8da"][id % 3]));
+    }
+    if (n < 45 && near.i % 2) for (let i = 0; i < 6; i++) { const [px, py] = at(near, x0 - 0.1, H - 0.1 - Math.sin((i / 5) * Math.PI) * 0.5), k = near.scale * 0.13; c.fillStyle = i % 2 ? "#ff8a1f" : "#ffd34d"; c.beginPath(); c.arc(px + i * k * 1.6, py, k, 0, 7); c.fill(); } // marigolds
+  }
+  if (s.flags) { // two lines of prayer flags, from roof to roof
+    for (const [up, sag, lean] of [[7.6, 1.7, 0], [8.4, 1.2, 1]]) {
+      const a = l0 - 4, b = r0 + 4, N = 24, y = (u: number) => up + lean * (u - 0.5) * 1.4 - Math.sin(u * Math.PI) * sag;
+      c.strokeStyle = "rgba(40,28,48,.7)"; c.lineWidth = Math.max(0.6, near.scale * 0.03); c.beginPath();
+      for (let i = 0; i <= 12; i++) { const p = at(near, a + ((b - a) * i) / 12, y(i / 12)); if (i) c.lineTo(...p); else c.moveTo(...p); }
+      c.stroke();
+      for (let i = 0; i < N; i++) { const u = (i + 0.5) / N, [px, py] = at(near, a + (b - a) * u, y(u)), k = near.scale * 0.42, flap = Math.sin(time * 5 + i * 0.9) * k * 0.16; quad([[px - k * 0.45, py], [px + k * 0.45, py], [px + k * 0.45 + flap, py + k], [px - k * 0.45 + flap, py + k]], tint(FLAGS[i % 5])); }
+    }
   }
 }

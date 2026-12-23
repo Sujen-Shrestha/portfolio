@@ -58,27 +58,48 @@ export type Rider = {
   finishTick: number | null;
 };
 
-export type VehicleKind = "microbus" | "micro" | "bus" | "coach" | "jeep" | "truck" | "tempo" | "taxi" | "tractor" | "cow" | "pedestrian";
+export type VehicleKind = "microbus" | "micro" | "bus" | "coach" | "jeep" | "truck" | "tempo" | "taxi" | "tractor" | "cow" | "pedestrian" | "rock";
 export type Vehicle = { id: number; kind: VehicleKind; z: number; x: number; speed: number; w: number; l: number;
   /** Changing lanes: from where, to where, and ticks into the move; below zero it is still only indicating. */
   from?: number; aim?: number; turn?: number;
   /** Ticks until the driver next thinks of changing lanes. */
-  wait?: number };
+  wait?: number;
+  /** On a fork: which way it takes, and its place across a road as a share of half the width. */
+  way?: -1 | 1; lane?: number;
+  /** Height above the road, for falling rocks. */
+  y?: number;
+  /** Waiting behind fallen rock. */
+  stuck?: boolean;
+  /** Its sprite, if not the usual one for its kind. */
+  look?: string };
 
 export type SimEvent = {
-  type: "hit" | "steal" | "crash" | "jump" | "heat" | "busted" | "roadblock" | "finish" | "splash" | "bump" | "cheer" | "start" | "stall" | "lead" | "lostlead" | "alarm" | "trample" | "nearmiss";
+  type: "hit" | "steal" | "crash" | "jump" | "heat" | "busted" | "roadblock" | "finish" | "splash" | "bump" | "cheer" | "start" | "stall" | "lead" | "lostlead" | "alarm" | "trample" | "nearmiss" | "slide";
   rider: RiderId;
   other?: RiderId;
   kind?: AttackKind;
 };
 
-export type Segment = { curve: number; y: number; surface: "tar" | "gravel"; props: { kind: string; x: number }[]; /** Distance from the road centre to deep water on the left. */ lake?: number; /** 1 on open hillside, near 0 where a landmark needs level ground. */ rise?: number; /** The same for ground beyond a landmark, and a low hill to stand it on. */ knoll?: { x: number; h: number; /** Half-width of its level top. */ w: number; near: number } };
+export type Surface = "tar" | "gravel" | "snow";
+export type RailKind = "steel" | "stone";
+/** One arm of a fork: its centre line, half its width, and what it is made of. */
+export type Way = { x: number; half: number; surface: Surface; rough?: number; stretch?: number };
+export type Segment = { curve: number; y: number; surface: Surface; props: { kind: string; x: number; /** What a warning sign says. */ say?: string }[];
+  /** Half the width here and how far the middle has shifted, where they differ from the map's; the two arms of a fork. */ half?: number; mid?: number; ways?: [Way, Way];
+  /** 0 smooth to 1 broken; lean of the surface, 1 being steep with its right side high; potholes, metres from the middle. */ rough?: number; tilt?: number; holes?: number[];
+  /** A barrier along the left edge; or a bridge, with one on each side and a drop beyond. */ rail?: RailKind; deck?: boolean | "truss";
+  /** A wall of votive mirrors along the right edge; prayer flags strung across. */ mirrors?: boolean; flags?: boolean; /** Distance from the road centre to deep water on the left. */ lake?: number; /** 1 on open hillside, near 0 where a landmark needs level ground. */ rise?: number; /** The same for ground beyond a landmark, and a low hill to stand it on. */ knoll?: { x: number; h: number; /** Half-width of its level top. */ w: number; near: number } };
+export type ForkWay = { half: number; surface?: Surface; rough?: number; /** Metres ridden for each metre of progress; above 1 is the long way round. */ stretch?: number; name: Words; /** Animals that wander onto it. */ beasts?: string[] };
+export type Fork = { from: number; to: number; left: ForkWay; right: ForkWay };
 export type Site = { id: string; name: string; nepali: string; z: number };
 export type MapDef = { id: string; /** Key for best times; change it when the route changes. */ course: string; name: string; nepali: string; segments: Segment[]; length: number; /** Half the width of the tarmac: about 4.5 in a city, 7 on a highway. */ half?: number; /** Famous places along the way. */ sites?: Site[]; /** Neighbourhoods up to each distance, for the names over shops and cafés. */ areas?: { to: number; names: Words[] }[]; /** Where the buses go. */ routes?: Words[];
   /** Which light and land to draw: see render/themes.ts. */ theme: ThemeId;
   /** Difficulty out of five, and what to expect. */ rough: number; about: Words;
   /** What swallows riders who leave the road on the left; none if it is safe. And how far below the road it lies. */ edge?: Edge; drop?: number;
   /** Height of the hillsides; 1 is Pokhara. */ hills?: number;
+  /** At most this many officers after the player at once, whatever the difficulty allows. */ pursuers?: number;
+  /** A ring: the route ends about where it began. */ loop?: boolean;
+  /** Where the road divides, and where hillsides may come down. */ forks?: Fork[]; slides?: number[];
   /** Strength of the crosswind, m/s sideways. */ wind?: number;
   /** Where officers wait, if not at the usual spots. */ patrols?: number[];
   /** Extra rival speed, m/s, for roads where it is easy to go flat out. */ pace?: number;
@@ -115,6 +136,8 @@ export type RaceState = {
   /** Whether the player was in front last tick. */
   leading: boolean;
   roadblock: { z: number; gapX: number } | null;
+  /** Landslides still to come, by distance. */
+  slides: number[];
   phase: "countdown" | "racing" | "over";
   /** What happened this tick; cleared at the start of each step. */
   events: SimEvent[];

@@ -1,13 +1,17 @@
 import { RULES } from "../data/difficulty";
-import { sample } from "./track";
+import { overEdge, roadAt, sample, type Road } from "./track";
 import { next } from "./rng";
-import { DT, halfOf, SEG, type Input, type MapDef, type RaceState, type Rider } from "./types";
+import { DT, SEG, type Input, type MapDef, type RaceState, type Rider } from "./types";
 
 const GRAVITY = 12;
 export const STEER_SPEED = 7.5; // m/s sideways at full lean
 export const BEND_PUSH = 0.62;
 const BRAKE = 22;
 const OFFROAD = 0.4;
+const LOOSE = { tar: 1, gravel: 0.92, snow: 0.84 }; // share of top speed each surface allows
+const TILT_PUSH = 1.6; // m/s sideways on the steepest camber
+const RAIL = 1; // metres of verge before the barrier
+const VAULT = 26, OUTWARD = 2.2; // m/s along and across at which a barrier no longer holds
 export const TUMBLE = 75; // ticks on the ground before getting up
 export const DEAD_START = 100; // ticks spent kicking a bike that will never start
 /** Ticks of kicking before the engine catches; a battered bike is stubborn. */
@@ -53,8 +57,8 @@ function stepFallen(state: RaceState, r: Rider) {
   if (!b) return;
   b.speed = Math.max(0, b.speed - (b.y > 0 ? 12 : 19) * DT);
   b.z += b.speed * DT;
-  const room = halfOf(state.map) + 1.5, lake = state.map.segments[Math.floor(b.z / SEG)]?.lake ?? 99;
-  b.x = Math.max(-Math.min(room, lake - 1.2), Math.min(room, b.x + b.vx * DT));
+  const here = state.map.segments[Math.floor(b.z / SEG)], road = roadAt(state.map, b.z, b.x), room = road.half + (here?.deck || here?.rail ? 0.8 : 1.5), lake = here?.lake ?? 99;
+  b.x = Math.max(Math.max(road.x - room, 1.2 - lake), Math.min(road.x + room, b.x + b.vx * DT));
   b.vx *= 1 - (b.y > 0 ? 0.5 : 4) * DT;
   b.vy -= GRAVITY * DT;
   b.y += b.vy * DT;
@@ -73,8 +77,8 @@ function recover(state: RaceState, r: Rider, input: Input) {
       const pace = r.kind !== "player" ? 6.5 : input.throttle ? 7.8 : 5;
       r.speed = (dz / d) * pace;
       // Left and right dodge on the way; close to the bike, go straight for it.
-      const edge = halfOf(state.map) + 1.5;
-      r.x = input.steer && Math.abs(dz) > 3 ? Math.max(-edge, Math.min(edge, r.x + input.steer * 6 * DT)) : r.x + (dx / d) * pace * DT;
+      const road = roadAt(state.map, r.z, r.x), edge = road.half + 1.5;
+      r.x = input.steer && Math.abs(dz) > 3 ? Math.max(road.x - edge, Math.min(road.x + edge, r.x + input.steer * 6 * DT)) : r.x + (dx / d) * pace * DT;
       return;
     }
   }
@@ -104,25 +108,24 @@ export function stepRider(state: RaceState, r: Rider, input: Input) {
   if (r.safeTicks > 0) r.safeTicks--;
   if (r.cheerTicks > 0 && --r.cheerTicks === CHEER_AT && r.mode === "riding") state.events.push({ type: "cheer", rider: r.id, other: r.cheerFor ?? undefined });
   const riding = r.mode === "riding";
-  const oldZ = r.z;
+  const oldZ = r.z, oldX = r.x, road = roadAt(state.map, r.z, r.x);
 
   if (riding) {
     const steer = Math.max(-1, Math.min(1, input.steer));
-    r.lean += (steer - r.lean) * 0.2;
+    r.lean += (steer - r.lean) * (road.surface === "snow" ? 0.09 : 0.2);
     indicate(r, steer);
     r.braking = input.brake ? 8 : Math.max(0, r.braking - 1); // held briefly, so a tap still shows
     if (r.y < 0.1) {
-      const offroad = Math.abs(r.x) > halfOf(state.map) && r.kind !== "police"; // officers know the verge
+      const offroad = Math.abs(r.x - road.x) > road.half && r.kind !== "police"; // officers know the verge
       const here = sample(state.map, r.z);
-      const gravel = here.surface === "gravel" ? 0.92 : 1;
-      const top = r.bike.topSpeed * (offroad ? OFFROAD : slipstream(state, r) * gravel);
+      const top = r.bike.topSpeed * (offroad ? OFFROAD : slipstream(state, r) * LOOSE[road.surface] * (1 - 0.12 * road.rough));
       if (input.brake) r.speed -= BRAKE * DT;
       else if (r.speed > top) r.speed = Math.max(top, r.speed - (offroad ? 20 : 4) * DT);
       else if (input.throttle) r.speed = Math.min(top, r.speed + r.bike.accel * (1 - (r.speed / top) ** 2) * DT);
       else r.speed -= 3 * DT;
       r.speed = Math.max(0, r.speed);
       const push = (-here.curve * r.speed * r.speed * BEND_PUSH) / r.bike.grip;
-      r.x += (r.lean * STEER_SPEED * r.bike.grip * Math.min(1, r.speed / 12) + push + gust(state.map, state.tick) * Math.min(1, r.speed / 12)) * DT;
+      r.x += (r.lean * STEER_SPEED * r.bike.grip * Math.min(1, r.speed / 12) + push + (gust(state.map, state.tick) - road.tilt * TILT_PUSH) * Math.min(1, r.speed / 12)) * DT;
     }
   } else if (r.mode === "finished") {
     r.speed = Math.max(0, r.speed - 7 * DT);
@@ -136,14 +139,16 @@ export function stepRider(state: RaceState, r: Rider, input: Input) {
   r.x += r.vx * DT;
   r.vx *= 1 - 3 * DT;
   if (Math.abs(r.vx) < 0.01) r.vx = 0;
-  r.x = Math.max(-18, Math.min(18, r.x));
+  r.x = Math.max(road.x - road.half - 11, Math.min(road.x + road.half + 11, r.x));
   const before = sample(state.map, r.z);
-  r.z += r.speed * DT;
+  r.z += (r.speed * DT) / road.stretch;
+  // The arms of a fork swing out, and carry whoever is on them.
+  if (state.map.segments[Math.floor(oldZ / SEG)]?.ways && state.map.segments[Math.floor(r.z / SEG)]?.ways) r.x += roadAt(state.map, r.z, r.x).x - road.x;
   fly(state, r, before);
-  if (riding) hitProps(state, r, oldZ);
+  if (riding) { hitProps(state, r, oldZ); hitHoles(state, r, oldZ, road); }
+  if (riding || r.mode === "crashed") hitRail(state, r, road, (r.x - oldX) / DT);
 
-  const lake = state.map.segments[Math.floor(r.z / SEG)]?.lake;
-  if (lake !== undefined && r.x < -lake && (r.mode === "riding" || r.mode === "crashed")) {
+  if (overEdge(state.map, r.z, r.x) && (r.mode === "riding" || r.mode === "crashed")) {
     Object.assign(r, { mode: "wrecked", modeTicks: 0, frame: 0, attack: null, speed: 0, vx: 0 });
     state.events.push({ type: "splash", rider: r.id });
     return;
@@ -168,7 +173,8 @@ function fly(state: RaceState, r: Rider, before: { y: number; slope: number }) {
 }
 
 function hitProps(state: RaceState, r: Rider, oldZ: number) {
-  if (Math.abs(r.x) < halfOf(state.map) || r.y > 1.5) return;
+  const road = roadAt(state.map, r.z, r.x);
+  if (Math.abs(r.x - road.x) < road.half || r.y > 1.5) return;
   const last = Math.floor(r.z / SEG);
   for (let i = Math.floor(oldZ / SEG) + 1; i <= last; i++) {
     if (!state.map.segments[i]?.props.some((p) => Math.abs(p.x - r.x) < 1)) continue;
@@ -176,4 +182,35 @@ function hitProps(state: RaceState, r: Rider, oldZ: number) {
     r.speed *= 0.4; // a slow bump only stops you short
     state.events.push({ type: "bump", rider: r.id });
   }
+}
+
+/** A pothole jolts whoever rides through it. */
+function hitHoles(state: RaceState, r: Rider, oldZ: number, road: Road) {
+  if (r.y > 0.2 || r.speed < 8) return;
+  for (let i = Math.floor(oldZ / SEG) + 1; i <= Math.floor(r.z / SEG); i++) {
+    if (!state.map.segments[i]?.holes?.some((h) => Math.abs(road.x + h - r.x) < 0.6)) continue;
+    r.speed *= 0.86;
+    r.y = 0.02; r.vy = 1.7;
+    state.events.push({ type: "bump", rider: r.id, other: "hole" });
+  }
+}
+
+/** A barrier turns back a rider who leans on it. One who hits it fast and square goes over. */
+function hitRail(state: RaceState, r: Rider, road: Road, across: number) {
+  const s = state.map.segments[Math.floor(r.z / SEG)], side = r.x < road.x ? -1 : 1;
+  if (!s || !(s.deck || (side < 0 ? s.rail : s.mirrors))) return;
+  const limit = road.half + RAIL;
+  if ((r.x - road.x) * side <= limit || (r.mode === "crashed" && Math.abs(r.vx) > 10)) return;
+  if (!(s.mirrors && side > 0) && r.mode === "riding" && r.kind !== "police" && r.safeTicks === 0 && r.speed >= VAULT && across * side >= OUTWARD) {
+    crash(state, r, "rail");
+    Object.assign(r, { vx: side * 26, y: 0.6, vy: 5 });
+    return;
+  }
+  r.x = road.x + side * limit;
+  if (r.vx * side > 0) r.vx = 0;
+  if (r.mode !== "riding") return;
+  r.speed = Math.max(4, r.speed - 26 * DT);
+  if (state.tick - r.lastBump < 40) return;
+  r.lastBump = state.tick;
+  state.events.push({ type: "bump", rider: r.id, other: "rail" });
 }

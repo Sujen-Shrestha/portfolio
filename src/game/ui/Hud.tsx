@@ -39,9 +39,16 @@ export function Hud({ d }: { d: HudData }) {
         {d.police !== null && <em>{d.police < 6 ? t.beside : `${metres(d.police, l)} ${t.away}`}</em>}
       </div>
       {d.foe && !d.onFoot && <div className="sr-foe"><Bar label={d.foe.name} value={d.foe.stamina} tone="foe" /></div>}
-      {d.site && !d.warn && !d.count && <div className="sr-site" key={d.site.id}>{d.site.name}</div>}
+      {d.site && !d.warn && !d.count && !d.fork && <div className="sr-site" key={d.site.id}>{d.site.name}</div>}
+      {d.fork && !d.warn && !d.count && (
+        <div className="sr-fork" role="status">
+          {([["left", -1], ["right", 1]] as const).map(([k, side]) => (
+            <div key={k} className={d.fork!.side === side ? "on" : ""}><svg viewBox="0 0 24 24" style={{ scale: `${side} 1` }} aria-hidden><path d="M6 21V14c0-4 3-6 7-6h5M13 3l6 5-6 5" /></svg><span><b>{d.fork![k].name}</b><small>{metres(d.fork![k].metres, l)} · {d.fork![k].road}</small></span></div>
+          ))}
+        </div>
+      )}
       {d.warn && <div className="sr-warn" role="status">{d.warn}</div>}
-      {d.wind !== 0 && !d.onFoot && <div className={`sr-wind ${d.wind > 0 ? "right" : "left"}`}>{d.wind < 0 && "« "}{t.wind}{d.wind > 0 && " »"}</div>}
+      {d.wind !== 0 && !d.onFoot && <div className="sr-wind" data-dir={d.wind > 0 ? "right" : "left"}><span>{t.wind}</span><svg viewBox="0 0 60 20" style={{ scale: `${d.wind} 1` }} aria-hidden>{[0, 1, 2].slice(0, d.gale).map((k) => <path key={k} d={`M${4 + k * 18} 3l10 7-10 7`} />)}</svg></div>}
       {d.count && <div className="sr-count" key={d.count}>{d.count}</div>}
       {d.onFoot && <OnFoot d={d} />}
       <Dash d={d} />

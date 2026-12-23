@@ -16,5 +16,5 @@ test("being caught or wrecked keeps its own painting whatever the place", () => 
 test("going over the edge shows the place it happened, in its own words", () => {
   expect(endingArt("drowned", 8, "sindhuli")).toContain("place-sindhuli");
   expect(endingArt("drowned", 8, "pokhara")).toContain("place-pokhara");
-  for (const l of ["en", "ne"] as const) expect(new Set(Object.values(TEXT[l].drowned)).size).toBe(3);
+  for (const l of ["en", "ne"] as const) expect(new Set(Object.values(TEXT[l].drowned)).size).toBe(4);
 });

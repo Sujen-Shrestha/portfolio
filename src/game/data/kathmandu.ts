@@ -1,17 +1,26 @@
-import type { MapDef, Site } from "../sim/types";
-import { dress, placeSites, road, shapeLand, w, type Marks } from "./course";
+import type { Fork, MapDef, Site } from "../sim/types";
+import { bridge, dress, forkRoad, lay, pit, placeSites, road, shapeLand, vary, w, type Marks } from "./course";
 
-const PATROLS = [900, 1900, 3050, 4450, 5400];
+const PATROLS = [600, 1650, 2750, 3700, 4800, 5500];
 const LENGTH = 6200, HALF = 4.6;
-/** The Ring Road: a slow clockwise loop over the valley floor. */
+/** The Ring Road: once clockwise round the valley floor, ending near where it began. */
 const segments = road([
-  [260, 0, 1], [300, 0.004, 2], [220, 0.007, -2], [240, 0, 3], [220, -0.004, 5], [260, 0.008, -4], // Kalanki to Swayambhu
-  [240, 0.003, -5], [220, -0.006, 0], [260, 0.009, 3], [200, 0, 0], [240, 0.006, 2], // Gongabu
-  [260, -0.005, 4], [220, 0.008, -3], [240, 0.004, -4], [200, -0.007, 6], [60, 0, -4], // Narayan Gopal Chowk
-  [260, 0.009, -2], [240, 0.003, 3], [220, -0.005, 0], [260, 0.007, 4], // Boudha
-  [240, 0.01, -6], [220, -0.008, -5], [240, 0.004, 2], [200, 0, 3], // Pashupati
-  [260, 0.008, -3], [220, -0.004, -4], [260, 0.006, 2], [500, 0.002, 1], [1600],
+  [260, 0, 1], [300, 0.0027, 2], [220, 0.00432, -2], [240, 0, 3], [220, -0.004, 5], [260, 0.00495, -4], // Kalanki to Swayambhu
+  [240, 0.0027, -5], [220, -0.005, 0], [260, 0.0063, 3], [200, 0, 0], [240, 0.0045, 2], // Gongabu
+  [260, -0.004, 4], [220, 0.0063, -3], [240, 0.0028, -4], [200, -0.005, 6], [60, 0, -4], // Narayan Gopal Chowk
+  [260, 0.0049, -2], [240, 0.0021, 3], [220, -0.004, 0], [260, 0.0042, 4], // Boudha
+  [240, 0.0056, -6], [220, -0.006, -5], [240, 0.0028, 2], [200, 0, 3], // Pashupati
+  [260, 0.00455, -3], [220, -0.004, -4], [260, 0.0042, 2], [500, 0.0014, 1], [1600],
 ]);
+/** Each neighbourhood has its own width: broad at the junctions, squeezed past the shrines. */
+vary(segments, 5.6, [[640, 5.6], [820, 4.3], [1500, 4.3], [1680, 6.2], [2380, 6.2], [2560, 4.6], [3240, 4.8], [3420, 4.2], [3900, 4.2], [4640, 4.2], [4880, 4.2], [5080, 6.4]]);
+const forks: Fork[] = [{ from: 4030, to: 4470, left: { half: 3.6, rough: 0.5, name: w("पुरानो बजार", "Old Bazaar") }, right: { half: 5, stretch: 1.35, name: w("चक्रपथ", "Ring Road") } }];
+forkRoad(segments, HALF, forks);
+bridge(segments, HALF, 2470, 2535); // the Bishnumati
+bridge(segments, HALF, 4960, 5030); // the Bagmati
+lay(segments, 900, 1080, { rough: 0.7 });
+lay(segments, 3260, 3400, { rough: 0.8 });
+pit(segments, HALF, 300, 6100, 75, 88);
 const sites: Site[] = [
   { id: "kalanki", name: "Kalanki", nepali: "कलंकी", z: 420 },
   { id: "swayambhu", name: "Swayambhunath", nepali: "स्वयम्भूनाथ", z: 1180 },
@@ -23,8 +32,23 @@ const sites: Site[] = [
 ];
 const marks: Marks = { swayambhu: { kind: "swayambhu", x: 32, hill: 8, wide: 14 }, gongabu: { kind: "buspark", x: 24, hill: 0.6, wide: 12 }, boudha: { kind: "boudha", x: 34, hill: 1.6, wide: 17 }, pashupati: { kind: "pashupati", x: 25, hill: 2.4, wide: 10 } };
 shapeLand(segments, sites, marks);
-dress(segments, sites, marks, { patrols: PATROLS, seed: 401, half: HALF, left: ["newar", "block", "pole", "tree", "shop"], right: ["newar", "block", "shop", "newar"], town: ["newar", "block", "shop", "newar", "cafe", "hotel"], hill: ["block", "newar", "block", "tree"], towns: [[30, 6900]], every: [3, 2, 1, 1], set: 3.4, both: true });
-segments.forEach((s, i) => { if (i > 8 && i % 8 === 4) s.props.push({ kind: "pole", x: i % 16 === 4 ? -(HALF + 1.9) : HALF + 1.9 }); });
+const BUSES = ["bus-back", "micro-back", "bus-front", "coach-back", "microbus-back", "bus-back", "coach-front", "micro-front"];
+dress(segments, sites, marks, {
+  patrols: PATROLS, seed: 401, half: HALF, forks, left: ["newar"], right: ["newar"], town: ["block", "shop", "block", "newar", "cafe", "hotel"], hill: ["block", "newar", "block", "tree"], towns: [[30, 6900]], every: [2, 2, 1, 2], set: 3.4, both: true, island: ["newar", "block", "newar", "shop"],
+  zones: [
+    { from: 860, to: 1290, town: ["monkey", "tree", "flags", "monkey", "stall", "tree", "newar"], hill: ["tree", "tree", "newar", "tree"] }, // the wooded foot of Swayambhu
+    { from: 1720, to: 2300, town: [...BUSES, "shop", "hotel"] }, // the bus park
+    { from: 2560, to: 3200, town: ["block", "hotel", "block", "cafe"] }, // Maharajgunj
+    { from: 3420, to: 3960, town: ["gumba", "newar", "stall", "newar", "cafe", "flags"], hill: ["newar", "gumba", "newar", "block"] }, // Boudha
+    { from: 4480, to: 4940, town: ["stall", "newar", "tree", "stall", "newar", "monkey"], hill: ["tree", "newar", "tree"] }, // Pashupati
+    { from: 5060, to: 7800, town: ["block", "shop", "block", "hotel", "taxi-back", "micro-back"] }, // Koteshwor
+  ],
+});
+segments.forEach((s, i) => {
+  const z = i * 5;
+  if (i > 8 && i % 8 === 4 && !s.deck) for (const side of i % 16 === 4 || s.ways ? [-1, 1] : [1]) { const h = s.half ?? HALF, x = s.ways ? s.ways[side < 0 ? 0 : 1].x + side * s.ways[side < 0 ? 0 : 1].half : (s.mid ?? 0) + side * h; s.props.push({ kind: "pole", x: x + side * 1.9 }); }
+  if ((z > 900 && z < 1290 && i % 7 === 0) || (z > 3440 && z < 3900 && i % 9 === 0)) s.flags = true;
+});
 placeSites(segments, sites, marks, { tall: "tree", round: "tree", low: "bush" }, HALF + 3.6);
 
 const areas = [
@@ -38,8 +62,8 @@ const areas = [
 ];
 const routes = [w("रत्नपार्क", "Ratna Park"), w("कलंकी", "Kalanki"), w("लगनखेल", "Lagankhel"), w("चाबहिल", "Chabahil"), w("गोंगबु", "Gongabu"), w("कोटेश्वर", "Koteshwor"), w("बौद्ध", "Boudha"), w("सुन्धारा", "Sundhara"), w("भक्तपुर", "Bhaktapur"), w("बालाजु", "Balaju"), w("कीर्तिपुर", "Kirtipur"), w("जावलाखेल", "Jawalakhel")];
 export const KATHMANDU: MapDef = {
-  id: "kathmandu", course: "kathmandu-ring", name: "Kathmandu Ring Road", nepali: "काठमाडौं चक्रपथ", theme: "kathmandu", rough: 3,
-  about: w("साँघुरो बाटो, बाक्लो जाम, जताततै प्रहरी।", "Narrow road, thick traffic, police everywhere."),
-  segments, length: LENGTH, half: HALF, hills: 0.16, sites, areas, routes, animals: ["cow"],
-  patrols: PATROLS, pace: 1.5, traffic: { mix: ["micro", "taxi", "tempo", "microbus", "bus", "taxi", "micro", "tempo", "truck", "taxi"], gap: 0.6, cows: 1.2 },
+  id: "kathmandu", course: "kathmandu-night-ring", name: "Kathmandu Ring Road", nepali: "काठमाडौं चक्रपथ", theme: "kathmandu", rough: 3,
+  about: w("रातको चक्रपथ: साँघुरो बाटो, बाक्लो जाम, जताततै प्रहरी।", "The Ring Road by night: tight streets, thick traffic, police everywhere."),
+  segments, length: LENGTH, half: HALF, hills: 0.16, sites, areas, routes, animals: ["cow"], loop: true, forks,
+  patrols: PATROLS, pursuers: 1, pace: 1.5, traffic: { mix: ["micro", "bus", "micro", "tempo", "microbus", "taxi", "bus", "micro", "microbus", "taxi", "bus", "tempo"], gap: 0.6, cows: 1 },
 };

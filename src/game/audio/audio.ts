@@ -7,7 +7,8 @@ import type { Language } from "../text";
 import { createCues, heard, type Line } from "./cues";
 import { heatLevel } from "../sim/police";
 import { signalLit, TUMBLE } from "../sim/riding";
-import { COUNTDOWN, halfOf, type RaceState } from "../sim/types";
+import { roadAt } from "../sim/track";
+import { COUNTDOWN, type RaceState } from "../sim/types";
 
 type Marks = Record<string, [number, number][]>;
 const VOICES: Record<Language, { url: string; marks: Marks }> = { ne: { url: neUrl, marks: neMarks as unknown as Marks }, en: { url: enUrl, marks: enMarks as unknown as Marks } };
@@ -159,7 +160,8 @@ export function createAudio() {
       engine.g.gain.setTargetAtTime(riding ? 0.12 + pace * 0.06 : 0, t, 0.06);
       wind.gain.setTargetAtTime(pace * pace * 0.09, t, 0.1);
       const bike = p.fallen;
-      const off = riding && p.speed > 4 && Math.abs(p.x) > halfOf(s.map) ? 0.3 * Math.min(1, p.speed / 15) : 0;
+      const under = roadAt(s.map, p.z, p.x), loose = Math.abs(p.x - under.x) > under.half ? 0.3 : Math.max(under.rough * 0.16, under.surface === "gravel" ? 0.1 : under.surface === "snow" ? 0.06 : 0);
+      const off = riding && p.speed > 4 && p.y < 0.2 ? loose * Math.min(1, p.speed / 15) : 0;
       rough.gain.setTargetAtTime(Math.max(off, bike && bike.y < 0.1 && bike.speed > 1 ? 0.45 * Math.min(1, bike.speed / 14) : 0), t, 0.04);
       const other = s.riders.filter((r) => r !== p && r.mode === "riding" && r.speed > 3).sort((a, b) => Math.abs(a.z - p.z) - Math.abs(b.z - p.z))[0];
       const far = other ? Math.abs(other.z - p.z) : 99;
@@ -202,6 +204,7 @@ export function createAudio() {
       for (const e of s.events) {
         if (!heard(e)) continue;
         if (e.type === "hit") { hiss(e.kind === "punch" ? 1800 : 1100, 0.12, 0.5); tone("sine", e.kind === "punch" ? 190 : 120, 45, 0.16, 0.6); if (e.kind === "weapon") tone("square", 900, 300, 0.07, 0.1); }
+        if (e.type === "slide") { hiss(420, 3, 1); for (let i = 0; i < 9; i++) tone("sine", 90 - i * 3, 30, 0.35, 0.5, t + i * 0.22 + Math.random() * 0.1); }
         if (e.type === "crash") { const v = e.rider === "player" ? 1 : 0.6; hiss(3200, 0.7, 0.7 * v); if (e.rider === "player") { screech(t, 0.35, 0.07); for (const [d, f] of [[0.18, 900], [0.38, 1250], [0.55, 700]]) tone("triangle", f, f * 0.6, 0.14, 0.2, t + d); } tone("sine", 100, 32, 0.4, 0.7 * v); tone("square", 1400, 500, 0.12, 0.08 * v, t + 0.1); }
         if (e.type === "splash" && s.map.edge === "cliff") tone("sawtooth", 620, 70, 1.1, 0.25);
         else if (e.type === "splash") { hiss(1400, 1.1, 0.8); tone("sine", 240, 50, 0.5, 0.4); }

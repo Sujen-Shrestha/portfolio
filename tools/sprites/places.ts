@@ -39,25 +39,36 @@ const stupa = (k: Kit, r: number, y: number, round: boolean) => {
   return tip;
 };
 
-const guard: Prop = { ppm: 44, build: (k) => { // striped stones and a steel rail along the drop
-  for (const x of [-2, -0.7, 0.7, 2]) { k.box("#e4f6e0", [0.36, 0.95, 0.34], [x, 0.47, 0], [0, 0, 0], 0.08); k.box("#1a0f2b", [0.38, 0.24, 0.36], [x, 0.55, 0], [0, 0, 0], 0.03); }
-  k.box("#c4ccdf", [5.2, 0.26, 0.08], [0, 0.78, 0.22], [0, 0, 0], 0.03); k.box("#8f97ad", [5.2, 0.06, 0.1], [0, 0.78, 0.25], [0, 0, 0], 0.02);
-} };
 const rock: Prop = { ppm: 40, build: (k) => { ["#8d8478", "#a39a88", "#766e68", "#b0a692"].forEach((c, i) => boulder(k, c, 0.95 - i * 0.14, [-1.1 + i * 0.85, 0.55 + (i % 2) * 0.25, (i % 2) * 0.4], i + 1)); leaf(k, GREEN, 6, 0.25, 1.6, 0.25, 0.5); } };
-/** A steel through-truss bridge running away over the water. */
-const truss: Prop = { ppm: 21, view: [42, 15, 6], build: (k) => {
-  const steel = "#c4532f", dark = "#8f3a24";
-  k.box("#6b6574", [34, 0.6, 5], [0, 0, 0], [0, 0, 0], 0.05);
-  for (const z of [-2.5, 2.5]) {
-    k.limb(steel, [-16, 0.5, z], [16, 0.5, z], 0.24); k.limb(steel, [-12.8, 6, z], [12.8, 6, z], 0.24);
-    for (let i = 0; i < 9; i++) { const x = -12.8 + i * 3.2; k.limb(z > 0 ? steel : dark, [x, 0.5, z], [x, 6, z], 0.13); if (i < 8) k.limb(z > 0 ? steel : dark, [x, i % 2 ? 6 : 0.5, z], [x + 3.2, i % 2 ? 0.5 : 6, z], 0.13); }
-    for (const s of [-1, 1]) k.limb(steel, [s * 16, 0.5, z], [s * 12.8, 6, z], 0.2);
+/** Tells which way each arm of a fork goes. */
+const splitboard: Prop = { ppm: 50, view: [9, 6, 1.2], build: (k) => {
+  for (const x of [-2.6, 2.6]) k.limb("#8f97ad", [x, 0, 0], [x, 4.3, 0], 0.11);
+  k.box("#fff4e2", [6.6, 2.1, 0.12], [0, 3.4, 0], [0, 0, 0], 0.1);
+  for (const [s, c] of [[-1, "#b5452f"], [1, "#1d6b46"]] as const) {
+    k.box(c, [3.1, 1.86, 0.1], [s * 1.6, 3.4, 0.06], [0, 0, 0], 0.08); k.mark(2.8, 0.8, [s * 1.6, 3.86, 0.14]);
+    k.limb("#ffd34d", [s * 1, 3, 0.18], [s * 2.3, 3, 0.18], 0.09); k.limb("#ffd34d", [s * 2.3, 3, 0.18], [s * 1.9, 3.3, 0.18], 0.09); k.limb("#ffd34d", [s * 2.3, 3, 0.18], [s * 1.9, 2.7, 0.18], 0.09);
   }
-  for (const x of [-9, 9]) k.box("#a59c94", [2, 5, 4.4], [x, -2.8, 0], [0, 0, 0], 0.2);
-  line(k, [-12, 5.4, 2.9], [12, 5.4, 2.9], 26, 1.1, 0.55);
 } };
+/** One rock from a landslide. */
+const boulderProp: Prop = { ppm: 60, build: (k) => { boulder(k, "#9a8a78", 0.85, [0, 0.62, 0], 2, [1.15, 0.95, 0.9]); boulder(k, "#b3a18a", 0.42, [0.75, 0.3, 0.45], 3); boulder(k, "#7d6e60", 0.34, [-0.8, 0.24, 0.5], 4); for (let i = 0; i < 5; i++) k.ball("#a87a58", 0.12, [-0.9 + i * 0.45, 0.08, 0.75], [1.6, 0.6, 1]); } };
 
 const KATHMANDU: Record<string, Prop> = {
+  splitboard,
+  monkey: { ppm: 74, build: (k0) => { // the hill's own residents
+    const k = k0.group([0, 0, 0], [0, 0.35, 0]), c = "#a8794a", f = "#e0a583";
+    k.box("#b8ab9c", [1.7, 0.6, 0.9], [0, 0.3, 0], [0, 0, 0], 0.08);
+    for (const [x, s] of [[-0.35, 1], [0.5, 0.62]] as const) { const m = k.group([x, 0.6, 0], [0, 0, 0], s); m.ball(c, 0.34, [0, 0.34, 0], [0.9, 1.1, 0.85]); m.ball("#d9b48a", 0.22, [0, 0.32, 0.2], [0.9, 1.1, 0.6]); m.ball(c, 0.25, [0, 0.86, 0.06]); m.ball(f, 0.17, [0, 0.83, 0.2], [1, 1, 0.6]); for (const d of [-1, 1]) { m.ball(f, 0.08, [d * 0.25, 0.88, 0.04]); m.ball("#1a0f2b", 0.032, [d * 0.07, 0.88, 0.31]); m.limb(c, [d * 0.27, 0.5, 0.1], [d * 0.2, 0.2, 0.36], 0.075); m.limb(c, [d * 0.2, 0.14, 0.1], [d * 0.3, 0.06, 0.4], 0.09); } }
+    k.limb(c, [-0.68, 0.7, -0.1], [-1.05, 0.35, 0], 0.05); k.limb(c, [-1.05, 0.35, 0], [-1.0, 0.02, 0.1], 0.045); k.limb("#ffd34d", [-0.42, 0.92, 0.42], [-0.22, 0.98, 0.42], 0.06);
+  } },
+  stall: { ppm: 46, build: (k) => { // marigold garlands, butter lamps
+    for (const x of [-1.6, 1.6]) for (const z of [-0.7, 0.8]) k.limb("#8a5a34", [x, 0, z], [x, 2.5, z], 0.07); for (let i = 0; i < 7; i++) k.box(i % 2 ? "#e2333a" : "#fff4e2", [0.52, 0.08, 2], [-1.56 + i * 0.52, 2.62, 0.05], [0.16, 0, 0], 0.02);
+    k.box("#8a4a2a", [3.4, 0.9, 1], [0, 0.45, 0.35], [0, 0, 0], 0.05); for (let i = 0; i < 7; i++) for (let j = 0; j < 6; j++) k.ball(i % 2 ? "#ff8a1f" : "#ffd34d", 0.1, [-1.4 + i * 0.47, 2.25 - j * 0.17, 0.85]);
+    for (let i = 0; i < 8; i++) { k.cyl("#e8a520", 0.08, 0.05, 0.12, [-1.4 + i * 0.4, 0.97, 0.65]); k.cone("#ffe28a", 0.05, 0.16, [-1.4 + i * 0.4, 1.1, 0.65]); } k.ball(SKIN, 0.23, [0.3, 1.5, -0.1]); k.box("#c81f3a", [0.5, 0.5, 0.3], [0.3, 1.08, -0.1], [0, 0, 0], 0.12); k.ball("#1c1420", 0.22, [0.3, 1.58, -0.16]);
+  } },
+  gumba: { ppm: 36, view: [8, 10, 1.4], build: (k) => { // monastery gatehouse
+    k.box("#a83a2a", [5, 3.2, 2.4], [0, 1.6, -0.6], [0, 0, 0], 0.04); k.box("#f0e0c0", [5.04, 0.3, 2.44], [0, 3.1, -0.6]); k.box("#e8a520", [1.8, 2.3, 0.1], [0, 1.15, 0.64]); k.box("#6b1f18", [1.4, 2, 0.1], [0, 1, 0.7]); windows(k, [-1.7, 1.7], [1.7], 0.66, 0.9, 1.1, "#2f5a9a");
+    k.sign(3.2, 0.5, [0, 2.72, 0.72], "#8a1f3a", "#ffd34d"); roof(k, 4, 1.4, 0, 4, -0.6, "#e0a02a", "#ffe28a"); k.box("#a83a2a", [2.4, 1.1, 1.6], [0, 4.9, -0.6]); windows(k, [-0.6, 0.6], [4.95], 0.22, 0.5, 0.6, "#2f5a9a"); roof(k, 2.4, 1.3, 0, 6, -0.6, "#e0a02a", "#ffe28a"); k.cone("#ffe28a", 0.2, 0.9, [0, 7, -0.6]); k.torus("#ffd34d", 0.34, 0.06, [0, 3.65, 1]);
+  } },
   newar: { ppm: 38, view: [7, 10, 1.4], build: (k) => { // brick, carved windows, tiled eaves on struts
     k.box("#a8482f", [4.3, 5.8, 2.4], [0, 2.9, -0.6], [0, 0, 0], 0.03); for (const y of [2.05, 4.0]) k.box("#5a3320", [4.4, 0.18, 2.5], [0, y, -0.6], [0, 0, 0], 0.02);
     k.box("#3a2018", [1.5, 1.5, 0.1], [-0.9, 0.85, 0.62]); for (const x of [-1.6, -0.9, -0.2]) k.limb("#6b3a20", [x, 0, 0.72], [x, 1.6, 0.72], 0.08); k.box("#2f7a4a", [1, 1.5, 0.1], [1.2, 0.8, 0.62]);
@@ -74,10 +85,10 @@ const KATHMANDU: Record<string, Prop> = {
     k.sign(3.8, 0.56, [0, 1.92, 1.25], "#8a1f3a", "#ffc21f");
     for (const x of [-1.3, 0.2]) k.cyl("#23202e", 0.42, 0.42, 0.9, [x, 8.6, -0.4]); for (const x of [1.2, 1.5, 1.9]) k.limb("#9a5a3a", [x, 8, -0.4], [x + 0.06, 9.1, -0.4], 0.03); line(k, [-2, 8.7, 0.6], [2, 9, 0.6], 11, 0.35, 0.3);
   } },
-  pole: { ppm: 38, view: [7, 9.5, 1.2], build: (k) => { // the city's famous knot of wires
-    k.limb("#8f8a90", [0, 0, 0], [0, 7.8, 0], 0.13); for (const y of [6.6, 7.3]) k.box("#5a4a44", [2, 0.13, 0.13], [0, y, 0.1]); k.box("#6f7480", [0.7, 0.9, 0.5], [0.05, 5.2, 0.25], [0, 0, 0], 0.08);
-    for (let i = 0; i < 15; i++) { const s = i % 2 ? 1 : -1, y = 5.7 + (i % 6) * 0.3; for (let j = 0; j < 4; j++) { const p = (q: number): V3 => [s * q * 0.8, y - Math.sin((q / 5) * Math.PI) * (0.4 + (i % 4) * 0.2), 0.1 + (i % 3) * 0.12]; k.limb("#1a1422", p(j), p(j + 1), 0.02); } }
-    for (let i = 0; i < 4; i++) k.torus("#1a1422", 0.34 + i * 0.06, 0.025, [0.1 - i * 0.07, 6 - i * 0.1, 0.4], [0, 0.2 * i, 0]);
+  pole: { ppm: 38, view: [7, 10, 1.2], build: (k) => { // the wires themselves are strung by the game: see src/game/render/wires.ts
+    k.limb("#8f8a90", [0, 0, 0], [0, 8.4, 0], 0.13); for (const y of [6.7, 7.4]) { k.box("#5a4a44", [2.1, 0.13, 0.13], [0, y, 0.1]); for (const x of [-0.92, -0.45, 0.5, 0.92]) k.cyl("#dfe6f2", 0.06, 0.08, 0.16, [x, y + 0.13, 0.1]); } k.box("#6f7480", [0.7, 0.9, 0.5], [0.05, 5.4, 0.25], [0, 0, 0], 0.08);
+    for (let i = 0; i < 3; i++) k.torus("#1a1422", 0.3 + i * 0.06, 0.025, [0.1 - i * 0.07, 6.1 - i * 0.12, 0.35], [0, 0.2 * i, 0]);
+    k.limb("#8f8a90", [0, 8.1, 0], [-1.5, 8.4, 0], 0.06); k.box("#5a5f70", [0.8, 0.14, 0.34], [-1.7, 8.36, 0], [0, 0, 0.06], 0.06); k.box("#ffdf9a", [0.62, 0.08, 0.28], [-1.7, 8.25, 0.03], [0, 0, 0.06], 0.03);
   } },
   swayambhu: { ppm: 21, view: [30, 28, 3], build: (k) => { // stupa on a wooded hilltop, long stair up the front
     k.ball("#5f8a4a", 12, [0, -1.2, -1], [1.05, 0.62, 0.7]); for (const s of [-1, 1]) for (let i = 0; i < 5; i++) leaf(k.group([s * (4 + i * 1.7), 5 - i * 1.15, 1.5 + (i % 2)]), GREEN, 8, 0.85, 1.3, 0, 1.8);
@@ -110,7 +121,7 @@ const KATHMANDU: Record<string, Prop> = {
 };
 
 const PRITHVI: Record<string, Prop> = {
-  guard, rock, truss,
+  rock, boulder: boulderProp,
   jhulunge: { ppm: 20, view: [46, 14, 6], build: (k) => { // footbridge slung across the gorge
     const y = (x: number) => 0.4 + (x / 20) ** 2 * 3.2 - 1.6, top = (x: number) => 0.4 + (x / 20) ** 2 * 5.6;
     for (const s of [-1, 1]) { for (const z of [-1, 1]) k.box("#d9cdbb", [0.9, 9, 0.9], [s * 20, 2, z * 1.1], [0, 0, 0], 0.08); k.box("#c9653a", [1.5, 0.7, 4], [s * 20, 6.6, 0], [0, 0, 0], 0.05); boulder(k, "#8d8478", 2.6, [s * 21, -2.8, 0], 3); }
@@ -146,6 +157,8 @@ const chorten = (k: Kit, x: number, s: number, z = 0) => { const g = k.group([x,
 /** Flat-roofed mud wall, firewood stacked along the top. */
 const mud = (k: Kit, x: number, y: number, z: number, w: number, h: number, d: number, color = WASH) => { k.box(color, [w, h, d], [x, y + h / 2, z], [0, 0, 0], 0.08); k.box("#7a4a2a", [w + 0.16, 0.3, d + 0.16], [x, y + h + 0.1, z], [0, 0, 0], 0.06); };
 const MUSTANG: Record<string, Prop> = {
+  splitboard,
+  apple: { ppm: 42, build: (k) => { k.limb("#7a5a44", [0, 0, 0], [0.05, 1.5, 0], 0.17); for (const x of [-0.8, 0.8]) k.limb("#7a5a44", [0, 1.2, 0], [x, 2.2, 0], 0.1); leaf(k, ["#4f9a44", "#6cb352", "#3a7a3c"], 17, 0.6, 1.5, 1.9, 1.3); for (let i = 0; i < 17; i++) { const a = i * 2.4, d = 1.55 * Math.sqrt((i + 0.5) / 17); k.ball(i % 4 ? "#e8202a" : "#ffb03a", 0.15, [Math.cos(a) * d, 1.75 + ((i * 5) % 9) * 0.17, 0.75 + Math.abs(Math.sin(a)) * 0.4]); } k.cyl("#b5803f", 0.42, 0.32, 0.4, [1.4, 0.2, 0.6]); for (let i = 0; i < 6; i++) k.ball("#e8202a", 0.14, [1.2 + (i % 3) * 0.2, 0.46 + (i > 2 ? 0.1 : 0), 0.6 + (i % 2) * 0.2]); } },
   ochre: { ppm: 40, build: (k) => { OCHRE.forEach((c, i) => boulder(k, c, 1.05 - i * 0.15, [-1.2 + i * 0.85, 0.55 + (i % 2) * 0.3, (i % 2) * 0.4], i + 2, [1.2, 1, 0.9])); for (let i = 0; i < 5; i++) k.cone(["#a8965a", "#c4b06a"][i % 2], 0.16, 0.5, [-1.7 + i * 0.85, 0.2, 1.1]); } },
   chorten: { ppm: 46, build: (k) => chorten(k, 0, 1) },
   maniwall: { ppm: 42, build: (k) => { // carved prayer stones and a row of wheels
@@ -181,6 +194,23 @@ const MUSTANG: Record<string, Prop> = {
 const thatch = (k: Kit, x: number, y: number, z: number, w: number, d: number, h: number) => { for (const s of [-1, 1]) k.box(s > 0 ? "#d9b45a" : "#c49a45", [w, 0.36, d * 0.68], [x, y + h / 2, z + s * d * 0.26], [s * 0.62, 0, 0], 0.12); k.limb("#a8803a", [x - w / 2, y + h * 0.95, z], [x + w / 2, y + h * 0.95, z], 0.18); };
 const elephant = (k0: Kit) => { const k = k0.group([0, 0, 0], [0, 0.7, 0]), c = "#8d8796"; k.box(c, [1.7, 1.75, 2.9], [0, 2.1, 0], [0, 0, 0], 0.7); for (const x of [-0.5, 0.5]) for (const z of [0.95, -0.95]) k.limb(c, [x, 1.6, z], [x, 0.3, z], 0.3); const h = k.group([0, 2.6, 1.8], [0, -0.3, 0]); h.ball(c, 0.75, [0, 0, 0], [0.95, 1.05, 0.9]); for (const x of [-1, 1]) { h.ball("#a39cab", 0.62, [x * 0.82, 0.05, -0.2], [0.75, 1.1, 0.25], [0, x * 0.4, 0]); h.limb("#fff6e0", [x * 0.32, -0.5, 0.5], [x * 0.38, -0.85, 0.95], 0.08); h.ball("#1a0f2b", 0.07, [x * 0.36, 0.12, 0.6]); } h.limb(c, [0, -0.3, 0.6], [0, -1.3, 0.85], 0.22); h.limb(c, [0, -1.3, 0.85], [0.1, -2, 0.75], 0.16); h.ball("#ffc21f", 0.2, [0, 0.45, 0.55]); k.box("#c81f3a", [1.75, 0.16, 1.5], [0, 2.98, -0.2], [0, 0, 0], 0.05); k.box("#ffc21f", [1.2, 0.5, 1], [0, 3.25, -0.2], [0, 0, 0], 0.1); };
 const CHITWAN: Record<string, Prop> = {
+  splitboard,
+  tiger: { ppm: 78, build: (k0) => { // on its way somewhere else
+    const k = k0.group([0, 0, 0], [0, 1.0, 0]), c = "#f08a24", b = "#1f1418", w = "#fff4e2"; k.box(c, [0.62, 0.68, 1.75], [0, 0.95, 0], [0, 0, 0], 0.3); k.box(w, [0.5, 0.2, 1.5], [0, 0.66, 0], [0, 0, 0], 0.09);
+    for (let i = 0; i < 7; i++) k.box(b, [0.65, 0.4 + (i % 2) * 0.12, 0.055], [0, 1.08, -0.72 + i * 0.23], [0.12, 0, 0], 0.02);
+    for (const x of [-0.2, 0.2]) for (const z of [0.62, -0.62]) { const q = z + (x > 0 ? 0.14 : -0.1); k.limb(c, [x, 0.8, z], [x, 0.14, q], 0.12); k.torus(b, 0.12, 0.022, [x, 0.48, (z + q) / 2], [Math.PI / 2, 0, 0]); k.ball(w, 0.13, [x, 0.08, q + 0.05], [1, 0.6, 1.2]); }
+    const h = k.group([0, 1.25, 1.05], [0.1, -0.55, 0]); h.ball(c, 0.38, [0, 0, 0], [1.05, 0.95, 0.9]); h.ball(w, 0.2, [0, -0.13, 0.27], [1.3, 0.8, 0.8]); h.ball("#d9697a", 0.06, [0, -0.04, 0.44]); for (const x of [-1, 1]) { h.ball(c, 0.13, [x * 0.29, 0.31, -0.05], [1, 1, 0.5]); h.ball("#ffe14a", 0.07, [x * 0.15, 0.07, 0.32]); h.ball(b, 0.035, [x * 0.15, 0.07, 0.38]); for (const y of [0, 0.12]) h.box(b, [0.17, 0.045, 0.05], [x * 0.33, y - 0.06, 0.18], [0, x * 0.7, x * 0.2], 0.01); } for (const y of [0.2, 0.29]) h.box(b, [0.2, 0.04, 0.05], [0, y, 0.3 - (y - 0.2) * 0.6], [0, 0, 0], 0.01);
+    k.limb(c, [0, 1.05, -0.9], [0.06, 0.9, -1.4], 0.07); k.limb(c, [0.06, 0.9, -1.4], [0.1, 1.35, -1.7], 0.065); k.ball(b, 0.09, [0.1, 1.38, -1.71]);
+  } },
+  croc: { ppm: 56, build: (k0) => { // a mugger, sunning itself
+    const k = k0.group([0.3, 0, 0], [0, 1.15, 0]), c = "#6f7d4a", d = "#55633a", w = "#d9d9a4"; k.box(c, [0.85, 0.42, 1.9], [0, 0.32, 0], [0, 0, 0], 0.2); k.box(w, [0.8, 0.14, 1.8], [0, 0.14, 0], [0, 0, 0], 0.06); for (let i = 0; i < 9; i++) for (const x of [-0.2, 0.2]) k.cone(d, 0.09, 0.18, [x, 0.58 - Math.max(0, i - 6) * 0.03, 0.8 - i * 0.22]);
+    for (let i = 0; i < 6; i++) k.ball(c, 0.3 - i * 0.042, [Math.sin(i * 0.5) * 0.25, 0.27 - i * 0.02, -1.05 - i * 0.3], [1, 0.8, 1.2]); for (const x of [-0.5, 0.5]) for (const z of [0.6, -0.55]) k.limb(c, [x * 0.8, 0.3, z], [x * 1.25, 0.08, z + 0.15], 0.1);
+    k.box(c, [0.62, 0.3, 0.6], [0, 0.36, 1.2], [0, 0, 0], 0.12); k.box(c, [0.4, 0.14, 1], [0, 0.42, 1.85], [-0.18, 0, 0], 0.06); k.box(w, [0.38, 0.1, 1], [0, 0.2, 1.85], [0.04, 0, 0], 0.04); for (let i = 0; i < 7; i++) for (const x of [-0.18, 0.18]) k.cone("#ffffff", 0.035, 0.11, [x, 0.33, 1.45 + i * 0.13], [Math.PI, 0, 0]); for (const x of [-0.18, 0.18]) { k.ball(c, 0.11, [x, 0.56, 1.2]); k.ball("#ffe14a", 0.06, [x * 1.3, 0.58, 1.27]); }
+  } },
+  deer: { ppm: 66, build: (k0) => { // chital, ears up
+    const k = k0.group([0, 0, 0], [0, 0.9, 0]), c = "#c9803f"; k.box(c, [0.46, 0.5, 1.15], [0, 1.02, 0], [0, 0, 0], 0.2); k.box("#fff0dc", [0.36, 0.14, 1], [0, 0.8, 0], [0, 0, 0], 0.06); for (let i = 0; i < 14; i++) for (const x of [-0.23, 0.23]) k.ball("#fff4e2", 0.04, [x, 1 + (i % 3) * 0.12, -0.48 + i * 0.07]);
+    for (const x of [-0.14, 0.14]) for (const z of [0.42, -0.42]) k.limb(c, [x, 0.8, z], [x, 0.08, z], 0.05); k.limb(c, [0, 1.15, 0.5], [0, 1.65, 0.75], 0.12); const h = k.group([0, 1.75, 0.85], [0.15, -0.5, 0]); h.box(c, [0.26, 0.26, 0.42], [0, 0, 0], [0, 0, 0], 0.11); h.ball("#1a0f2b", 0.05, [0, -0.03, 0.22]); for (const x of [-1, 1]) { h.ball(c, 0.11, [x * 0.2, 0.1, -0.1], [1.2, 0.6, 0.4]); h.ball("#1a0f2b", 0.035, [x * 0.12, 0.06, 0.12]); h.limb("#8a5a34", [x * 0.07, 0.15, -0.05], [x * 0.24, 0.55, -0.1], 0.03); h.limb("#8a5a34", [x * 0.24, 0.55, -0.1], [x * 0.16, 0.85, 0], 0.025); h.limb("#8a5a34", [x * 0.17, 0.4, -0.08], [x * 0.3, 0.6, 0.1], 0.02); }
+  } },
   mustard: { ppm: 38, view: [9, 4, 1.4], build: (k) => { for (let i = 0; i < 40; i++) { const x = -3.4 + ((i * 37) % 100) * 0.068, z = ((i * 61) % 100) * 0.015 - 0.6, h = 0.8 + ((i * 7) % 5) * 0.09; k.limb("#6f9a3a", [x, 0, z], [x, h, z], 0.04); k.ball(["#e6ff1e", "#d6f01a", "#f0ff4a"][i % 3], 0.24, [x, h + 0.08, z], [1, 0.75, 1]); } } },
   sal: { ppm: 32, view: [8, 13, 1.4], build: (k) => { k.limb("#8a7360", [0, 0, 0], [0.1, 7, 0], 0.22); for (const [x, y] of [[1.1, 7.6], [-1.1, 7.2], [0.7, 6]]) k.limb("#8a7360", [0.05, y - 1.4, 0], [x, y, 0], 0.09); leaf(k, ["#4f8a44", "#6aa552", "#3a7040"], 26, 0.85, 1.9, 6.6, 3.6); leaf(k, ["#5a8f48", "#3a7040"], 6, 0.3, 1, 0.2, 0.4); } },
   haystack: { ppm: 42, build: (k) => { k.cyl("#e0bd62", 1.3, 1.15, 1.7, [0, 0.95, 0]); k.cone("#d1a94c", 1.65, 1.9, [0, 2.6, 0]); k.limb("#8a5a34", [0, 3.2, 0], [0, 4, 0], 0.07); for (let i = 0; i < 12; i++) k.limb("#c49a3f", [Math.cos(i * 0.28) * 1.3, 1.6, Math.sin(i * 0.28) * 1.2], [Math.cos(i * 0.28) * 1.25, 0.4 + (i % 3) * 0.2, Math.sin(i * 0.28) * 1.2], 0.05); } },
@@ -201,7 +231,7 @@ const CHITWAN: Record<string, Prop> = {
   parkgate: { ppm: 27, view: [22, 12, 2.5], build: (k) => {
     for (const s of [-1, 1]) { k.box("#a8623c", [2.6, 5.6, 2.4], [s * 6, 2.8, 0], [0, 0, 0], 0.08); for (let i = 0; i < 5; i++) k.box("#7a4028", [2.64, 0.1, 2.44], [s * 6, 0.8 + i, 0], [0, 0, 0], 0.02); thatch(k, s * 6, 5.4, 0, 3.9, 3.8, 1.5); }
     k.box("#7a4a24", [12, 1.7, 0.6], [0, 6, 0.4], [0, 0, 0], 0.1); k.sign(9.4, 1.15, [0, 6, 0.8], "#2f5a34", "#ffd34d"); thatch(k, 0, 6.8, 0.2, 12, 2.8, 1.2);
-    k.box("#e2333a", [9, 0.22, 0.2], [0, 1.4, 1]); for (let i = 0; i < 5; i++) k.box("#ffffff", [0.9, 0.24, 0.22], [-3.6 + i * 1.8, 1.4, 1], [0, 0, 0], 0.02);
+    for (const x of [-4.4, 4.4]) k.box("#e2333a", [0.24, 1.5, 0.24], [x, 0.75, 1], [0, 0, 0], 0.05); // the gate stands open
     const g = k.group([-9, 0, 2], [0, 0, 0], 0.62); elephant(g); for (const s of [-1, 1]) leaf(k.group([s * 8.8, 0, -0.6]), GREEN, 12, 0.85, 1.4, 1, 3);
   } },
   rhino: { ppm: 66, build: (k0) => { // in no hurry at all
@@ -212,7 +242,11 @@ const CHITWAN: Record<string, Prop> = {
 };
 
 const SINDHULI: Record<string, Prop> = {
-  guard, rock, truss,
+  rock, boulder: boulderProp,
+  shrine: { ppm: 40, view: [8, 8, 1.4], build: (k) => { // the goddess who watches over the bend
+    k.box("#d9cdbb", [4.6, 0.6, 2.6], [0, 0.3, 0], [0, 0, 0], 0.05); k.box("#c81f3a", [3, 2.4, 1.8], [0, 1.8, -0.3], [0, 0, 0], 0.05); k.box("#2a1428", [1.5, 1.7, 0.1], [0, 1.5, 0.64]); k.ball("#e8a520", 0.4, [0, 1.35, 0.7], [0.9, 1.3, 0.4]); k.ball("#ffcf9a", 0.24, [0, 1.9, 0.78]); k.cone("#ffd34d", 0.24, 0.4, [0, 2.22, 0.74]); k.sign(2.8, 0.46, [0, 2.75, 0.68], "#8a1f3a", "#ffd34d");
+    roof(k, 2.9, 1.5, 0, 3.8, -0.3, "#c9653a", "#ffe28a"); k.cone("#ffe28a", 0.18, 0.8, [0, 4.9, -0.3]); for (const s of [-1, 1]) { k.limb("#8a5a34", [s * 2, 0.6, 0.9], [s * 2, 3.4, 0.9], 0.07); k.ball("#e8a520", 0.26, [s * 2, 2.9, 0.95], [1, 1.1, 1]); for (let j = 0; j < 3; j++) { k.box("#c9a27a", [0.6, 0.7, 0.06], [s * (1.75 + (j % 2) * 0.3), 0.95 + j * 0.5, 1.05], [0, 0, s * 0.08 * j], 0.02); k.box("#bfe0f2", [0.44, 0.54, 0.04], [s * (1.75 + (j % 2) * 0.3), 0.95 + j * 0.5, 1.1], [0, 0, s * 0.08 * j], 0.01); } }
+  } },
   maize: { ppm: 40, build: (k) => { for (let i = 0; i < 13; i++) { const x = -2.2 + i * 0.37, h = 2 + (i % 4) * 0.2, z = (i % 3) * 0.3; k.limb("#7fae3c", [x, 0, z], [x, h, z], 0.05); for (const s of [-1, 1]) k.ball(s > 0 ? "#6cb845" : "#4f9a3a", 0.4, [x + s * 0.24, h * 0.55, z], [1, 0.16, 0.5], [0, 0, s * 0.8]); k.cone("#e0c46a", 0.08, 0.4, [x, h + 0.15, z]); if (i % 2) k.ball("#ffc83d", 0.12, [x + 0.12, h * 0.6, z + 0.15], [0.7, 1.7, 0.7]); } } },
   fort: { ppm: 21, view: [32, 18, 3], build: (k) => { // where the Gorkhali army turned back the Company in 1767
     k.ball("#6fa04c", 14, [0, -3.6, -1], [1.02, 0.42, 0.5]); const S = ["#a39a8c", "#8d8478", "#b8ae9c", "#7d756c"];

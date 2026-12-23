@@ -4,17 +4,27 @@ import { halfOf, type MapDef } from "../sim/types";
 export type Point = [number, number];
 export type Section = { right: Point[]; left: Point[] };
 
-/** Where the verge ends and the land begins to shape itself. */
-const edgeOf = (map: MapDef) => halfOf(map) + 1.6;
+/** The outer edges of the road at a segment, round both arms of a fork. */
+export function edges(map: MapDef, i: number): [number, number] {
+  const s = map.segments[i], h = s.half ?? halfOf(map), m = s.mid ?? 0;
+  return s.ways ? [s.ways[0].x - s.ways[0].half, s.ways[1].x + s.ways[1].half] : [m - h, m + h];
+}
+const VERGE = 1.6; // metres of level ground beside the road before the land begins to shape itself
+/** Metres of rise for each metre across a fully tilted road. */
+export const CAMBER = 0.07;
 const STEPS = 8; // rice terraces on the hillside
 
 const wave = (i: number, k: number) => Math.sin(i * 0.043 + k * 0.7) * 0.5 + Math.sin(i * 0.017 + k * 0.31 + 2) * 0.38 + Math.sin(i * 0.091 + k * 1.9) * 0.12;
 const cache = new WeakMap<MapDef, { water: number; sections: Section[] }>();
 
 function build(map: MapDef) {
-  const EDGE = edgeOf(map);
   const water = Math.min(...map.segments.map((s) => s.y)) - 1.6 - (map.drop ?? 0), hills = map.hills ?? 1;
   const sections = map.segments.map((s, i): Section => {
+    const [l, r] = edges(map, i), EDGE = r + VERGE, WEST = VERGE - l;
+    if (s.deck) { // nothing out there but the river
+      const down = (side: number, from: number, n: number, far: number): Point[] => Array.from({ length: n }, (_, k) => [side * (from - 0.8 + (k ? 0.2 : 0) + (k > 1 ? ((far - from) * (k - 1)) / (n - 2) : 0)), k ? water : s.y]);
+      return { right: down(1, EDGE, STEPS * 2 + 2, 190), left: down(-1, WEST, 5, WEST + 4) };
+    }
     // Right: each terrace is a flat tread, then a short steep riser.
     const right: Point[] = [[EDGE, s.y]];
     let h = 0;
@@ -32,9 +42,9 @@ function build(map: MapDef) {
     right.push([190, s.y + h * 1.25]);
 
     // Left: down to the lake, or over a wooded spur where the road turns inland.
-    const shore = s.lake ?? 60, inland = Math.min(1, Math.max(0, (shore - 14) / 45));
+    const shore = Math.max(s.lake ?? 60, WEST + 0.5), inland = Math.min(1, Math.max(0, (shore - 14) / 45));
     const spur = inland * Math.min(1, hills) * (7 + wave(i, 5) * 5), drop = Math.max(0, s.y - water);
-    const left: Point[] = [[-EDGE, s.y], [-shore * 0.55 - EDGE * 0.45, s.y + spur * 0.6 - Math.min(0.4, drop * 0.04)], [-shore * 0.8 - EDGE * 0.2, s.y + spur - drop * 0.12 * (1 - inland)], [-shore, water + (s.y - water) * 0.55 * (1 - inland) + inland * spur], [-shore - 2 - drop * 0.35, water]];
+    const left: Point[] = [[-WEST, s.y], [-shore * 0.55 - WEST * 0.45, s.y + spur * 0.6 - Math.min(0.4, drop * 0.04)], [-shore * 0.8 - WEST * 0.2, s.y + spur - drop * 0.12 * (1 - inland)], [-shore, water + (s.y - water) * 0.55 * (1 - inland) + inland * spur], [-shore - 2 - drop * 0.35, water]];
     return { right, left };
   });
   return { water, sections };
@@ -46,7 +56,8 @@ export const section = (map: MapDef, i: number) => get(map).sections[Math.max(0,
 
 /** Height of the land at any distance from the road, for standing things on it. */
 export function groundAt(map: MapDef, i: number, x: number): number {
-  if (Math.abs(x) <= edgeOf(map)) return map.segments[i].y;
+  const [l, r] = edges(map, i), s = map.segments[i];
+  if (x >= l - (s.deck ? 0.8 : VERGE) && x <= r + (s.deck ? 0.8 : VERGE)) return s.y + (s.tilt && !s.ways ? s.tilt * CAMBER * Math.max(l, Math.min(r, x)) : 0);
   const pts = x > 0 ? section(map, i).right : section(map, i).left;
   for (let k = 1; k < pts.length; k++) {
     const [x0, y0] = pts[k - 1], [x1, y1] = pts[k];
