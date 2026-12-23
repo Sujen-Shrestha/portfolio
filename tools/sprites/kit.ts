@@ -11,7 +11,7 @@ ramp.needsUpdate = true;
 
 const mats = new Map<string, THREE.Material>();
 const paint = (color: string | THREE.Texture) => {
-  if (typeof color !== "string") return new THREE.MeshBasicMaterial({ map: color });
+  if (typeof color !== "string") return new THREE.MeshBasicMaterial({ map: color, transparent: true });
   if (!mats.has(color)) mats.set(color, new THREE.MeshToonMaterial({ color, gradientMap: ramp }));
   return mats.get(color)!;
 };

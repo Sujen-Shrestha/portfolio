@@ -14,11 +14,23 @@ export const startTicks = (frame: number) => (frame === 0 ? DEAD_START : 26 + (1
 const CHEER = 80, CHEER_AT = 55;
 const SAFE_TICKS = 90;
 
+/** Whether the indicator bulb is on right now. */
+export const signalLit = (r: Rider) => r.signal !== 0 && r.signalAge % 34 < 18;
+function indicate(r: Rider, steer: number) {
+  const side = Math.abs(steer) > (r.kind === "player" ? 0.2 : 0.6) ? (Math.sign(steer) as -1 | 1) : 0;
+  if (side && side !== r.signal) Object.assign(r, { signal: side, signalAge: 0 });
+  else r.signalAge++;
+  if (side) r.signalHold = 40;
+  else if (r.signalHold > 0 && --r.signalHold === 0) r.signal = 0;
+}
+
 export function crash(state: RaceState, r: Rider, other?: string) {
   if (r.mode !== "riding" || r.safeTicks > 0) return;
   r.mode = "crashed";
   r.modeTicks = r.starting = r.cheerTicks = 0;
   r.attack = null;
+  r.signal = 0;
+  r.signalHold = 0;
   r.frame = Math.max(0, Math.round((r.frame - 20 / r.bike.toughness) * 100) / 100);
   // The bike goes one way, the rider another.
   r.fallen = { z: r.z, x: r.x, y: 0.3, speed: r.speed * 0.88, vx: r.vx + (next(state) - 0.5) * 9, vy: 2.4 + r.speed * 0.09 };
@@ -87,7 +99,8 @@ export function stepRider(state: RaceState, r: Rider, input: Input) {
 
   if (riding) {
     const steer = Math.max(-1, Math.min(1, input.steer));
-    r.lean += (steer - r.lean) * 0.16;
+    r.lean += (steer - r.lean) * 0.2;
+    indicate(r, steer);
     if (r.y < 0.1) {
       const offroad = Math.abs(r.x) > halfOf(state.map) && r.kind !== "police"; // officers know the verge
       const here = sample(state.map, r.z);

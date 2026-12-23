@@ -45,7 +45,7 @@ const Lamp = ({ x, y, on, color, children }: { x: number; y: number; on: boolean
 );
 
 /** Handlebar grip with rubber ribs, lever, switchgear and brake reservoir. */
-function Grip({ side }: { side: 1 | -1 }) {
+function Grip({ side, lit }: { side: 1 | -1; lit: boolean }) {
   return (
     <g transform={side < 0 ? undefined : "translate(1200 0) scale(-1 1)"}>
       <path d="M430 96C340 92 300 70 236 66" stroke="#120a1f" strokeWidth="30" fill="none" /><path d="M430 96C340 92 300 70 236 66" stroke="url(#sr-chrome)" strokeWidth="23" fill="none" />
@@ -58,7 +58,7 @@ function Grip({ side }: { side: 1 | -1 }) {
       </g>
       <rect x="206" y="36" width="52" height="54" rx="9" fill="#352a4d" stroke="#120a1f" strokeWidth="4" />
       <circle cx="222" cy="54" r="6" fill={side > 0 ? "#ff3b3b" : "#ffc21f"} /><rect x="233" y="48" width="17" height="11" rx="3" fill="#8d95ac" /><rect x="216" y="68" width="32" height="10" rx="4" fill="#120a1f" />
-      <rect x="268" y="28" width="46" height="30" rx="7" fill="#e8dcc0" stroke="#120a1f" strokeWidth="4" /><rect x="272" y="43" width="38" height="11" rx="3" fill="#c98a3a" />
+      <g className={lit ? "sr-blink on" : "sr-blink"} data-side={side < 0 ? "left" : "right"}>{lit && <ellipse cx="291" cy="40" rx="58" ry="44" fill="url(#sr-amber)" />}<path d="M291 62v14" stroke="#120a1f" strokeWidth="9" /><rect x="262" y="22" width="58" height="40" rx="15" fill="#2b2340" stroke="#120a1f" strokeWidth="4" /><rect x="268" y="28" width="46" height="28" rx="11" fill={lit ? "#ffc447" : "#8a4a12"} /><path d="M276 34h30M276 42h30M276 50h30" stroke={lit ? "#fff6d0" : "#b8691f"} strokeWidth="3" strokeLinecap="round" /></g>
     </g>
   );
 }
@@ -76,15 +76,16 @@ export function Dash({ d }: { d: HudData }) {
   const gears = 5, g = Math.min(gears - 0.01, (d.kmh / 140) * gears), rpm = d.onFoot ? 0 : 1.2 + (d.kmh ? (g % 1) * 6 + Math.floor(g) * 0.4 : 0);
   return (
     <div className={`sr-dash ${d.off ? "off" : ""}`}>
-      <svg viewBox="0 0 1200 260" style={{ transform: `rotate(${d.lean * 4}deg)` }}>
+      <svg viewBox="0 0 1200 260">
         <defs>
           <linearGradient id="sr-chrome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" /><stop offset=".45" stopColor="#aab2c8" /><stop offset=".55" stopColor="#5e6580" /><stop offset="1" stopColor="#d5dbea" /></linearGradient>
           <radialGradient id="sr-face"><stop offset="0" stopColor="#3a2a5c" /><stop offset="1" stopColor="#150c25" /></radialGradient>
+          <radialGradient id="sr-amber"><stop offset="0" stopColor="#ffb52e" stopOpacity=".95" /><stop offset="1" stopColor="#ff8a1f" stopOpacity="0" /></radialGradient>
           <linearGradient id="sr-shell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#4a3f63" /><stop offset=".12" stopColor="#2c2342" /><stop offset="1" stopColor="#181026" /></linearGradient>
           <linearGradient id="sr-tank" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ff5a4a" /><stop offset="1" stopColor="#a01424" /></linearGradient>
         </defs>
         <Mirror x={150} d={d} /><Mirror x={1050} d={d} />
-        <Grip side={-1} /><Grip side={1} />
+        <Grip side={-1} lit={d.signal === -1} /><Grip side={1} lit={d.signal === 1} />
         {/* Tank rising behind the cluster */}
         <path d="M330 290C350 226 420 206 600 206S850 226 870 290Z" fill="url(#sr-tank)" stroke="#120a1f" strokeWidth="5" /><path d="M392 252C450 228 520 222 600 222S750 228 808 252" stroke="#ffc21f" strokeWidth="6" fill="none" />
         {/* Cluster housing */}
@@ -106,10 +107,10 @@ export function Dash({ d }: { d: HudData }) {
           <text x="0" y="92" fontSize="21" fill="#1f2a1c" data-testid="distance">{(d.gone / 1000).toFixed(1)} / {(d.total / 1000).toFixed(1)} km</text>
           <text x="0" y="123" fontSize="17" fill="#1f2a1c">{d.weapon ?? "Fists · मुक्का"}</text>
         </g>
-        <Lamp x={556} y={40} on={d.lean < -0.35} color="#4ade6a"><path d="M549 40l7-6v4h6v4h-6v4Z" /></Lamp>
+        <Lamp x={556} y={40} on={d.signal === -1} color="#4ade6a"><path d="M549 40l7-6v4h6v4h-6v4Z" /></Lamp>
         <Lamp x={585} y={40} on={d.frame <= 40} color="#ff8a1f"><path d="M578 36h4v-3h6v3h4v9h-14Z" /></Lamp>
         <Lamp x={615} y={40} on={d.police !== null} color="#4f94ff"><path d="M609 45v-5a6 6 0 0 1 12 0v5Z" /></Lamp>
-        <Lamp x={644} y={40} on={d.lean > 0.35} color="#4ade6a"><path d="M651 40l-7-6v4h-6v4h6v4Z" /></Lamp>
+        <Lamp x={644} y={40} on={d.signal === 1} color="#4ade6a"><path d="M651 40l-7-6v4h-6v4h6v4Z" /></Lamp>
         {/* Ignition key with a tassel */}
         <circle cx="600" cy="201" r="13" fill="url(#sr-chrome)" stroke="#120a1f" strokeWidth="2.5" /><rect x="597" y="194" width="6" height="26" rx="2" fill="#d9b04a" stroke="#120a1f" strokeWidth="1.5" /><path d="M600 220v10m-5 0h10l3 20h-16Z" fill="#e2333a" stroke="#120a1f" strokeWidth="2" />
 

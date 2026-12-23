@@ -30,7 +30,7 @@ test("WASD steers by key position, whatever language the keyboard types", () => 
   const key = (type: string, key: string, code: string) => on[type]({ key, code, preventDefault() {}, stopPropagation() {} });
   key("keydown", "ध", "KeyW"); // a Nepali layout
   key("keydown", "म", "KeyD");
-  expect(kb.read(false)).toMatchObject({ throttle: true, steer: 1 });
+  expect(kb.read(false)).toMatchObject({ throttle: true, steer: expect.closeTo(0.085) });
   key("keyup", "ध", "KeyW");
   expect(kb.read(false).throttle).toBe(false);
 });

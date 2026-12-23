@@ -83,3 +83,51 @@ test("traffic never appears within 80 m of the player", () => {
     last = new Map(s.vehicles.map((v) => [v.id, v.z]));
   }
 });
+
+/** Swings at a player riding alongside, who may have hit this rival first. */
+const provoked = (index: number, grudge: number) => {
+  let n = 0;
+  for (const seed of seeds(12)) {
+    const s = createRace({ map: flatMap(), seed, playerBike: BIKES.commuter });
+    s.phase = "racing";
+    s.vehicles = [];
+    const p = s.riders[0], r = s.riders[1 + index];
+    s.riders = [p, r];
+    if (grudge) r.grudges.player = grudge;
+    for (let i = 0; i < 600; i++) {
+      Object.assign(p, { z: r.z, x: 0, speed: r.speed, mode: "riding", stamina: 100, safeTicks: 0 });
+      step(s, { player: gas });
+      if (r.attack?.tick === 0) n++;
+    }
+  }
+  return n;
+};
+test("some rivals pick fights and the others keep the peace until you hit them", () => {
+  const hostile = RIVALS.filter((r) => r.hostile), calm = RIVALS.filter((r) => !r.hostile);
+  expect(hostile.length).toBeGreaterThanOrEqual(3);
+  expect(calm.length).toBeGreaterThanOrEqual(3);
+  for (const r of hostile) expect(provoked(RIVALS.indexOf(r), 0), r.name).toBeGreaterThan(12); // about one swing every ten seconds at least
+  for (const r of calm) { expect(provoked(RIVALS.indexOf(r), 0), r.name).toBe(0); expect(provoked(RIVALS.indexOf(r), 2), r.name).toBeGreaterThan(0); }
+});
+test("a hostile rival comes looking for the player; a peaceful one rides on", () => {
+  const closest = (index: number, z: number) => {
+    const s = createRace({ map: flatMap(), seed: 3, playerBike: BIKES.commuter });
+    s.phase = "racing";
+    s.vehicles = [];
+    const p = s.riders[0], r = s.riders[1 + index];
+    s.riders = [p, r];
+    Object.assign(p, { z: 500, x: -3, speed: 31 });
+    Object.assign(r, { z: 500 + z, x: 3, speed: 34 });
+    let min = 999;
+    for (let i = 0; i < 900; i++) { p.speed = 31; p.x = -3; step(s, { player: IDLE }); min = Math.min(min, Math.hypot(r.z - p.z, r.x - p.x)); }
+    return min;
+  };
+  expect(closest(RIVALS.findIndex((r) => r.hostile), 25)).toBeLessThan(3);
+  expect(closest(RIVALS.findIndex((r) => !r.hostile), 25)).toBeGreaterThan(15);
+});
+test("buses, coaches, micros and jeeps share the road, the big ones being long", () => {
+  const s = createRace({ map: POKHARA, seed: 2, playerBike: BIKES.commuter });
+  const kinds = new Set(s.vehicles.map((v) => v.kind));
+  for (const k of ["bus", "coach", "micro", "jeep"] as const) expect(kinds, k).toContain(k);
+  expect(s.vehicles.find((v) => v.kind === "bus")!.l).toBeGreaterThan(8);
+});

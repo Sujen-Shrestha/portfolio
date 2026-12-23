@@ -322,12 +322,15 @@ test("every sound effect plays without an error", async ({ page }) => {
     await new Promise((r) => setTimeout(r, 200));
     const s = ride(3, scripted, 6);
     let n = 0;
-    for (const type of ["hit", "crash", "splash", "bump", "cheer", "steal", "start", "stall", "lead", "jump", "finish", "busted"]) { step(s, { player: scripted(s) }); s.events = [{ type, rider: "player", other: "rival-0", kind: "punch" }]; a.update(s); n++; }
+    for (const type of ["hit", "crash", "splash", "bump", "cheer", "steal", "start", "stall", "lead", "jump", "finish", "busted", "heat", "alarm"]) { step(s, { player: scripted(s) }); s.events = [{ type, rider: "player", other: "rival-0", kind: "punch" }]; a.update(s); n++; }
     for (const starting of [0, 1]) { Object.assign(s.riders[0], { mode: "crashed", modeTicks: 84, starting, fallen: { z: 0, x: 0, y: 0, speed: 9, vx: 0, vy: 0 } }); s.events = []; a.update(s); n++; }
+    // Bells, waterfall, cows, conductors and air horns along the route.
+    Object.assign(s.riders[0], { mode: "riding", starting: 0, fallen: null, speed: 30, signal: 1 });
+    for (const q of s.map.sites) { s.riders[0].z = q.z; ["cow", "micro", "bus", "coach"].forEach((kind, i) => Object.assign(s.vehicles[i], { kind, z: q.z + 12, x: s.riders[0].x, speed: i === 2 ? -13 : i ? 13 : 0 })); a.update(s); n++; }
     a.dispose();
     return n;
   });
-  expect(peak).toBe(14);
+  expect(peak).toBe(23);
   expect(errors).toEqual([]);
 });
 
@@ -336,4 +339,22 @@ test("WASD rides the bike, and gaps to other riders are shown", async ({ page })
   await page.keyboard.down("w");
   await expect.poll(() => speed(page), { timeout: 10_000 }).toBeGreaterThan(20);
   await expect(game(page).getByLabel(/Rider (ahead|behind)/).first()).toContainText(/\d+ m|km/);
+});
+
+test("the indicator on the handlebar winks on the side you turn to", async ({ page }) => {
+  await race(page);
+  await page.keyboard.down("d");
+  await expect(page.locator('.sr-blink.on[data-side="right"]')).toBeVisible({ timeout: 8000 });
+  await expect(page.locator('.sr-blink.on[data-side="right"]')).toHaveCount(0, { timeout: 3000 });
+  await expect(page.locator('.sr-blink.on[data-side="left"]')).toHaveCount(0);
+  await page.keyboard.up("d");
+});
+
+test("the Nepali voices load and decode", async ({ page }) => {
+  await page.goto("/");
+  const seconds = await page.evaluate(async () => {
+    const url = "/src/game/assets/voices.mp3";
+    return (await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await (await fetch(url)).arrayBuffer())).duration;
+  });
+  expect(seconds).toBeGreaterThan(15);
 });

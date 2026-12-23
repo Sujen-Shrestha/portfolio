@@ -1,4 +1,4 @@
-import { startTicks, TUMBLE } from "../sim/riding";
+import { signalLit, startTicks, TUMBLE } from "../sim/riding";
 import { heatLevel } from "../sim/police";
 import { position } from "../sim/race";
 import { lookOf } from "../render/sprites";
@@ -16,6 +16,8 @@ export type HudData = {
   ahead: { name: string; gap: number } | null; behind: { name: string; gap: number } | null;
   site: Site | null;
   copsDown: number;
+  /** The side whose indicator is lit this instant. */
+  signal: -1 | 0 | 1;
   onFoot: { down: boolean; dist: number; turn: number; starting: number | null } | null;
 };
 const WEAPONS = { lathi: "Lathi · लाठी", chain: "Chain · साङ्लो", umbrella: "Umbrella · छाता" };
@@ -44,6 +46,7 @@ export function readHud(s: RaceState): HudData {
     ahead: gapTo(1), behind: gapTo(-1),
     site: s.map.sites?.find((q) => p.z > q.z - 75 && p.z < q.z + 70) ?? null,
     copsDown: s.riders.filter((r) => r.kind === "police" && r.mode === "wrecked").length,
+    signal: signalLit(p) ? p.signal : 0,
     off: p.mode !== "riding" && p.mode !== "finished",
     onFoot: p.mode === "crashed" && p.fallen ? {
       down: p.modeTicks < TUMBLE, dist: Math.max(1, Math.round(Math.hypot(p.fallen.z - p.z, p.fallen.x - p.x))),

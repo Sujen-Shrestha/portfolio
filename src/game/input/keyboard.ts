@@ -1,3 +1,4 @@
+import { createSteering } from "./steer";
 import type { Input } from "../sim/types";
 
 const HOLD: Record<string, "up" | "down" | "left" | "right"> = {
@@ -13,6 +14,7 @@ const BUFFER = 9; // ticks an early press waits for the current move to end
 
 export function createKeyboard(el: HTMLElement, racing: () => boolean) {
   const held = new Set<string>();
+  const bars = createSteering();
   let attack: "strike" | "kick" | null = null, wait = 0;
 
   const down = (e: KeyboardEvent) => {
@@ -26,14 +28,14 @@ export function createKeyboard(el: HTMLElement, racing: () => boolean) {
     if (HIT[k]) { attack = HIT[k]; wait = BUFFER; }
   };
   const up = (e: KeyboardEvent) => { held.delete(HOLD[keyOf(e)]); };
-  const clear = () => { held.clear(); attack = null; };
+  const clear = () => { held.clear(); bars.reset(); attack = null; };
   el.addEventListener("keydown", down);
   window.addEventListener("keyup", up);
 
   return {
     read(armed: boolean): Input {
       if (attack && wait-- <= 0) attack = null;
-      return { throttle: held.has("up"), brake: held.has("down"), steer: (held.has("right") ? 1 : 0) - (held.has("left") ? 1 : 0), attack: attack === "strike" ? (armed ? "weapon" : "punch") : attack };
+      return { throttle: held.has("up"), brake: held.has("down"), steer: bars.read((held.has("right") ? 1 : 0) - (held.has("left") ? 1 : 0)), attack: attack === "strike" ? (armed ? "weapon" : "punch") : attack };
     },
     clear,
     dispose() { clear(); el.removeEventListener("keydown", down); window.removeEventListener("keyup", up); },

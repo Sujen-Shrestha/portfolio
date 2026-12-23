@@ -10,10 +10,10 @@ const SS = 2; // render big, shrink for clean edges
 
 const shots: Shot[] = [];
 for (const look of LOOK_NAMES) for (const [pose, build] of Object.entries(riderPoses(look))) shots.push({ name: `${look}/${pose}`, ppm: look === "player" || look === "police" ? 104 : 92, build });
-for (const [name, v] of Object.entries(VEHICLES)) for (const front of [false, true]) shots.push({ name: `${name}-${front ? "front" : "back"}`, ppm: v.ppm, line: 0.03, build: (k) => v.build(k, front) });
+for (const [name, v] of Object.entries(VEHICLES)) for (const front of [false, true]) shots.push({ name: `${name}-${front ? "front" : "back"}`, ppm: v.ppm, line: 0.03, build: (k) => { const g = k.group(); g.g.scale.z = v.depth ?? 1; v.build(g, front); } });
 shots.push({ name: "cow", ppm: 76, line: 0.026, build: COW });
 for (const n of [0, 1, 2]) for (const j of [false, true]) shots.push({ name: `pedestrian-${n}${j ? "-jump" : ""}`, ppm: 64, build: (k) => pedestrian(k, n, j) });
-for (const [name, p] of Object.entries(PROPS)) shots.push({ name, ppm: p.ppm, line: p.view && p.ppm < 30 ? 0.075 : name === "gate" ? 0.05 : 0.034, view: p.view, build: p.build });
+for (const [name, p] of Object.entries(PROPS)) shots.push({ name, ppm: p.ppm, line: p.view && p.ppm < 30 ? 0.045 : name === "gate" ? 0.05 : 0.034, view: p.view, build: p.build });
 
 // ?only=text renders just the matching sprites, for quick looks.
 const only = new URLSearchParams(location.search).get("only");

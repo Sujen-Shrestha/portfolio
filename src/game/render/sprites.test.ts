@@ -4,7 +4,7 @@ import atlas from "../assets/atlas.json";
 import { POKHARA } from "../data/pokhara";
 import { BIKES } from "../data/bikes";
 import { createRace } from "../sim/race";
-import { bikeFrame, riderFrame, vehicleFrame } from "./sprites";
+import { bikeFrame, LEAN_STEP, riderFrame, riderTilt, vehicleFrame } from "./sprites";
 import type { Rider, VehicleKind } from "../sim/types";
 
 const names = new Set(Object.keys(atlas));
@@ -44,7 +44,7 @@ test("different states look different", () => {
 });
 
 test("vehicles, props and the roadblock have art", () => {
-  const kinds: VehicleKind[] = ["microbus", "truck", "tempo", "taxi", "tractor", "cow", "pedestrian"];
+  const kinds: VehicleKind[] = ["microbus", "bus", "coach", "micro", "jeep", "truck", "tempo", "taxi", "tractor", "cow", "pedestrian"];
   const need = kinds.flatMap((kind) => [1, -1].map((speed) => vehicleFrame({ id: 1, kind, z: 0, x: 0, speed, w: 1, l: 1 }, 0)));
   const props = POKHARA.segments.flatMap((s) => s.props.map((p) => p.kind));
   expect([...new Set([...need, ...props, "barrier", "gate", "checkpost", "stupa", "house", "pine"])].filter((n) => !names.has(n))).toEqual([]);
@@ -54,4 +54,15 @@ test("the atlas stays under 2.2 MB", () => {
   const file = new URL("../assets/atlas.webp", import.meta.url);
   expect(statSync(file).size).toBeLessThan(2.2 * 1024 * 1024);
   expect(readFileSync(file).subarray(8, 12).toString()).toBe("WEBP");
+});
+
+test("leaning is one smooth sweep: the frame plus the tilt never jumps", () => {
+  const r = base.riders[0];
+  let last = -Infinity;
+  for (let lean = -1; lean <= 1.0001; lean += 0.02) {
+    const angle = Number(riderFrame({ ...r, lean }, 1000).split("lean")[1]) * LEAN_STEP + riderTilt({ ...r, lean }, 1000);
+    if (last > -Infinity) { expect(angle - last).toBeGreaterThan(0); expect(angle - last).toBeLessThan(0.02); }
+    last = angle;
+  }
+  expect(riderTilt({ ...r, lean: 0.3, mode: "crashed" }, 1000)).toBe(0);
 });

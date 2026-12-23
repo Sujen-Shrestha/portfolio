@@ -116,3 +116,14 @@ test("an officer setting off gathers speed on the verge before joining the road"
   expect(joined).toBe(true);
   expect(blocking).toBe(0);
 });
+
+test("riders are warned when an officer rides up, but not over and over", () => {
+  const s = scene(1), [p] = s.riders, c = cops(s)[0];
+  let alarms = 0;
+  const near = (speed: number, mode: "riding" | "wrecked", ticks: number) => run(s, ticks, gas, () => { Object.assign(p, { x: 3, speed: 30, mode: "riding" }); Object.assign(c, { z: p.z + 30, x: -6, speed, mode }); alarms += s.events.filter((e) => e.type === "alarm").length; });
+  near(0, "riding", 60);
+  near(30, "wrecked", 60);
+  expect(alarms).toBe(0);
+  near(30, "riding", 600);
+  expect(alarms).toBe(1);
+});

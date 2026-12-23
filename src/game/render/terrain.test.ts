@@ -21,3 +21,12 @@ test("the lake lies flat, below every part of the road", () => {
 test("the road itself is level across", () => {
   for (const x of [-6, 0, 6]) expect(groundAt(POKHARA, 80, x)).toBeCloseTo(POKHARA.segments[80].y);
 });
+test("each landmark stands on a rise in the land, not on a flat clearing", () => {
+  for (const [id, x] of [["stupa", 36], ["temple", 28], ["sarangkot", 21], ["museum", 35]] as const) {
+    const i = POKHARA.sites!.find((s) => s.id === id)!.z / 5;
+    expect(groundAt(POKHARA, i, x) - POKHARA.segments[i].y, id).toBeGreaterThan(1.5);
+  }
+});
+test("wooded hills carry on behind the landmarks", () => {
+  for (const s of POKHARA.sites!) { const i = s.z / 5; expect(groundAt(POKHARA, i, 75) - POKHARA.segments[i].y, s.id).toBeGreaterThan(5); }
+});

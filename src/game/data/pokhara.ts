@@ -52,7 +52,9 @@ const sites: Site[] = [
   { id: "sarangkot", name: "Sarangkot Viewpoint", nepali: "सराङकोट", z: 6460 },
 ];
 /** The landmark itself: sprite and distance right of the road. Negative stands out in the lake. */
-const LANDMARK: Record<string, [string, number]> = { barahi: ["barahi", -40], falls: ["falls", 25], stupa: ["stupa", 29], museum: ["museum", 27], temple: ["temple", 23], sarangkot: ["viewpoint", 20] };
+const LANDMARK: Record<string, [string, number]> = { barahi: ["barahi", -40], falls: ["falls", 34], stupa: ["stupa", 36], museum: ["museum", 35], temple: ["temple", 28], sarangkot: ["viewpoint", 21] };
+const KNOLL: Record<string, number> = { falls: 2.5, stupa: 7, museum: 2.6, temple: 4.5, sarangkot: 6 };
+const WIDTH: Record<string, number> = { falls: 17, stupa: 17, museum: 17, temple: 11, sarangkot: 7 };
 const clearing = (z: number) => sites.some((s) => LANDMARK[s.id]?.[1] > 0 && z > s.z - 70 && z < s.z + 25);
 
 // Where the road leaves the shore for a village or a wooded spur.
@@ -65,6 +67,11 @@ segments.forEach((s, i) => {
   // Level the hillside around each landmark so it stands on the ground.
   const far = Math.min(...sites.filter((p) => LANDMARK[p.id]?.[1] > 0).map((p) => Math.abs(z - p.z)));
   s.rise = Math.max(0.06, Math.min(1, (far - 45) / 130));
+  // A low hill under it, cresting just in front so the slope hides its foot.
+  for (const p of sites) {
+    const mark = LANDMARK[p.id], off = z - (p.z - 6);
+    if (mark?.[1] > 0 && Math.abs(off) < 110) s.knoll = { x: mark[1], w: WIDTH[p.id], h: KNOLL[p.id] * Math.exp(-((off / 42) ** 2)), near: Math.min(1, (110 - Math.abs(off)) / 70) };
+  }
 });
 
 // Dress the roadside: shore on the left, terraces and shops on the right.
@@ -91,7 +98,14 @@ segments.forEach((s, i) => {
 for (const p of sites) {
   segments[p.z / 5 - 16].props.push({ kind: `board-${p.id}`, x: 9.6 });
   const mark = LANDMARK[p.id];
-  if (mark) segments[p.z / 5].props.push({ kind: mark[0], x: mark[1] });
+  if (!mark) continue;
+  segments[p.z / 5].props.push({ kind: mark[0], x: mark[1] });
+  if (mark[1] < 0) continue;
+  // A grove around it: trees behind and to the sides, low bushes at its feet.
+  const wide = WIDTH[p.id];
+  for (const [dz, dx, kind] of [[4, -1.25, "pine"], [3, 1.2, "tree"], [5, 1.6, "pine"], [6, -0.7, "tree"], [7, 0.75, "pine"], [8, 1.9, "pine"], [-1, -1.15, "bush"], [-2, 1.1, "bush"], [-2, -0.55, "bush"], [-3, 0.7, "bush"], [-1, 1.45, "tree"], [9, 0.2, "pine"], [11, 1.3, "tree"], [12, -0.4, "pine"]] as const) {
+    segments[p.z / 5 + dz].props.push({ kind, x: Math.max(11, mark[1] + dx * wide) });
+  }
 }
 
 export const POKHARA: MapDef = { id: "pokhara", course: "pokhara-tour", name: "Pokhara Lakeside", nepali: "पोखरा", segments, length: LENGTH, half: HALF, sites };

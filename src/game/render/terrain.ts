@@ -20,9 +20,14 @@ function build(map: MapDef) {
     let h = 0;
     for (let k = 0; k < STEPS; k++) {
       const x = EDGE + 4.4 + k * 4.2 + k * k * 1.9 + wave(i, k) * 1.5;
-      right.push([x, s.y + h + 0.15]);
-      h += (0.7 + k * 1.05) * (1.15 + wave(i, k * 0.4) * 0.8) * (s.rise ?? 1);
-      right.push([x + 1 + k * 0.5, s.y + h]);
+      const lift = (at: number) => (s.knoll ? s.knoll.h * Math.exp(-(((at - s.knoll.x) / (s.knoll.w * 1.45)) ** 4)) : 0);
+      right.push([x, s.y + h + 0.15 + lift(x)]);
+      // Level near a landmark, but the hills carry on behind it.
+      const flat = s.rise ?? 1, back = s.knoll ? Math.min(1, Math.max(0, (x - s.knoll.x - s.knoll.w * 0.35) / 16)) * s.knoll.near : 0;
+      const rise = flat + (1 - flat) * back;
+      h += (0.7 + k * 1.05) * (1.15 + wave(i, k * 0.4) * 0.8) * rise;
+      const x2 = x + 1 + k * 0.5;
+      right.push([x2, s.y + h + lift(x2)]);
     }
     right.push([190, s.y + h * 1.25]);
 

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { createRace, step } from "./race";
+import { signalLit } from "./riding";
 import { sample } from "./track";
 import { POKHARA } from "../data/pokhara";
 import { BIKES } from "../data/bikes";
@@ -137,4 +138,21 @@ test("the road is continuous", () => {
     expect(Math.abs(sample(POKHARA, z + 1).y - sample(POKHARA, z).y)).toBeLessThan(0.35);
   }
   expect(POKHARA.length).toBe(7000);
+});
+
+test("the indicator on the side you turn to blinks, then cancels itself", () => {
+  const s = start(mapOf(flat(400)));
+  const p = s.riders[0], seen: boolean[] = [];
+  p.speed = 25;
+  expect(p.signal).toBe(0);
+  run(s, 30, { ...gas, steer: 1 }, () => { p.x = 0; });
+  expect(p.signal).toBe(1);
+  run(s, 72, { ...gas, steer: 1 }, () => { p.x = 0; seen.push(signalLit(p)); });
+  expect(seen).toContain(true);
+  expect(seen).toContain(false);
+  run(s, 40, { ...gas, steer: -1 }, () => { p.x = 0; });
+  expect(p.signal).toBe(-1);
+  run(s, 90, gas);
+  expect(p.signal).toBe(0);
+  expect(signalLit(p)).toBe(false);
 });

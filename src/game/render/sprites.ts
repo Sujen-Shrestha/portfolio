@@ -17,6 +17,12 @@ export function lookOf(id: string): string {
   return RIVALS[Number(id.split("-")[1])].look;
 }
 
+/** Radians between one drawn lean and the next. */
+export const LEAN_STEP = 0.24;
+const leaning = (r: Rider) => Math.max(-1, Math.min(1, r.lean)) * 2;
+/** Extra turn that carries the nearest drawn lean to the exact one. */
+export const riderTilt = (r: Rider, tick: number) => (riderFrame(r, tick).includes("/lean") ? (leaning(r) - Math.round(leaning(r))) * LEAN_STEP : 0);
+
 export function riderFrame(r: Rider, tick: number): string {
   const look = lookOf(r.id);
   if (r.mode === "busted") return `${look}/caught`;
@@ -36,7 +42,7 @@ export function riderFrame(r: Rider, tick: number): string {
   }
   if ((r.cheerTicks > 0 && r.cheerTicks <= 55) || (r.mode === "finished" && r.modeTicks < 100)) return `${look}/cheer-${Math.floor((r.cheerTicks + r.modeTicks) / 9) % 2}`;
   if (tick - r.lastHitTick < 14) return `${look}/stagger`;
-  return `${look}/lean${Math.round(Math.max(-1, Math.min(1, r.lean)) * 2)}`;
+  return `${look}/lean${Math.round(leaning(r))}`;
 }
 
 /** The thrown bike: cartwheeling while it moves, then flat on its side. */
@@ -61,17 +67,41 @@ export function vehicleFrame(v: Vehicle, tick: number, half = 5): string {
 }
 
 /** Draw a sprite standing at (x, y); scale is screen pixels per metre. */
-export function drawSprite(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, scale: number, flip = false): void {
+export function drawSprite(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, scale: number, flip = false, turn = 0): void {
   const f = ATLAS[name];
   if (!f || !sheet) return;
   const [sx, sy, w, h, ax, ay, ppm] = f;
   const k = scale / ppm;
   if (h * k < 2.5) return; // a speck in the haze
-  if (flip) {
+  if (flip || turn) {
     ctx.save();
     ctx.translate(x, y);
-    ctx.scale(-1, 1);
+    if (turn) ctx.rotate(turn);
+    if (flip) ctx.scale(-1, 1);
     ctx.drawImage(sheet, sx, sy, w, h, -ax * k, -ay * k, w * k, h * k);
     ctx.restore();
   } else ctx.drawImage(sheet, sx, sy, w, h, x - ax * k, y - ay * k, w * k, h * k);
+}
+
+/** A landmark settled into the evening: hazed by distance, its foot in the colour of the hill. One canvas each, repainted only as the haze changes. */
+const settled = new Map<string, { cv: HTMLCanvasElement; level: number }>();
+export function drawLandmark(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, scale: number, haze: number): void {
+  const f = ATLAS[name];
+  if (!f || !sheet) return;
+  const [sx, sy, w, h, ax, ay, ppm] = f, k = scale / ppm, level = Math.round(haze * 10);
+  let s = settled.get(name);
+  if (!s) { const cv = document.createElement("canvas"); cv.width = w; cv.height = h; settled.set(name, (s = { cv, level: -1 })); }
+  if (s.level !== level) {
+    s.level = level;
+    const c = s.cv.getContext("2d")!;
+    c.globalCompositeOperation = "source-over";
+    c.clearRect(0, 0, w, h);
+    c.drawImage(sheet, sx, sy, w, h, 0, 0, w, h);
+    c.globalCompositeOperation = "source-atop";
+    const foot = c.createLinearGradient(0, h * 0.72, 0, h);
+    foot.addColorStop(0, "rgba(74,98,70,0)"); foot.addColorStop(1, "rgba(74,98,70,.6)");
+    c.fillStyle = foot; c.fillRect(0, 0, w, h);
+    c.fillStyle = `rgba(196,112,140,${0.08 + level * 0.06})`; c.fillRect(0, 0, w, h);
+  }
+  ctx.drawImage(s.cv, x - ax * k, y - ay * k, w * k, h * k);
 }

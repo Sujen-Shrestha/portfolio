@@ -9,6 +9,10 @@ import { halfOf, SEG, type AttackKind, type Input, type RaceState, type Rider } 
 const lanes = (half: number) => { const n = Math.round((half - 0.8) / 1.05); return Array.from({ length: 2 * n + 1 }, (_, i) => ((i - n) / n) * (half - 0.8)); };
 /** Average rival cruising speed, m/s. The main difficulty dial. */
 export const TUNING = { pace: 34.5 };
+/** How often a rider in reach swings, per tick, and how far off hostile riders spot the player. */
+export const FIGHT = { rate: 0.012, hostile: 0.03, sight: 60, turn: 360 };
+/** Hostile riders take turns coming for the player, with quiet spells between. */
+const theirTurn = (tick: number, index: number) => Math.floor(tick / FIGHT.turn) % RIVALS.length === index - 1;
 const LOOKAHEAD = 3; // seconds
 
 /** Steer round obstacles and through bends at up to `speed`, drifting toward `wantX` when it is safe. */
@@ -57,7 +61,7 @@ export function drive(state: RaceState, r: Rider, speed: number, wantX: number |
 }
 
 export function rivalInput(state: RaceState, r: Rider): Input {
-  const me = RIVALS[Number(r.id.split("-")[1])] ?? RIVALS[0];
+  const index = Number(r.id.split("-")[1]), me = RIVALS[index] ?? RIVALS[0];
   const lead = r.z - state.riders[0].z;
   const band = 1 - 0.06 * Math.max(-1, Math.min(1, lead / 150));
   const pace = TUNING.pace * (1 + 0.1 * (me.skill - 0.5)) * band;
@@ -68,16 +72,23 @@ export function rivalInput(state: RaceState, r: Rider): Input {
     if (o === r || o.kind === "police" || o.mode !== "riding" || o.safeTicks > 0) continue;
     const dz = Math.abs(o.z - r.z);
     if (dz > 14) continue;
-    const score = (me.aggression * 0.5 + Math.min(4, r.grudges[o.id] ?? 0)) * (1 - dz / 14) + (o.kind === "player" ? 0.1 : 0);
+    const grudge = Math.min(4, r.grudges[o.id] ?? 0);
+    if (!me.hostile && !grudge) continue; // peaceful until someone starts it
+    const score = ((me.hostile ? me.aggression * 0.5 : 0) + grudge) * (1 - dz / 14) + (o.kind === "player" && me.hostile ? 0.35 : 0);
     if (score > bestScore) { bestScore = score; foe = o; }
   }
   const angry = foe && bestScore > 0.3;
   const side = foe && foe.x < r.x ? -1 : 1;
-  const input = drive(state, r, Math.min(r.bike.topSpeed, pace), angry ? foe!.x - side * 1.3 : null);
+  // Hostile riders drop back or push on to reach the player.
+  const p = state.riders[0], gap = p.z - r.z;
+  const prowling = me.hostile && p.mode === "riding" && p.safeTicks === 0 && p.speed > 20 && Math.abs(gap) < FIGHT.sight && theirTurn(state.tick, index);
+  if (prowling && Math.abs(gap) < 14) foe = p;
+  const cruise = prowling ? Math.max(pace - 9, Math.min(pace + 3, p.speed + Math.max(-7, Math.min(5, gap * 0.6)))) : pace;
+  const input = drive(state, r, Math.min(r.bike.topSpeed, cruise), angry || (prowling && foe) ? foe!.x - side * 1.3 : null);
 
   if (foe && !r.attack && Math.abs(foe.x - r.x) < REACH_X && Math.abs(foe.z - r.z) < REACH_Z) {
     const grudge = Math.min(4, r.grudges[foe.id] ?? 0);
-    if (next(state) < 0.012 * me.aggression * (1 + grudge * 0.6)) {
+    if (next(state) < (me.hostile ? FIGHT.hostile : FIGHT.rate) * me.aggression * (1 + grudge * 0.6)) {
       input.attack = pickMove(state, r);
       input.steer = side * 0.05;
     }

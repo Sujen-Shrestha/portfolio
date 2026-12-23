@@ -19,7 +19,8 @@ export function barriers(gapX: number, half = 5) {
   return { xs, width: BARRIER };
 }
 /** How hard officers push: closing speed by heat level, and chance of a baton swing per tick in reach. */
-export const CHASE = { closing: [0, 6, 7, 8], baton: 0.005 };
+export const CHASE = { closing: [0, 6, 7, 8], baton: 0.004 };
+const ALARM_REST = 18 * TICKS;
 const HUNT = 14 * TICKS, REST = 8 * TICKS; // how long officers stay on one rival, and between rivals
 const SPEEDING_CAP = 30; // racing past a patrol earns a chase, never a manhunt
 
@@ -52,9 +53,19 @@ export function stepPolice(state: RaceState) {
   if (level > before) state.events.push({ type: "heat", rider: p.id });
   assign(state, officers, p, level);
   hunt(state, officers);
+  alarm(state, officers, p, level > before);
   block(state, p, officers.some((c) => c.mode === "riding") ? level : 0);
   arrest(state, officers);
   for (const c of officers) if (c.mode !== "crashed") c.frame = 100;
+}
+
+/** Someone shouts a warning when officers set off after the player or ride up close. */
+function alarm(state: RaceState, officers: Rider[], p: Rider, wanted: boolean) {
+  if (p.mode !== "riding" || state.tick - state.lastAlarm < ALARM_REST) return;
+  const c = officers.find((o) => o.mode === "riding" && o.speed > 8 && Math.abs(o.z - p.z) < 60);
+  if (!c && !wanted) return;
+  state.lastAlarm = state.tick;
+  state.events.push({ type: "alarm", rider: c?.id ?? officers[0].id });
 }
 
 function assign(state: RaceState, officers: Rider[], p: Rider, level: number) {

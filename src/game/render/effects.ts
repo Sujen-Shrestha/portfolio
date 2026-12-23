@@ -5,7 +5,7 @@ type Shout = { text: string; x: number; y: number; life: number; color: string; 
 
 const SHOUTS: Record<string, string[]> = {
   punch: ["ढ्याप!", "चटाक!", "भुस्स!"], kick: ["धड्याम!", "ढ्याङ!"], weapon: ["ठ्वाक!", "ढ्याङ!"],
-  crash: ["ऐया!", "आम्मै!", "लौ मर्‍यो!"], steal: ["मेरो भयो!"], jump: ["हुर्रे!"], roadblock: ["रोक्!"], heat: ["प्रहरी आयो!"], splash: ["छप्ल्याङ्!"],
+  crash: ["ऐया!", "आम्मै!", "लौ मर्‍यो!"], steal: ["मेरो भयो!"], jump: ["हुर्रे!"], roadblock: ["रोक्!"], alarm: ["मामा आयो!"], heat: ["ए रोक!"], splash: ["छप्ल्याङ्!"],
   bump: ["ठ्याक!", "ओइ!"], cheer: ["हुर्रे!", "यस्तो पो!", "हाहाहा!", "जित्यौँ!"], start: ["भ्रुम!"], stall: ["स्टार्ट भएन!"], lead: ["पहिलो!"],
 };
 const HOLD: Record<string, number> = { punch: 3, kick: 5, weapon: 5 };
@@ -13,6 +13,7 @@ const HOLD: Record<string, number> = { punch: 3, kick: 5, weapon: 5 };
 /** Screen-space feedback. Positions are fractions of the view, so resizing is harmless. */
 export function createEffects(reducedMotion: boolean) {
   let parts: Particle[] = [], shouts: Shout[] = [];
+  let police = 0; // seconds of lights left
   let shake = 0, flash = 0, flashColor = "255,255,255", holdUntil = -1, seq = 0;
   const pick = (k: string) => { const l = SHOUTS[k]; return l[seq++ % l.length]; };
 
@@ -22,12 +23,12 @@ export function createEffects(reducedMotion: boolean) {
       parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - speed * 0.4, life: 0, max: 0.35 + ((i * 13) % 10) / 25, size: star ? 0.02 : 0.012 + ((i * 7) % 5) / 400, color: colors[i % colors.length], star });
     }
   };
-  const shout = (text: string, x: number, y: number, color: string) => { shouts = [...shouts.filter((s) => Math.abs(s.x - x) > 0.22).slice(-1), { text, x, y, life: 0, color, tilt: (seq++ % 2 ? 1 : -1) * 0.1 }]; };
+  const shout = (text: string, x: number, y: number, color: string) => { shouts = [...shouts.filter((s) => Math.abs(s.x - x) > 0.22 || Math.abs(s.y - y) > 0.12).slice(-1), { text, x, y, life: 0, color, tilt: (seq++ % 2 ? 1 : -1) * 0.1 }]; };
 
   return {
     get holdUntil() { return holdUntil; },
     /** Ticks restart at 0 with each race, so nothing timed may carry over. */
-    reset() { parts = []; shouts = []; shake = flash = 0; holdUntil = -1; },
+    reset() { parts = []; shouts = []; shake = flash = police = 0; holdUntil = -1; },
     /** `at` finds a rider on screen as view fractions, or null if out of sight. */
     notice(state: RaceState, at: (id: string) => { x: number; y: number } | null) {
       for (const e of state.events) {
@@ -52,13 +53,14 @@ export function createEffects(reducedMotion: boolean) {
           burst(p.x, p.y, 26, ["#bfe4ff", "#5f8fe0", "#ffffff"], 0.8);
           if (e.rider === "player") { shake = Math.max(shake, 1); shout(pick("splash"), p.x, p.y - 0.15, "#8fd6ff"); }
         }
+        if (e.type === "alarm") { shout(pick("alarm"), 0.5, 0.34, "#ffd23d"); police = 2.6; }
         if (e.rider !== "player") continue;
         if (e.type === "start") shout(pick("start"), 0.5, 0.5, "#6dffb8");
         if (e.type === "lead") shout(pick("lead"), 0.5, 0.5, "#7dffb0");
         if (e.type === "stall") shout(pick("stall"), 0.5, 0.45, "#ff7a3d");
         if (e.type === "steal") shout(pick("steal"), 0.5, 0.42, "#6dffb8");
         if (e.type === "jump") shout(pick("jump"), 0.5, 0.45, "#7fe3ff");
-        if (e.type === "heat" || e.type === "roadblock") shout(pick(e.type), 0.5, 0.3, "#7fb0ff");
+        if (e.type === "roadblock" || (e.type === "heat" && !state.events.some((o) => o.type === "alarm"))) shout(pick(e.type), 0.5, 0.3, "#7fb0ff");
       }
     },
     dust(x: number, y: number) { burst(x, y, 2, ["#d9b48a", "#b98c5e"], 0.14); seq++; },
@@ -105,6 +107,16 @@ export function createEffects(reducedMotion: boolean) {
         c.lineWidth = size * 0.2; c.strokeStyle = "#1a0f2b"; c.strokeText(s.text, 0, 0);
         c.fillStyle = s.color; c.fillText(s.text, 0, 0);
         c.restore();
+      }
+      // Red and blue sweep the edges of the view, slowly enough to be easy on the eyes.
+      police = Math.max(0, police - dt);
+      if (police > 0) {
+        const beat = reducedMotion ? 0.5 : Math.sin(police * 9) * 0.5 + 0.5, fade = Math.min(1, police) * 0.62;
+        for (const [side, rgb, k] of [[0, "255,40,60", beat], [1, "50,110,255", 1 - beat]] as const) {
+          const g = c.createLinearGradient(side * w, 0, side ? w * 0.72 : w * 0.28, 0);
+          g.addColorStop(0, `rgba(${rgb},${fade * (0.25 + k * 0.75)})`); g.addColorStop(1, `rgba(${rgb},0)`);
+          c.fillStyle = g; c.fillRect(side ? w * 0.72 : 0, 0, w * 0.28, h);
+        }
       }
       flash = Math.max(0, flash - dt * 1.6);
       if (flash > 0.01 && !reducedMotion) { c.fillStyle = `rgba(${flashColor},${flash})`; c.fillRect(0, 0, w, h); }

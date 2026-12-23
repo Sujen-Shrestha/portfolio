@@ -1,19 +1,19 @@
 import { barriers } from "../sim/police";
 import { sample } from "../sim/track";
-import { TUMBLE } from "../sim/riding";
+import { signalLit, TUMBLE } from "../sim/riding";
 import { DT, halfOf, SEG, type RaceState } from "../sim/types";
 import { createBackdrop } from "./backdrop";
 import { createEffects } from "./effects";
 import { project, type Camera } from "./project";
 import { DRAW, drawStrip, layRoad, type Slice } from "./road";
 import { groundAt, waterLevel } from "./terrain";
-import { bikeFrame, drawSprite, riderFlip, riderFrame, swingOf, vehicleFrame } from "./sprites";
+import { bikeFrame, drawLandmark, drawSprite, LEAN_STEP, riderFlip, riderFrame, riderTilt, swingOf, vehicleFrame } from "./sprites";
 
 const BEHIND = 4.7; // metres from camera to player
 const NO_MIRROR = new Set(["shop", "sign", "checkpost"]);
 const BIG = new Set(["stupa", "barahi", "falls", "museum", "temple", "viewpoint"]);
 
-type Item = { z: number; x: number; y: number; name: string; flip: boolean; shadow: number; swing?: { side: number; power: number; arc: boolean } };
+type Item = { z: number; x: number; y: number; name: string; flip: boolean; shadow: number; turn?: number; signal?: { side: number; lean: number }; swing?: { side: number; power: number; arc: boolean } };
 
 export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: boolean }) {
   const c = canvas.getContext("2d", { alpha: false })!;
@@ -41,12 +41,12 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
     const ahead = (z: number, speed: number) => z - (state.phase === "countdown" ? 0 : speed * DT * (1 - alpha));
     const p = state.riders[0], pz = ahead(p.z, p.speed), pace = p.speed / p.bike.topSpeed;
 
-    camX += (p.x * 0.82 - camX) * Math.min(1, dt * 9);
+    camX += (p.x * 0.82 - camX) * (1 - Math.exp(-dt * 7.5));
     const roadY = sample(state.map, pz).y;
     camY = camY === null || Math.abs(roadY - camY) > 20 ? roadY : camY + (roadY + p.y * 0.5 - camY) * Math.min(1, dt * 14);
     const want = p.speed > 0.8 * p.bike.topSpeed && p.mode === "riding" ? Math.min(1, (pace - 0.8) * 4) : 0;
     rush += (want - rush) * Math.min(1, dt * 4);
-    tilt += ((opts.reducedMotion ? 0 : -p.lean * 0.028 * Math.min(1, pace * 1.5)) - tilt) * Math.min(1, dt * 6);
+    tilt += ((opts.reducedMotion ? 0 : -p.lean * 0.028 * Math.min(1, pace * 1.5)) - tilt) * (1 - Math.exp(-dt * 5));
     const slope = sample(state.map, pz + 12).slope;
     const cam: Camera = { x: camX, y: camY + 2.25, z: pz - BEHIND - pace * 0.7, focal: 0.8 - 0.14 * Math.min(1, pace), horizon: 0.335 + slope * 0.75 };
 
@@ -106,7 +106,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
       if (r.mode === "wrecked" && r.x < -(state.map.segments[Math.floor(r.z / SEG)]?.lake ?? 99)) continue; // under water
       // Blink while protected after remounting.
       if (r.safeTicks > 0 && Math.floor(state.tick / 5) % 2 && !opts.reducedMotion) continue;
-      add(r.id, { z: ahead(r.z, r.speed), x: r.x, y: r.y, name: riderFrame(r, state.tick), flip: r.mode === "crashed" && r.modeTicks >= TUMBLE ? false : riderFlip(r), shadow: 0.5, swing: swingOf(r) });
+      add(r.id, { z: ahead(r.z, r.speed), x: r.x, y: r.y, name: riderFrame(r, state.tick), flip: r.mode === "crashed" && r.modeTicks >= TUMBLE ? false : riderFlip(r), shadow: 0.5, swing: swingOf(r), turn: riderTilt(r, state.tick), signal: r.mode === "riding" && signalLit(r) ? { side: r.signal, lean: r.lean } : undefined });
     }
     const b = state.roadblock;
     if (b) for (const x of barriers(b.gapX, halfOf(state.map)).xs) add(null, { z: b.z, x, y: 0, name: "barrier", flip: false, shadow: 0.7 });
@@ -131,7 +131,15 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
       c.ellipse(q.sx, q.sy, it.shadow * q.scale, it.shadow * q.scale * 0.2, 0, 0, 7);
       c.fill();
     }
-    drawSprite(c, it.name, q.sx, q.sy - it.y * q.scale, BIG.has(it.name) ? q.scale * 1.5 : q.scale, it.flip);
+    if (BIG.has(it.name)) drawLandmark(c, it.name, q.sx, q.sy + (it.name === "barahi" ? 0 : 0.9 * q.scale), q.scale * 1.5, Math.min(1, n / 110));
+    else drawSprite(c, it.name, q.sx, q.sy - it.y * q.scale, q.scale, it.flip, it.turn);
+    if (it.signal) { // the winking tail indicator, swung with the bike
+      const a = it.signal.lean * 2 * LEAN_STEP, lx = it.signal.side * 0.25, ly = 0.66;
+      const gx = q.sx + (lx * Math.cos(a) + ly * Math.sin(a)) * q.scale, gy = q.sy - (it.y + ly * Math.cos(a) - lx * Math.sin(a)) * q.scale, r = Math.max(2, q.scale * 0.24);
+      const g = c.createRadialGradient(gx, gy, 0, gx, gy, r);
+      g.addColorStop(0, "#fff3c4"); g.addColorStop(0.28, "#ffae1f"); g.addColorStop(1, "rgba(255,140,20,0)");
+      c.fillStyle = g; c.beginPath(); c.arc(gx, gy, r, 0, 7); c.fill();
+    }
     if (it.swing?.arc) { // the blur of the blow
       const r = q.scale * 1.25, cx = q.sx + it.swing.side * q.scale * 0.25, cy = q.sy - (it.y + 1.5) * q.scale;
       const from = it.swing.side > 0 ? -1.5 : Math.PI + 1.5, to = it.swing.side > 0 ? 0.35 : Math.PI - 0.35;

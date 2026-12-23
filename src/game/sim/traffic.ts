@@ -3,10 +3,10 @@ import { next } from "./rng";
 import { DT, halfOf, type RaceState, type Vehicle, type VehicleKind } from "./types";
 
 const SIZE: Record<VehicleKind, { w: number; l: number }> = {
-  microbus: { w: 2, l: 4.8 }, truck: { w: 2.4, l: 7 }, tempo: { w: 1.5, l: 3 }, taxi: { w: 1.7, l: 3.8 },
+  microbus: { w: 2, l: 4.8 }, micro: { w: 1.9, l: 5.2 }, bus: { w: 2.5, l: 9.5 }, coach: { w: 2.5, l: 10.5 }, jeep: { w: 1.9, l: 4.2 }, truck: { w: 2.4, l: 7 }, tempo: { w: 1.5, l: 3 }, taxi: { w: 1.7, l: 3.8 },
   tractor: { w: 1.9, l: 4 }, cow: { w: 1.1, l: 2.2 }, pedestrian: { w: 0.6, l: 0.6 },
 };
-const MIX: VehicleKind[] = ["microbus", "taxi", "truck", "tempo", "taxi", "microbus", "tractor", "truck"];
+const MIX: VehicleKind[] = ["micro", "taxi", "truck", "bus", "tempo", "microbus", "coach", "taxi", "jeep", "micro", "tractor", "bus", "truck"];
 const CLEAR = 85; // metres around the player where nothing may appear
 
 /** Fill the whole route at the start; vehicles then circulate, so none pop into view. */

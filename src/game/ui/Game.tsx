@@ -61,7 +61,7 @@ export default function Game({ active }: { active: boolean }) {
     const au = (audio.current = createAudio());
     au.setMuted(saveRef.current.muted);
     alive.current = true;
-    let quality = 1, after = 0;
+    let quality = 1, after = 0, bars = 0;
 
     const fit = () => {
       sc.resize(el.clientWidth, el.clientHeight, Math.min(window.devicePixelRatio || 1, 1.5) * quality);
@@ -84,7 +84,14 @@ export default function Game({ active }: { active: boolean }) {
         if (done.outcome === "busted") track("game_busted", { map: s.map.id });
         else track("game_race_finished", { map: s.map.id, outcome: done.outcome, position: position(s, "player"), seconds: raceSeconds(s) });
       },
-      draw(alpha) { if (race.current) sc.draw(race.current, alpha); },
+      draw(alpha) {
+        const s = race.current;
+        if (!s) return;
+        sc.draw(s, alpha);
+        // The bars follow every frame; the rest of the dashboard can update less often.
+        bars += (s.riders[0].lean - bars) * 0.3;
+        el.querySelector<SVGElement>(".sr-dash > svg")?.style.setProperty("transform", `rotate(${(bars * 4.5).toFixed(2)}deg)`);
+      },
       onSlow() { if (quality > 0.5) { quality = Math.max(0.5, quality * 0.75); fit(); } },
     }));
     const ro = new ResizeObserver(fit);
