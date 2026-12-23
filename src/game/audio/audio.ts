@@ -7,6 +7,7 @@ import type { Language } from "../text";
 import { createCues, heard, type Line } from "./cues";
 import { signalLit, TUMBLE } from "../sim/riding";
 import { roadAt } from "../sim/track";
+import { flashing } from "../sim/traffic";
 import { COUNTDOWN, type RaceState } from "../sim/types";
 
 type Marks = Record<string, [number, number][]>;
@@ -22,7 +23,7 @@ const TUNE = [0, null, 2, 4, 7, null, 4, 2, 0, 2, 4, null, 2, null, null, null, 
 export function createAudio() {
   let ctx: AudioContext | null = null, master: GainNode, voiceOut: GainNode, musicOut: GainNode, noise: AudioBuffer, on: Sound = { voice: true, effects: true, music: true };
   let engine: { a: OscillatorNode; b: OscillatorNode; g: GainNode; f: BiquadFilterNode }, wind: GainNode;
-  let nextNote = 0, count = 0, lastSlide = 0, lastSpeed = 0, wasBraking = false;
+  let nextNote = 0, count = 0, lastHorn = -9, lastSlide = 0, lastSpeed = 0, wasBraking = false;
   let language: Language = "en", speaking = 0, bed: GainNode, tune: GainNode, wasLit = false, lastGear = 0;
   const cues = createCues(), voices: Partial<Record<Language, AudioBuffer>> = {}, fetching = new Set<Language>();
 
@@ -117,6 +118,8 @@ export function createAudio() {
     src.start(at, from, len + 0.03);
     if (vol > 0.5) for (const b of [bed, tune]) { b.gain.setTargetAtTime(0.45, at, 0.03); b.gain.setTargetAtTime(1, at + len, 0.15); }
   };
+  /** The tuneful air horn of a painted bus or truck. */
+  const airHorn = (at: number) => { [392, 494, 587, 494, 659, 587].forEach((f, i) => { tone("sawtooth", f, f, 0.13, 0.07, at + i * 0.12); tone("square", f / 2, f / 2, 0.13, 0.04, at + i * 0.12); }); };
   function music(now: number) {
     if (nextNote < now - 0.5) nextNote = now + 0.05; // after a pause, pick up from here
     while (nextNote < now + 0.15) {
@@ -189,6 +192,10 @@ export function createAudio() {
         if (e.type === "busted") { tone("square", 1900, 1700, 0.5, 0.1); tone("square", 1950, 1750, 0.5, 0.1, t + 0.55); }
       }
       if (riding && Math.abs(p.slip) > 1.4 && p.speed > 8 && p.y < 0.1 && t - lastSlide > 0.16) { lastSlide = t; hiss(4200 + Math.abs(p.slip) * 500, 0.2, 0.09); } // sliding on ice
+      // The one sound others make: a horn, meant for the player.
+      const oncoming = s.vehicles.find((v) => flashing(s, v));
+      const big = oncoming && (oncoming.kind === "bus" || oncoming.kind === "coach" || oncoming.kind === "truck");
+      if (oncoming && riding && t - lastHorn > 1.4) { lastHorn = t; if (big) airHorn(t); else for (const f of [392, 494]) { tone("square", f, f, 0.16, 0.07); tone("square", f, f, 0.34, 0.07, t + 0.2); } }
     },
     /** Switch the voices, effects and music on or off separately. */
     setSound(next: Sound) {

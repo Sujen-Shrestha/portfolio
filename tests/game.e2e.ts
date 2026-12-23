@@ -225,6 +225,27 @@ test("traffic, animals, sirens and other engines make no sound of their own", as
   expect(loud.hit).toBeGreaterThan(0.05);
 });
 
+test("oncoming traffic sounds its horn at a rider in its way, and only then", async ({ page }) => {
+  await page.goto("/");
+  const horns = await page.evaluate(async () => {
+    const at = (p: string) => import(/* @vite-ignore */ p);
+    const [{ createAudio }, { ride, scripted }, { flashing }] = await Promise.all([at("/src/game/audio/audio.ts"), at("/src/game/sim/testkit.ts"), at("/src/game/sim/traffic.ts")]);
+    let notes = 0;
+    const set = AudioParam.prototype.setValueAtTime;
+    AudioParam.prototype.setValueAtTime = function (v: number, t: number) { if (v === 392) notes++; return set.call(this, v, t); };
+    const meet = async (kind: string, aside: number) => {
+      const a = createAudio(), s = ride(3, scripted, 6), me = s.riders[0];
+      a.setSound({ voice: false, effects: true, music: false }); a.resume(); await new Promise((r) => setTimeout(r, 200));
+      Object.assign(me, { mode: "riding", speed: 25 });
+      s.vehicles = [{ ...s.vehicles[0], kind, w: 2, l: 5, z: me.z + 40, x: me.x + aside, speed: -14, aim: undefined }];
+      s.events = []; notes = 0; a.update(s); const lit = flashing(s, s.vehicles[0]); a.dispose();
+      return { lit, horn: notes > 0 };
+    };
+    return { car: await meet("car", 0), bus: await meet("bus", 0), clear: await meet("bus", 9) };
+  });
+  expect(horns).toEqual({ car: { lit: true, horn: true }, bus: { lit: true, horn: true }, clear: { lit: false, horn: false } });
+});
+
 test("each sound switch silences its own sounds", async ({ page }) => {
   await page.goto("/");
   const levels = await page.evaluate(async () => {
@@ -307,6 +328,7 @@ test("finishing shows the result, pays the prize and can go again", async ({ pag
   expect(s.money).toBe(5000);
   expect(s.best["pokhara-tour"]).toBeGreaterThan(3);
   await page.screenshot({ path: "test-results/won.png" });
+  await page.waitForTimeout(400); // keys are ignored for a moment, so a late kick skips nothing
   await page.keyboard.press("Enter");
   await expect(game(page)).toHaveAttribute("data-state", "racing");
 });
