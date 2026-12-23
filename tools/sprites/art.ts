@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { createBackdrop } from "../../src/game/render/backdrop";
 import { caricature, FACES } from "./faces";
 import { Kit } from "./kit";
+import { riderPoses } from "./riders";
 import { PROPS, VEHICLES } from "./things";
 
 const canvas = (w: number, h: number) => { const cv = document.createElement("canvas"); cv.width = w; cv.height = h; return cv; };
@@ -151,8 +152,29 @@ function busted() {
   return painted(cv, 3);
 }
 
+/** The bike gives up in a cloud of smoke while the others laugh. */
+function wreck() {
+  const cv = canvas(1600, 1000), c = cv.getContext("2d")!;
+  createBackdrop().draw(c, 1600, 1000, 520, 0.45, 3);
+  c.fillStyle = "#4a3050"; c.fillRect(0, 515, 1600, 485);
+  c.fillStyle = "#3f365e"; c.beginPath(); c.moveTo(620, 515); c.lineTo(980, 515); c.lineTo(1750, 1000); c.lineTo(-150, 1000); c.fill();
+  c.strokeStyle = "#ffc83d"; c.lineWidth = 12; c.setLineDash([60, 46]); c.beginPath(); c.moveTo(800, 520); c.lineTo(800, 1000); c.stroke(); c.setLineDash([]);
+  stage(c, 96, 215, 640, (k) => PROPS.shop.build(k.group([0, 0, 0], [0, 0.2, 0])));
+  for (const [n, x, y, t] of [["thule", 1330, 420, -0.12], ["momo", 1130, 440, 0.1], ["yeti", 1500, 455, -0.05]] as const) stage(c, 92, x, y, (k) => caricature(k, n, t, -0.3), 0.04);
+  c.fillStyle = "rgba(40,14,86,.22)"; c.fillRect(0, 0, 1600, 1000);
+  glow(c, 930, 770, 340, "rgba(255,120,40,.8)");
+  for (let i = 0; i < 26; i++) { const t = i / 26, x = 900 + Math.sin(i * 1.9) * (22 + t * 60) - t * 60, y = 720 - t * 640, r = 34 + t * 62; c.fillStyle = `rgba(${i % 2 ? "48,38,66" : "84,70,104"},${0.62 - t * 0.42})`; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
+  stage(c, 268, 1010, 860, (k) => riderPoses("player")["bike-0"](k), 0.03, 0.2);
+  for (const [x, y, s] of [[905, 760, 70], [985, 770, 52], [840, 790, 44]]) for (const [col, q] of [["#ff4a1f", 1], ["#ffb52e", 0.62], ["#fff2b0", 0.3]] as const) { c.fillStyle = col; c.beginPath(); c.moveTo(x, y - s * 1.7 * q); c.quadraticCurveTo(x + s * q, y - s * 0.2, x, y + s * 0.5 * q); c.quadraticCurveTo(x - s * q, y - s * 0.2, x, y - s * 1.7 * q); c.fill(); }
+  // Parts scattered over the tar.
+  stage(c, 200, 800, 900, (k) => { k.torus("#241c33", 0.4, 0.13, [1.9, 0.12, 0.8], [Math.PI / 2 - 0.3, 0, 0]); for (const [x, z, a] of [[-0.3, 0.6, 0.4], [0.5, 0.9, 1.2], [1.2, 0.3, 2]]) k.limb("#c4ccdf", [x, 0, z], [x + Math.cos(a) * 0.3, 0.05, z + Math.sin(a) * 0.3], 0.045); });
+  stage(c, 226, 440, 560, (k) => { caricature(k, "loser", -0.2, 0.35); for (const s of [-1, 1]) { k.limb("#2456c9", [s * 1.0, -1.6, 0.5], [s * 1.35, -0.6, 0.7], 0.24); k.limb("#2456c9", [s * 1.35, -0.6, 0.7], [s * 0.95, 0.35, 0.75], 0.2); k.ball("#dda06e", 0.27, [s * 0.95, 0.45, 0.8]); } k.box("#fff4e2", [0.62, 0.2, 0.08], [0.42, 0.62, 1.0], [0, 0.2, 0.5], 0.04); }, 0.04);
+  mood(c);
+  return painted(cv, 3);
+}
+
 function portraits() {
-  const names = Object.keys(FACES), S = 220, cv = canvas(S * names.length, S), c = cv.getContext("2d")!;
+  const names = Object.keys(FACES).filter((n) => n !== "loser"), S = 220, cv = canvas(S * names.length, S), c = cv.getContext("2d")!;
   const tint = ["#3a5fd0", "#3b6ad8", "#c23a86", "#c98a12", "#4f8a4a", "#7a35b8", "#3f86d8", "#a35ad0", "#d0501a"];
   names.forEach((n, i) => {
     const one = canvas(S, S), o = one.getContext("2d")!;
@@ -182,7 +204,7 @@ function logo() {
 
 async function run() {
   await Promise.all([document.fonts.load('40px "Yatra One"', "सडक"), document.fonts.load('40px "Yatra One"', "ABC")]);
-  const jobs: Record<string, () => HTMLCanvasElement> = { gang, "place-pokhara": placePokhara, busted, portraits, logo };
+  const jobs: Record<string, () => HTMLCanvasElement> = { gang, "place-pokhara": placePokhara, busted, wreck, portraits, logo };
   const only = new URLSearchParams(location.search).get("only");
   return Object.fromEntries(Object.entries(jobs).filter(([n]) => !only || new RegExp(only).test(n)).map(([n, f]) => [n, f().toDataURL("image/webp", n === "logo" ? 0.9 : 0.84)]));
 }

@@ -1,6 +1,7 @@
 import { Icon } from "./common";
 import { setState, useStore, type Toast } from "../state/store";
 import * as A from "../state/actions";
+import { switchUser } from "../session";
 import { profile } from "../data/profile";
 
 const sevIcon = { info: ["info", "var(--info-fg)"], warning: ["warning", "var(--warning-fg)"], error: ["error", "var(--error-fg)"] } as const;
@@ -99,6 +100,7 @@ export function Modal() {
             <>
               <button className="btn secondary" onClick={() => { close(); A.downloadResume(); }}>Download Resume</button>
               <button className="btn secondary" onClick={() => { close(); A.openExternal(`mailto:${profile.email}`); }}>Say Hi</button>
+              <button className="btn secondary" onClick={switchUser}>Back to Desktop</button>
               <button className="btn primary" onClick={close}>Stay</button>
             </>
           )}

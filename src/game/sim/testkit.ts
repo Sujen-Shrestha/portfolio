@@ -1,6 +1,7 @@
 /** Helpers shared by the simulation tests. */
 import { POKHARA } from "../data/pokhara";
 import { BIKES } from "../data/bikes";
+import type { Difficulty } from "../data/difficulty";
 import { createRace, IDLE, step } from "./race";
 import { drive } from "./rivals";
 import type { Input, MapDef, RaceState } from "./types";
@@ -20,8 +21,8 @@ export function scripted(s: RaceState): Input {
 }
 
 /** Ride a whole race; stops when the player is done, when done() says so, or after maxSeconds. */
-export function ride(seed: number, player: (s: RaceState) => Input = scripted, maxSeconds = 260, done?: (s: RaceState) => boolean): RaceState {
-  const s = createRace({ map: POKHARA, seed, playerBike: BIKES.commuter });
+export function ride(seed: number, player: (s: RaceState) => Input = scripted, maxSeconds = 260, done?: (s: RaceState) => boolean, level?: Difficulty): RaceState {
+  const s = createRace({ map: POKHARA, seed, playerBike: BIKES.commuter, level });
   while (s.phase !== "over" && s.tick < maxSeconds * 60) { step(s, { player: player(s) }); if (done?.(s)) break; }
   return s;
 }

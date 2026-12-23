@@ -1,13 +1,24 @@
+import { LEVELS, type Difficulty } from "./data/difficulty";
 import { position } from "./sim/race";
-import { COUNTDOWN, TICKS, type RaceState } from "./sim/types";
+import { COUNTDOWN, TICKS, type MapDef, type RaceState } from "./sim/types";
 
+/** Which sounds are on. */
+export type Sound = { voice: boolean; effects: boolean; music: boolean };
 /** Money in rupees; best times in seconds by map id. */
-export type Save = { version: 1; money: number; best: Record<string, number>; muted: boolean };
+export type Save = { version: 1; money: number; best: Record<string, number>; sound: Sound; level: Difficulty };
 
 const KEY = "sadak-raja:save";
 export const PRIZES = [5000, 3000, 1500];
 export const FINE = 1000;
-const blank = (): Save => ({ version: 1, money: 0, best: {}, muted: false });
+const blank = (): Save => ({ version: 1, money: 0, best: {}, sound: { voice: true, effects: true, music: true }, level: "normal" });
+/** Easy and hard races keep their own best times. */
+export const bestKey = (map: MapDef, level: Difficulty) => (level === "normal" ? map.course : `${map.course}:${level}`);
+/** Saves from before sounds were split hold a single mute switch. */
+function readSound(v: Record<string, unknown> | null): Sound {
+  const s = (v?.sound && typeof v.sound === "object" ? v.sound : {}) as Record<string, unknown>, on = v?.muted !== true;
+  const pick = (k: string) => (typeof s[k] === "boolean" ? (s[k] as boolean) : on);
+  return { voice: pick("voice"), effects: pick("effects"), music: pick("music") };
+}
 
 const amount = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
 const store = (s?: Storage) => s ?? window.localStorage; // reading the property itself can throw
@@ -28,7 +39,7 @@ export function loadSave(storage?: Storage): { save: Save; persistent: boolean }
     const v = read(storage);
     if (newer(v)) return { save: blank(), persistent: false };
     const best = v?.best && typeof v.best === "object" ? Object.entries(v.best).filter(([, t]) => amount(t)) : [];
-    return { save: { version: 1, money: amount(v?.money) ? v.money : 0, best: Object.fromEntries(best), muted: v?.muted === true }, persistent: true };
+    return { save: { version: 1, money: amount(v?.money) ? v.money : 0, best: Object.fromEntries(best), sound: readSound(v), level: LEVELS.find((l) => l === v?.level) ?? "normal" }, persistent: true };
   } catch { return { save: blank(), persistent: false }; }
 }
 
@@ -46,11 +57,11 @@ export function settle(save: Save, s: RaceState): Save {
   const mode = s.riders[0].mode, time = raceSeconds(s);
   if (mode === "busted") return { ...save, money: Math.max(0, save.money - FINE) };
   if (mode !== "finished" || time === null) return save;
-  const old = save.best[s.map.course];
+  const key = bestKey(s.map, s.level), old = save.best[key];
   return {
     ...save,
     money: save.money + (PRIZES[position(s, "player") - 1] ?? 0),
-    best: old !== undefined && old <= time ? save.best : { ...save.best, [s.map.course]: time },
+    best: old !== undefined && old <= time ? save.best : { ...save.best, [key]: time },
   };
 }
 

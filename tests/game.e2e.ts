@@ -164,11 +164,68 @@ test("Play shows Pokhara's own painting for at least 1.2 s before the race", asy
   expect(Date.now() - t).toBeGreaterThan(1200);
 });
 
-test("the mute choice is remembered", async ({ page }) => {
+const toggle = (page: Page, name: string) => game(page).getByRole("button", { name, exact: false });
+test("voices, effects and music switch off separately, and that and the difficulty are remembered", async ({ page }) => {
   await open(page);
-  await game(page).getByRole("button", { name: "Mute sound" }).click();
+  await toggle(page, "Music").click();
+  await toggle(page, "Easy").click();
   await open(page);
-  await expect(game(page).getByRole("button", { name: "Turn sound on" })).toBeVisible();
+  for (const [name, on] of [["Voices", "true"], ["Effects", "true"], ["Music", "false"], ["Easy", "true"], ["Normal", "false"]]) await expect(toggle(page, name)).toHaveAttribute("aria-pressed", on);
+});
+
+test("each sound switch silences its own sounds", async ({ page }) => {
+  await page.goto("/");
+  const levels = await page.evaluate(async () => {
+    const at = (p: string) => import(/* @vite-ignore */ p);
+    // Listen in on whatever reaches the speakers.
+    let ear: AnalyserNode | null = null;
+    const join = AudioNode.prototype.connect as (this: AudioNode, ...a: unknown[]) => AudioNode;
+    AudioNode.prototype.connect = function (this: AudioNode, ...a: unknown[]) {
+      if (a[0] instanceof AudioDestinationNode) { ear = new AnalyserNode(this.context, { fftSize: 32768 }); join.call(this, ear); }
+      return join.apply(this, a);
+    } as typeof AudioNode.prototype.connect;
+    const [{ createAudio }, { ride, scripted }, { step }] = await Promise.all([at("/src/game/audio/audio.ts"), at("/src/game/sim/testkit.ts"), at("/src/game/sim/race.ts")]);
+    const listen = async (sound: object) => {
+      const a = createAudio(), s = ride(3, scripted, 6);
+      a.setSound(sound); a.resume();
+      await new Promise((r) => setTimeout(r, 700)); // let the voices load
+      let peak = 0;
+      for (let i = 0; i < 60; i++) { step(s, { player: scripted(s) }); s.events = i === 20 ? [{ type: "alarm", rider: "police-0" }] : []; a.update(s); await new Promise((r) => setTimeout(r, 25)); if (i % 20 === 19) { const d = new Float32Array(32768); ear!.getFloatTimeDomainData(d); for (const v of d) peak = Math.max(peak, Math.abs(v)); } }
+      a.dispose();
+      return peak;
+    };
+    const off = { voice: false, effects: false, music: false };
+    return { none: await listen(off), voice: await listen({ ...off, voice: true }), effects: await listen({ ...off, effects: true }), music: await listen({ ...off, music: true }) };
+  });
+  expect(levels.none).toBeLessThan(0.0001);
+  for (const k of ["voice", "effects", "music"] as const) expect(levels[k], k).toBeGreaterThan(0.01);
+});
+
+test("full screen can be entered from the menu, left again, and leaving it pauses a race", async ({ page }) => {
+  await open(page);
+  await game(page).getByRole("button", { name: "Full screen", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement?.className)).toBe("sadak");
+  await game(page).getByRole("button", { name: /^Play/ }).click();
+  await expect(game(page)).toHaveAttribute("data-state", "racing", { timeout: 10_000 });
+  await game(page).getByRole("button", { name: "Exit full screen" }).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();
+  await expect(game(page)).toHaveAttribute("data-state", "paused");
+  await page.keyboard.press("f");
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+  await page.keyboard.press("f");
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+});
+
+test("full-screen VS Code goes back to its desktop window", async ({ page }) => {
+  for (const name of ["Restore to desktop window", "Desktop"]) {
+    await page.goto("/?as=root");
+    await page.locator(".titlebar").getByRole("button", { name }).last().click();
+    await expect(page.getByRole("dialog", { name: "VS Code" })).toBeVisible();
+    expect(new URL(page.url()).search).toBe("");
+  }
+  // Inside the window there is no second way out.
+  await expect(page.frameLocator('iframe[title="VS Code"]').locator(".titlebar")).toBeVisible();
+  await expect(page.frameLocator('iframe[title="VS Code"]').getByRole("button", { name: /Desktop/ }).filter({ hasText: "← Desktop" })).toHaveCount(0);
 });
 
 test("the game plays, and says so, when the browser blocks saving", async ({ page }) => {
@@ -203,7 +260,7 @@ test("finishing shows the result, pays the prize and can go again", async ({ pag
 });
 
 test("being caught by the police ends the race with a fine", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("sadak-raja:save", '{"version":1,"money":2500,"best":{},"muted":true}'));
+  await page.addInitScript(() => localStorage.setItem("sadak-raja:save", '{"version":1,"money":2500,"best":{},"sound":{"voice":false,"effects":false,"music":false}}'));
   await edit(page, /sim\/police\.ts/, "[600, 1900", "[10, 1900");
   await page.route(/sim\/race\.ts/, async (r) => {
     const res = await r.fetch();
@@ -262,11 +319,11 @@ test("Enter in another window cannot restart a background race", async ({ page }
   await expect(game(page)).not.toHaveAttribute("data-state", "racing");
 });
 
-test("sound can be muted from the pause screen", async ({ page }) => {
+test("sounds can be switched off from the pause screen", async ({ page }) => {
   await race(page);
   await page.keyboard.press("Escape");
-  await game(page).getByRole("button", { name: "Mute sound" }).click();
-  await expect(game(page).getByRole("button", { name: "Turn sound on" })).toBeVisible();
+  await toggle(page, "Effects").click();
+  await expect(toggle(page, "Effects")).toHaveAttribute("aria-pressed", "false");
   await expect(game(page)).toHaveAttribute("data-state", "paused");
 });
 

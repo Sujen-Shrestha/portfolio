@@ -5,6 +5,7 @@ import { commandById, executeCommand, keyLabel } from "../state/commands";
 import * as A from "../state/actions";
 import { goBack, goForward } from "../state/nav";
 import { profile } from "../data/profile";
+import { isEmbedded, restoreWindow } from "../session";
 import { runEditorAction } from "../editor/monaco";
 
 const cmd = (id: string, label?: string): MenuItem => {
@@ -185,6 +186,7 @@ export default function TitleBar() {
           <Icon name="copilot" />
         </button>
         <span className="titlebar-sep" />
+        {!isEmbedded() && <button className="btn tiny secondary back-to-desktop" title="Back to the desktop" onClick={restoreWindow}>← Desktop</button>}
         <button className="action-btn layout-btn" title="Toggle Primary Side Bar (Ctrl+B)" onClick={A.toggleSidebar}>
           <Icon name={sidebarVisible ? "layout-sidebar-left" : "layout-sidebar-left-off"} />
         </button>
@@ -198,8 +200,8 @@ export default function TitleBar() {
           <button title="Minimize" onClick={minimize} disabled={minimized}>
             <Icon name="chrome-minimize" />
           </button>
-          <button title="Maximize (full screen)" onClick={() => executeCommand("workbench.action.toggleFullScreen")}>
-            <Icon name={document.fullscreenElement ? "chrome-restore" : "chrome-maximize"} />
+          <button title="Restore to desktop window" aria-label="Restore to desktop window" onClick={restoreWindow}>
+            <Icon name="chrome-restore" />
           </button>
           <button className="close" title="Close" onClick={() => setState({ modal: "close" })}>
             <Icon name="chrome-close" />

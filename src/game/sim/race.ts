@@ -1,4 +1,5 @@
 import { BIKES } from "../data/bikes";
+import { RULES, type Difficulty } from "../data/difficulty";
 import { RIVALS } from "../data/rivals";
 import { rivalInput } from "./rivals";
 import { stepCombat } from "./combat";
@@ -16,21 +17,23 @@ export function makeRider(id: RiderId, kind: Rider["kind"], bike: Bike, z: numbe
   };
 }
 
-export function createRace(opts: { map: MapDef; seed: number; playerBike: Bike; rivals?: number }): RaceState {
+export function createRace(opts: { map: MapDef; seed: number; playerBike: Bike; rivals?: number; level?: Difficulty }): RaceState {
+  const level = opts.level ?? "normal", rules = RULES[level];
   const riders = [makeRider("player", "player", opts.playerBike, 10, -1.5)];
   for (let i = 0; i < (opts.rivals ?? 7); i++) {
     const r = makeRider(`rival-${i}`, "rival", { ...BIKES[RIVALS[i].bike], topSpeed: 40, accel: 9 }, 14 + Math.floor(i / 2) * 5, i % 2 ? -1.8 : 1.8);
     r.weapon = RIVALS[i].weapon;
     riders.push(r);
   }
-  PATROLS.forEach((z, i) => {
+  // A lone officer waits a little way in.
+  (rules.officers === 1 ? [PATROLS[1]] : PATROLS.slice(0, rules.officers)).forEach((z, i) => {
     const c = makeRider(`police-${i}`, "police", POLICE_BIKE, z, -(halfOf(opts.map) + 0.6));
     c.weapon = "lathi";
     riders.push(c);
   });
   const state: RaceState = {
-    tick: 0, rng: opts.seed | 0, map: opts.map, riders, vehicles: [],
-    heat: 0, unseenTicks: 0, lastOffence: 0, pursuers: [], busts: {}, leading: false, lastAlarm: -9999, brush: null, roadblock: null, phase: "countdown", events: [],
+    tick: 0, rng: opts.seed | 0, map: opts.map, level, riders, vehicles: [],
+    heat: 0, unseenTicks: 0, lastOffence: 0, pursuers: [], busts: {}, leading: false, lastAlarm: -9999, brush: null, knocked: [], shoving: null, mercyUntil: 0, roadblock: null, phase: "countdown", events: [],
   };
   placeTraffic(state);
   return state;

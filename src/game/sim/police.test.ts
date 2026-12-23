@@ -49,7 +49,7 @@ test("a hit near an officer adds 12 heat, and none when nobody sees it", () => {
 
 test("hitting a vehicle adds 8 heat", () => {
   const s = scene();
-  s.vehicles = [{ id: 1, kind: "taxi", z: 5010, x: 0, speed: 0, w: 1.7, l: 3.8 }];
+  s.vehicles = [{ id: 1, kind: "truck", z: 5010, x: 0, speed: 0, w: 1.7, l: 3.8 }];
   tick(s, 60);
   expect(s.heat).toBe(8);
 });

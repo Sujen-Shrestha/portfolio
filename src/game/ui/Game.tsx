@@ -9,7 +9,7 @@ import { createAudio } from "../audio/audio";
 import { loadAssets, loadPlace } from "../load";
 import { createLoop } from "../loop";
 import { createScene, type Scene } from "../render/scene";
-import { loadSave, raceSeconds, settle, writeSave } from "../save";
+import { loadSave, raceSeconds, settle, writeSave, type Sound } from "../save";
 import { createRace, position, step } from "../sim/race";
 import type { RaceState } from "../sim/types";
 import { Hud } from "./Hud";
@@ -36,6 +36,7 @@ export default function Game({ active }: { active: boolean }) {
   const [result, setResult] = useState<Result | null>(null);
   const audio = useRef<ReturnType<typeof createAudio> | null>(null);
   const alive = useRef(true), focused = useRef(active), saveRef = useRef(save);
+  const [full, setFull] = useState(false);
   const now = useRef(screen);
   now.current = screen;
   focused.current = active;
@@ -59,7 +60,7 @@ export default function Game({ active }: { active: boolean }) {
     const sc = (scene.current = createScene(canvas.current!, { reducedMotion }));
     const kb = (keys.current = createKeyboard(el, () => now.current === "racing" || now.current === "place"));
     const au = (audio.current = createAudio());
-    au.setMuted(saveRef.current.muted);
+    au.setSound(saveRef.current.sound);
     alive.current = true;
     let quality = 1, after = 0, bars = 0;
 
@@ -115,6 +116,11 @@ export default function Game({ active }: { active: boolean }) {
     return () => { loop.current?.stop(); audio.current?.pause(); };
   }, [screen, takeFocus]);
 
+  const fullscreen = useCallback(() => {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    else root.current?.requestFullscreen?.().catch(() => {});
+  }, []);
+
   // Pause whenever the player's attention goes elsewhere.
   useEffect(() => {
     if (active) return takeFocus();
@@ -130,6 +136,7 @@ export default function Game({ active }: { active: boolean }) {
     const hide = () => { if (document.hidden) pause(); };
     const key = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") return void setTimeout(pause); // once search is open
+      if (e.code === "KeyF" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) { e.preventDefault(); return fullscreen(); }
       if (e.key !== "Escape" || (now.current !== "racing" && now.current !== "paused" && now.current !== "over")) return;
       e.preventDefault();
       e.stopPropagation();
@@ -141,7 +148,20 @@ export default function Game({ active }: { active: boolean }) {
     window.addEventListener("blur", pause);
     document.addEventListener("visibilitychange", hide);
     return () => { el.removeEventListener("focusout", out); el.removeEventListener("keydown", key); window.removeEventListener("blur", pause); document.removeEventListener("visibilitychange", hide); };
-  }, [pause]);
+  }, [pause, fullscreen]);
+
+  useEffect(() => {
+    let was = false;
+    const change = () => {
+      const on = document.fullscreenElement === root.current;
+      setFull(on);
+      if (was && !on) pause(); // Esc leaves full screen before the game hears it
+      was = on;
+      takeFocus();
+    };
+    document.addEventListener("fullscreenchange", change);
+    return () => document.removeEventListener("fullscreenchange", change);
+  }, [pause, takeFocus]);
 
   const play = async () => {
     audio.current?.resume(); // the click that lets the browser play sound
@@ -149,32 +169,38 @@ export default function Game({ active }: { active: boolean }) {
     setProgress(0.15);
     const hold = new Promise((r) => setTimeout(r, PLACE_MS));
     await loadPlace(POKHARA.id);
+    // The very first frames take a second to paint. Get that over with behind the picture.
+    const trial = createRace({ map: POKHARA, seed: 1, playerBike: BIKES.commuter });
+    for (let i = 0; i < 3 && alive.current; i++) {
+      scene.current?.draw(trial, 1);
+      await new Promise((r) => setTimeout(r, 30));
+    }
     if (alive.current) setProgress(1);
     await hold;
     if (!alive.current) return;
     begin();
   };
   const begin = () => {
-    race.current = createRace({ map: POKHARA, seed: Date.now() | 0, playerBike: BIKES.commuter });
+    race.current = createRace({ map: POKHARA, seed: Date.now() | 0, playerBike: BIKES.commuter, level: saveRef.current.level });
     scene.current?.reset();
     setHud(readHud(race.current));
-    track("game_race_started", { map: POKHARA.id });
+    track("game_race_started", { map: POKHARA.id, level: saveRef.current.level });
     setScreen(focused.current && document.hasFocus() ? "racing" : "paused");
   };
-  const mute = () => { audio.current?.setMuted(!save.muted); keep({ ...save, muted: !save.muted }); };
-  const fullscreen = () => { if (document.fullscreenElement) document.exitFullscreen(); else root.current?.requestFullscreen?.().catch(() => {}); };
+  const setSound = (sound: Sound) => { audio.current?.setSound(sound); keep({ ...save, sound }); };
 
   return (
     <div className="sadak" ref={root} tabIndex={-1} data-state={screen}>
       <canvas ref={canvas} aria-label="Race view" />
       {hud && (screen === "racing" || screen === "paused") && <Hud d={hud} />}
-      {screen === "racing" && <button className="sr-corner" onMouseDown={(e) => e.preventDefault()} onClick={fullscreen} aria-label="Full screen" title="Full screen">⛶</button>}
+      
       {screen === "loading" && <Loading progress={progress} />}
       {screen === "failed" && <Sheet title="Couldn't load the game art" nepali="ओहो!"><button className="sr-btn hot" onClick={load}>Retry</button></Sheet>}
-      {screen === "menu" && <Menu save={save} persistent={persistent} onPlay={play} onMute={mute} />}
+      {screen === "menu" && <Menu save={save} persistent={persistent} onPlay={play} onSound={setSound} onLevel={(level) => keep({ ...save, level })} />}
       {screen === "place" && <PlaceLoading map={POKHARA} progress={progress} />}
-      {screen === "paused" && <Paused muted={save.muted} onMute={mute} onResume={() => setScreen("racing")} onRestart={begin} onQuit={() => setScreen("menu")} />}
+      {screen === "paused" && <Paused sound={save.sound} onSound={setSound} onResume={() => setScreen("racing")} onRestart={begin} onQuit={() => setScreen("menu")} />}
       {screen === "over" && result && <Results r={result} save={save} persistent={persistent} onAgain={begin} onMenu={() => setScreen("menu")} />}
+      {document.fullscreenEnabled && <button className="sr-corner" onMouseDown={(e) => e.preventDefault()} onClick={fullscreen} aria-label={full ? "Exit full screen" : "Full screen"} title={full ? "Exit full screen (F)" : "Full screen (F)"}>{full ? "✕" : "⛶"}</button>}
     </div>
   );
 }

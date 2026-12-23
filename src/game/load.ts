@@ -4,9 +4,10 @@ import gangUrl from "./assets/gang.webp";
 import logoUrl from "./assets/logo.webp";
 import pokharaUrl from "./assets/place-pokhara.webp";
 import portraitsUrl from "./assets/portraits.webp";
+import wreckUrl from "./assets/wreck.webp";
 import { setSheet } from "./render/sprites";
 
-export const ART = { gang: gangUrl, logo: logoUrl, busted: bustedUrl, portraits: portraitsUrl };
+export const ART = { gang: gangUrl, logo: logoUrl, busted: bustedUrl, wreck: wreckUrl, portraits: portraitsUrl };
 /** Each map has its own painted loading scene. */
 export const PLACE_ART: Record<string, string> = { pokhara: pokharaUrl };
 

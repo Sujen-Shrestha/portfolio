@@ -1,11 +1,13 @@
 import voicesUrl from "../assets/voices.mp3";
 import marks from "../assets/voices.json";
+import type { Sound } from "../save";
 import { createCues, heard, type Line } from "./cues";
 import { heatLevel } from "../sim/police";
 import { signalLit, TUMBLE } from "../sim/riding";
 import { COUNTDOWN, halfOf, type RaceState } from "../sim/types";
 
 const BEAT = 60 / 110;
+const LEVEL = 0.55;
 // A madal phrase in sixteenths: D = low head, t = high head, - = rest.
 const MADAL = "D--tD-t-D-tt-Dt-D--tD-t-DtDt-tDt";
 // An original tune in a major pentatonic, as semitones above A4; null rests. One note per eighth.
@@ -13,21 +15,25 @@ const TUNE = [0, null, 2, 4, 7, null, 4, 2, 0, 2, 4, null, 2, null, null, null, 
 
 /** Everything but the voices is synthesised. Nothing plays until resume() is called from a click or key press. */
 export function createAudio() {
-  let ctx: AudioContext | null = null, master: GainNode, noise: AudioBuffer, muted = false;
+  let ctx: AudioContext | null = null, master: GainNode, voiceOut: GainNode, musicOut: GainNode, noise: AudioBuffer, on: Sound = { voice: true, effects: true, music: true };
   let engine: { a: OscillatorNode; b: OscillatorNode; g: GainNode; f: BiquadFilterNode }, wind: GainNode, siren: { o: OscillatorNode; g: GainNode };
   let nextNote = 0, count = 0, lastHorn = 0, lastPass = 0, lastSpeed = 0, wasBraking = false;
-  let voices: AudioBuffer | null = null, speaking = 0, bed: GainNode, water: GainNode, wasLit = false, lastGear = 0, lastMoo = 0, lastBell = 0;
+  let voices: AudioBuffer | null = null, speaking = 0, bed: GainNode, tune: GainNode, water: GainNode, wasLit = false, lastGear = 0, lastMoo = 0, lastBell = 0;
   const cues = createCues();
   let rough: GainNode, pack: { o: OscillatorNode; g: GainNode };
 
   function build() {
     const c = (ctx = new AudioContext());
-    master = c.createGain();
-    master.gain.value = muted ? 0 : 0.55;
-    master.connect(c.createDynamicsCompressor()).connect(c.destination);
-    // Engines and music sit on their own bed, which dips while someone is shouting.
+    // Three outputs the player can switch off separately; "master" carries the effects.
+    const press = c.createDynamicsCompressor();
+    press.connect(c.destination);
+    const out = (open: boolean) => { const g = c.createGain(); g.gain.value = open ? LEVEL : 0; g.connect(press); return g; };
+    master = out(on.effects); voiceOut = out(on.voice); musicOut = out(on.music);
+    // Engines and music sit on beds of their own, which dip while someone is shouting.
     bed = c.createGain();
     bed.connect(master);
+    tune = c.createGain();
+    tune.connect(musicOut);
     // The race never waits for the voices; without them the rest still plays.
     fetch(voicesUrl).then((r) => r.arrayBuffer()).then((b) => c.decodeAudioData(b)).then((b) => { voices = b; }).catch(() => {});
     noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
@@ -62,26 +68,26 @@ export function createAudio() {
     nextNote = c.currentTime + 0.1;
   }
 
-  const tone = (type: OscillatorType, from: number, to: number, len: number, vol: number, at = ctx!.currentTime) => {
+  const tone = (type: OscillatorType, from: number, to: number, len: number, vol: number, at = ctx!.currentTime, dest = master) => {
     const o = ctx!.createOscillator(), g = ctx!.createGain();
     o.type = type;
     o.frequency.setValueAtTime(from, at); o.frequency.exponentialRampToValueAtTime(to, at + len);
     g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
-    o.connect(g).connect(master); o.start(at); o.stop(at + len + 0.02);
+    o.connect(g).connect(dest); o.start(at); o.stop(at + len + 0.02);
   };
-  const hiss = (freq: number, len: number, vol: number, at = ctx!.currentTime) => {
+  const hiss = (freq: number, len: number, vol: number, at = ctx!.currentTime, out = master) => {
     const s = ctx!.createBufferSource(), f = ctx!.createBiquadFilter(), g = ctx!.createGain();
     s.buffer = noise; f.type = "lowpass"; f.frequency.setValueAtTime(freq, at); f.frequency.exponentialRampToValueAtTime(120, at + len);
     g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
-    s.connect(f).connect(g).connect(master); s.start(at, Math.random() * 0.4, len);
+    s.connect(f).connect(g).connect(out); s.start(at, Math.random() * 0.4, len);
   };
   /** A breathy flute, like a bansuri. */
-  const flute = (semi: number, at: number, len: number) => {
+  const flute = (semi: number, at: number, len: number, out = master) => {
     const o = ctx!.createOscillator(), v = ctx!.createOscillator(), vg = ctx!.createGain(), g = ctx!.createGain();
     o.frequency.value = 440 * 2 ** (semi / 12); v.frequency.value = 5.5; vg.gain.value = 5;
     v.connect(vg).connect(o.frequency);
     g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(0.075, at + 0.05); g.gain.linearRampToValueAtTime(0.0001, at + len);
-    o.connect(g).connect(bed);
+    o.connect(g).connect(out);
     for (const n of [o, v]) { n.start(at); n.stop(at + len + 0.02); }
   };
   /** A voice-like whoop that slides up, then falls. */
@@ -99,15 +105,15 @@ export function createAudio() {
   const crank = (at: number) => { tone("square", 320, 90, 0.07, 0.12, at); for (let i = 0; i < 4; i++) tone("sawtooth", 95 - i * 9, 48, 0.07, 0.2, at + 0.05 + i * 0.075); };
   /** Play one take of a recorded line. */
   const speak = (line: Line, vol: number, at = ctx!.currentTime) => {
-    if (!voices || speaking >= 3) return;
+    if (!on.voice || !voices || speaking >= 3) return;
     const takes = (marks as unknown as Record<string, [number, number][]>)[line], [from, len] = takes[Math.floor(Math.random() * takes.length)];
     const src = ctx!.createBufferSource(), g = ctx!.createGain(), echo = ctx!.createDelay(0.3), eg = ctx!.createGain();
     src.buffer = voices; g.gain.value = vol * 1.5; echo.delayTime.value = 0.13; eg.gain.value = 0.2;
-    src.connect(g).connect(master); g.connect(echo).connect(eg).connect(master); // a little open air
+    src.connect(g).connect(voiceOut); g.connect(echo).connect(eg).connect(voiceOut); // a little open air
     speaking++;
     src.onended = () => { speaking--; };
     src.start(at, from, len + 0.03);
-    if (vol > 0.5) { bed.gain.setTargetAtTime(0.45, at, 0.03); bed.gain.setTargetAtTime(1, at + len, 0.15); }
+    if (vol > 0.5) for (const b of [bed, tune]) { b.gain.setTargetAtTime(0.45, at, 0.03); b.gain.setTargetAtTime(1, at + len, 0.15); }
   };
   const whistle = (at: number) => { for (const d of [0, 0.2]) { tone("square", 2100, 2050, d ? 0.5 : 0.14, 0.06, at + d); tone("square", 2230, 2190, d ? 0.5 : 0.14, 0.05, at + d); } };
   const bell = (at: number, vol: number) => { for (const [f, k] of [[523, 1], [1244, 0.5], [2090, 0.28]]) tone("sine", f, f * 0.998, 1.8, vol * k, at); };
@@ -118,9 +124,9 @@ export function createAudio() {
     if (nextNote < now - 0.5) nextNote = now + 0.05; // after a pause, pick up from here
     while (nextNote < now + 0.15) {
       const m = MADAL[count % MADAL.length];
-      if (m === "D") { tone("sine", 150, 62, 0.26, 0.34, nextNote); hiss(500, 0.03, 0.08, nextNote); }
-      if (m === "t") { tone("sine", 420, 300, 0.09, 0.15, nextNote); hiss(2600, 0.025, 0.07, nextNote); }
-      if (count % 2 === 0 && Math.floor(count / 64) % 2) { const n = TUNE[(count / 2) % TUNE.length]; if (n !== null) flute(n, nextNote, BEAT * 0.62); }
+      if (m === "D") { tone("sine", 150, 62, 0.26, 0.34, nextNote, tune); hiss(500, 0.03, 0.08, nextNote, tune); }
+      if (m === "t") { tone("sine", 420, 300, 0.09, 0.15, nextNote, tune); hiss(2600, 0.025, 0.07, nextNote, tune); }
+      if (count % 2 === 0 && Math.floor(count / 64) % 2) { const n = TUNE[(count / 2) % TUNE.length]; if (n !== null) flute(n, nextNote, BEAT * 0.62, tune); }
       nextNote += BEAT / 4;
       count++;
     }
@@ -203,7 +209,11 @@ export function createAudio() {
       const big = oncoming && (oncoming.kind === "bus" || oncoming.kind === "coach" || oncoming.kind === "truck");
       if (oncoming && riding && t - lastHorn > 1.4) { lastHorn = t; if (big) airHorn(t); else for (const f of [392, 494]) { tone("square", f, f, 0.16, 0.07); tone("square", f, f, 0.34, 0.07, t + 0.2); } }
     },
-    setMuted(m: boolean) { muted = m; if (ctx) master.gain.setTargetAtTime(m ? 0 : 0.55, ctx.currentTime, 0.02); },
+    /** Switch the voices, effects and music on or off separately. */
+    setSound(next: Sound) {
+      on = next;
+      if (ctx) for (const [g, open] of [[master, on.effects], [voiceOut, on.voice], [musicOut, on.music]] as const) g.gain.setTargetAtTime(open ? LEVEL : 0, ctx.currentTime, 0.02);
+    },
     dispose() { void ctx?.close(); ctx = null; },
   };
 }

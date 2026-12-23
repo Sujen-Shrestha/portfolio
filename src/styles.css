@@ -55,7 +55,7 @@ body.minimizing .workbench { transform: scale(0.05) translateY(800%); opacity: 0
 .hamburger { display: none; }
 .titlebar-center { display: flex; align-items: center; gap: 4px; }
 .command-center {
-  display: flex; align-items: center; justify-content: center; gap: 6px; width: min(38vw, 520px); height: 24px; margin-left: 6px;
+  display: flex; align-items: center; justify-content: center; gap: 6px; width: min(26vw, 520px); height: 24px; margin-left: 6px;
   background: color-mix(in srgb, var(--titlebar-fg) 6%, transparent); border: 1px solid color-mix(in srgb, var(--titlebar-fg) 18%, transparent);
   border-radius: 6px; color: var(--titlebar-fg); font-size: 12px;
 }
@@ -602,3 +602,4 @@ button.status-item:hover { background: color-mix(in srgb, currentColor 12%, tran
 
 /* Running as an app window on the desktop: the desktop window frame owns these controls. */
 html.embedded .window-controls { display: none; }
+.back-to-desktop { white-space: nowrap; margin-right: 4px; }

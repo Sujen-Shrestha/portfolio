@@ -1,3 +1,4 @@
+import { RULES } from "../data/difficulty";
 import { RIVALS } from "../data/rivals";
 import { REACH_X, REACH_Z } from "./combat";
 import { BEND_PUSH, STEER_SPEED } from "./riding";
@@ -64,7 +65,8 @@ export function rivalInput(state: RaceState, r: Rider): Input {
   const index = Number(r.id.split("-")[1]), me = RIVALS[index] ?? RIVALS[0];
   const lead = r.z - state.riders[0].z;
   const band = 1 - 0.06 * Math.max(-1, Math.min(1, lead / 150));
-  const pace = TUNING.pace * (1 + 0.1 * (me.skill - 0.5)) * band;
+  const rules = RULES[state.level];
+  const pace = (TUNING.pace + rules.pace) * (1 + 0.1 * (me.skill - 0.5)) * band;
 
   // Pick a fight: whoever we resent most, then whoever is closest.
   let foe: Rider | null = null, bestScore = 0;
@@ -81,16 +83,16 @@ export function rivalInput(state: RaceState, r: Rider): Input {
   const side = foe && foe.x < r.x ? -1 : 1;
   // Hostile riders drop back or push on to reach the player.
   const p = state.riders[0], gap = p.z - r.z;
-  const prowling = me.hostile && p.mode === "riding" && p.safeTicks === 0 && p.speed > 20 && Math.abs(gap) < FIGHT.sight && theirTurn(state.tick, index);
+  const prowling = rules.hunts && me.hostile && p.mode === "riding" && p.safeTicks === 0 && p.speed > 20 && Math.abs(gap) < FIGHT.sight && theirTurn(state.tick, index);
   if (prowling && Math.abs(gap) < 14) foe = p;
   // Anyone you have wronged, and whoever is hunting you, will ride you down on foot.
-  if (p.mode === "crashed" && gap > 0 && gap < 60 && ((r.grudges.player ?? 0) >= 1 || (me.hostile && theirTurn(state.tick, index)))) return drive(state, r, pace, p.x, p);
+  if (rules.hunts && p.mode === "crashed" && gap > 0 && gap < 60 && ((r.grudges.player ?? 0) >= 1 || (me.hostile && theirTurn(state.tick, index)))) return drive(state, r, pace, p.x, p);
   const cruise = prowling ? Math.max(pace - 9, Math.min(pace + 3, p.speed + Math.max(-7, Math.min(5, gap * 0.6)))) : pace;
   const input = drive(state, r, Math.min(r.bike.topSpeed, cruise), angry || (prowling && foe) ? foe!.x - side * 1.3 : null);
 
   if (foe && !r.attack && Math.abs(foe.x - r.x) < REACH_X && Math.abs(foe.z - r.z) < REACH_Z) {
     const grudge = Math.min(4, r.grudges[foe.id] ?? 0);
-    if (next(state) < (me.hostile ? FIGHT.hostile : FIGHT.rate) * me.aggression * (1 + grudge * 0.6)) {
+    if (next(state) < (me.hostile ? FIGHT.hostile : FIGHT.rate) * rules.aggression * me.aggression * (1 + grudge * 0.6)) {
       input.attack = pickMove(state, r);
       input.steer = side * 0.05;
     }

@@ -25,6 +25,8 @@ export const FACES: Record<string, Face> = {
   hero: { skin: "#e6a877", shirt: "#f2a51c", jaw: 1.15, nose: 1.1, brow: HAIR, browTilt: 0.05, grin: 1.1, shades: "#2a1840", hair: (h) => { strands(h, HAIR, 9, 0.25, 0.95, 0.27); h.ball(HAIR, 0.62, [0.1, 1.08, 0.25], [1.5, 0.72, 1.1], [0, 0, 0.12]); h.ball("#3b2d55", 0.17, [0.35, 1.32, 0.72], [2, 0.5, 0.5], [0, 0, 0.1]); for (const s of [-1, 1]) h.box(HAIR, [0.17, 0.62, 0.3], [s * 0.93, -0.05, 0.25]); }, extra: (h) => { h.ball("#ffffff", 0.05, [0.3, -0.52, 1.0]); }, body: (b) => { b.limb("#ffffff", [-0.55, 0.45, 0.4], [0.05, 0.1, 0.62], 0.14); b.limb("#ffffff", [0.05, 0.1, 0.62], [0.35, -0.7, 0.6], 0.13); } },
   dai: { skin: "#d59662", shirt: "#2c2440", wide: 1.15, jaw: 1.2, nose: 1.25, brow: HAIR, browTilt: -0.12, browSize: 1.7, grin: 1.1, gold: 0, hair: (h) => { h.add(new THREE.SphereGeometry(1.06, 40, 24, 0, Math.PI * 2, 0, 1.3), HAIR, [0, 0.06, -0.12]); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) h.ball(HAIR, 0.28, [s * 1.0, 0.1 - i * 0.38, -0.2]); h.add(new THREE.TorusGeometry(0.95, 0.14, 12, 40), "#d8232f", [0, 0.48, -0.04], [Math.PI / 2 - 0.12, 0, 0]); }, extra: (h) => moustache(h, HAIR, 1.02, 0.14, 0.34), body: (b) => { for (const s of [-1, 1]) b.box("#40355c", [0.6, 0.9, 0.2], [s * 0.5, 0.05, 0.5], [0, 0, s * 0.45], 0.08); b.box("#e2333a", [0.5, 0.7, 0.1], [0, 0.0, 0.46]); } },
 };
+/** The player after the bike has died. */
+FACES.loser = { ...FACES.player, browTilt: 0.55, browSize: 1.3, grin: -1, eye: 1.3 };
 
 export function caricature(k: Kit, name: string, tilt = 0, turn = 0) {
   const f = FACES[name];
@@ -64,6 +66,9 @@ export function caricature(k: Kit, name: string, tilt = 0, turn = 0) {
       m.box(f.gold !== undefined && f.gold >= 0 && i === 5 - f.gold ? "#ffc21f" : "#fffdf2", [0.112, 0.17 - Math.abs(x) * 0.12, 0.05], [x, -0.075 + Math.abs(x) * 0.05, 0.19 - x * x * 0.55], [0, x * 0.9, 0], 0.02).children.forEach((o) => (o.visible = false));
     }
     for (const s of [-1, 1]) h.ball(f.skin, 0.15, [s * 0.6 * g, -0.34, 0.68], [1, 1, 0.7]);
+  } else if (g === -1) { // a wail
+    h.ball("#6a1730", 0.36, [0, -0.6, 0.72], [1, 0.95, 0.5]); h.ball("#f0788a", 0.2, [0, -0.74, 0.84], [1, 0.6, 0.4]);
+    for (const s of [-1, 1]) h.ball("#8fd6ff", 0.09, [s * 0.52, -0.12, 0.88], [0.8, 1.5, 0.6]);
   } else h.limb("#5a1024", [-0.26, -0.58, 0.84], [0.26, -0.55, 0.84], 0.055);
   f.hair(h);
   f.extra?.(h);

@@ -138,7 +138,13 @@ export default function Desktop() {
   };
 
   // Welcome window on first load.
-  useEffect(() => show("about"), [show]);
+  // Coming back from full-screen VS Code, its window is already open.
+  useEffect(() => {
+    show("about");
+    if (new URLSearchParams(location.search).get("open") !== "vscode") return;
+    show("vscode");
+    history.replaceState(null, "", location.pathname);
+  }, [show]);
 
   // VS Code (in its iframe) asks to be closed via "Back to Desktop" / logout.
   useEffect(() => {

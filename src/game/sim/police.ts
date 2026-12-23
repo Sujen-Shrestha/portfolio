@@ -1,3 +1,4 @@
+import { RULES } from "../data/difficulty";
 import { BIKES } from "../data/bikes";
 import { REACH_X, REACH_Z } from "./combat";
 import { crash } from "./riding";
@@ -70,7 +71,7 @@ function alarm(state: RaceState, officers: Rider[], p: Rider, wanted: boolean) {
 
 function assign(state: RaceState, officers: Rider[], p: Rider, level: number) {
   state.pursuers = state.pursuers.filter((id) => officers.some((o) => o.id === id && o.mode === "riding"));
-  const want = Math.min(2, level);
+  const want = Math.min(RULES[state.level].pursuers, level);
   if (level === 0) state.pursuers = [];
   while (state.pursuers.length < want) {
     const c = officers.filter((o) => o.mode === "riding" && !state.pursuers.includes(o.id)).sort((a, b) => Math.abs(a.z - p.z) - Math.abs(b.z - p.z))[0];
@@ -101,7 +102,7 @@ function hunt(state: RaceState, officers: Rider[]) {
 function block(state: RaceState, p: Rider, level: number) {
   const b = state.roadblock;
   if (!b) {
-    if (level < 3 || p.z + 350 > state.map.length) return;
+    if (level < 3 || !RULES[state.level].roadblocks || p.z + 350 > state.map.length) return;
     const gaps = [-3.2, -2.1, -1, 1, 2.1, 3.2];
     state.roadblock = { z: p.z + 300, gapX: (gaps[Math.floor(next(state) * gaps.length)] * halfOf(state.map)) / 5 };
     state.events.push({ type: "roadblock", rider: p.id });
@@ -154,7 +155,7 @@ export function policeInput(state: RaceState, c: Rider): Input {
   }
   const input = drive(state, c, speed, p.x + side * 1.5);
   if (level >= 2 && !c.attack && p.mode === "riding" && p.safeTicks === 0 &&
-    Math.abs(p.x - c.x) < REACH_X && Math.abs(gap) < REACH_Z && next(state) < CHASE.baton) {
+    Math.abs(p.x - c.x) < REACH_X && Math.abs(gap) < REACH_Z && next(state) < CHASE.baton * RULES[state.level].aggression) {
     input.attack = "weapon";
     input.steer = Math.sign(p.x - c.x) * 0.05;
   }

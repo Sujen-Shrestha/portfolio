@@ -1,3 +1,4 @@
+import { RULES } from "../data/difficulty";
 import { sample } from "./track";
 import { next } from "./rng";
 import { DT, halfOf, SEG, type Input, type RaceState, type Rider } from "./types";
@@ -82,6 +83,7 @@ function recover(state: RaceState, r: Rider, input: Input) {
     state.events.push({ type: "stall", rider: r.id });
   } else if (r.starting > startTicks(r.frame)) {
     Object.assign(r, { mode: "riding", modeTicks: 0, safeTicks: SAFE_TICKS, starting: 0, fallen: null, stamina: Math.max(60, r.stamina), lean: 0, vx: 0, z: b.z, x: b.x });
+    if (r.kind === "player") state.mercyUntil = state.tick + RULES[state.level].mercy;
     state.events.push({ type: "start", rider: r.id });
   }
 }

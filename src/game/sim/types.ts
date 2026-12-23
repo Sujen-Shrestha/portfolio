@@ -1,3 +1,5 @@
+import type { Difficulty } from "../data/difficulty";
+
 /** Units: metres, seconds, m/s. x = 0 is the road centre, positive is right. */
 export type RiderId = string; // "player", "rival-0".."rival-6", "police-0"...
 export type AttackKind = "punch" | "kick" | "weapon";
@@ -71,6 +73,7 @@ export type RaceState = {
   tick: number;
   rng: number;
   map: MapDef;
+  level: Difficulty;
   riders: Rider[];
   vehicles: Vehicle[];
   heat: number;
@@ -85,6 +88,12 @@ export type RaceState = {
   lastAlarm: number;
   /** The vehicle the player is squeezing past right now. */
   brush: number | null;
+  /** Vehicles that have already knocked the player down; each may do so only once. */
+  knocked: number[];
+  /** The vehicle shoving the player right now. */
+  shoving: number | null;
+  /** Until this tick vehicles leave the player alone, to get going again. */
+  mercyUntil: number;
   /** Whether the player was in front last tick. */
   leading: boolean;
   roadblock: { z: number; gapX: number } | null;

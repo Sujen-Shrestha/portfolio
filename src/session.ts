@@ -23,6 +23,9 @@ export function switchUser() {
   location.href = location.pathname;
 }
 
+/** From the full page back to VS Code in its desktop window. */
+export const restoreWindow = () => { location.href = `${location.pathname}?open=vscode`; };
+
 /** Jump between the desktop and the full-screen VS Code view. */
 export function goTo(mode: Mode) {
   if (mode === "desktop") return switchUser();

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { fineText, loadSave, settle, writeSave, type Save } from "./save";
+import { bestKey, fineText, loadSave, settle, writeSave, type Save } from "./save";
 import { createRace } from "./sim/race";
 import { BIKES } from "./data/bikes";
 import { POKHARA } from "./data/pokhara";
@@ -11,7 +11,7 @@ const memory = (init?: string) => {
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) } as unknown as Storage;
 };
 const blocked = { getItem() { throw new Error("denied"); }, setItem() { throw new Error("denied"); } } as unknown as Storage;
-const fresh: Save = { version: 1, money: 0, best: {}, muted: false };
+const fresh: Save = { version: 1, money: 0, best: {}, sound: { voice: true, effects: true, music: true }, level: "normal" };
 
 function result(place: number, seconds = 150) {
   const s = createRace({ map: POKHARA, seed: 1, playerBike: BIKES.commuter });
@@ -41,15 +41,15 @@ test("best time improves only when faster, and only on a finish", () => {
 });
 test("a save survives a round trip", () => {
   const st = memory();
-  expect(writeSave({ ...fresh, money: 900, muted: true }, st)).toBe(true);
-  expect(loadSave(st)).toEqual({ save: { ...fresh, money: 900, muted: true }, persistent: true });
+  expect(writeSave({ ...fresh, money: 900, level: "easy", sound: { voice: false, effects: true, music: false } }, st)).toBe(true);
+  expect(loadSave(st)).toEqual({ save: { ...fresh, money: 900, level: "easy", sound: { voice: false, effects: true, music: false } }, persistent: true });
 });
 test("blocked storage still gives a playable save", () => {
   expect(loadSave(blocked)).toEqual({ save: fresh, persistent: false });
   expect(writeSave(fresh, blocked)).toBe(false);
 });
 test("damaged saves reset instead of crashing", () => {
-  for (const bad of ["{oops", "null", "[]", '"hi"', '{"version":1,"money":"lots","best":7,"muted":3}', '{"version":1,"money":-5,"best":{"pokhara":"x"}}']) {
+  for (const bad of ["{oops", "null", "[]", '"hi"', '{"version":1,"money":"lots","best":7,"sound":3,"level":"silly"}', '{"version":1,"money":-5,"best":{"pokhara":"x"}}']) {
     expect(loadSave(memory(bad)), bad).toEqual({ save: fresh, persistent: true });
   }
 });
@@ -64,4 +64,15 @@ test("the fine reads sensibly, even with an empty purse", () => {
   expect(fineText(-1000)).toBe("Fine paid: Rs 1,000");
   expect(fineText(-400)).toBe("Fine paid: Rs 400");
   expect(fineText(0)).toBe("Nothing in your purse to fine. Lucky you.");
+});
+
+test("a save that was muted before sounds were split stays silent", () => {
+  expect(loadSave(memory('{"version":1,"money":5,"best":{},"muted":true}')).save.sound).toEqual({ voice: false, effects: false, music: false });
+});
+test("each difficulty keeps its own best time", () => {
+  const s = result(1, 120);
+  s.level = "easy";
+  const after = settle({ ...fresh, best: { "pokhara-tour": 150 } }, s);
+  expect(after.best["pokhara-tour"]).toBe(150);
+  expect(after.best[bestKey(s.map, "easy")]).toBe(120);
 });
