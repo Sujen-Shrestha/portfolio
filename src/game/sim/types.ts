@@ -37,13 +37,13 @@ export type VehicleKind = "microbus" | "truck" | "tempo" | "taxi" | "tractor" | 
 export type Vehicle = { id: number; kind: VehicleKind; z: number; x: number; speed: number; w: number; l: number };
 
 export type SimEvent = {
-  type: "hit" | "steal" | "crash" | "jump" | "heat" | "busted" | "roadblock" | "finish";
+  type: "hit" | "steal" | "crash" | "jump" | "heat" | "busted" | "roadblock" | "finish" | "splash";
   rider: RiderId;
   other?: RiderId;
   kind?: AttackKind;
 };
 
-export type Segment = { curve: number; y: number; surface: "tar" | "gravel"; props: { kind: string; x: number }[] };
+export type Segment = { curve: number; y: number; surface: "tar" | "gravel"; props: { kind: string; x: number }[]; /** Distance from the road centre to deep water on the left. */ lake?: number };
 export type MapDef = { id: string; name: string; nepali: string; segments: Segment[]; length: number };
 
 export type RaceState = {
@@ -54,6 +54,8 @@ export type RaceState = {
   vehicles: Vehicle[];
   heat: number;
   unseenTicks: number;
+  /** Tick of the player's latest offence. */
+  lastOffence: number;
   /** Officers currently chasing the player. */
   pursuers: RiderId[];
   /** Ticks each rider has been within an officer's grasp. */

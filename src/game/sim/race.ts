@@ -30,7 +30,7 @@ export function createRace(opts: { map: MapDef; seed: number; playerBike: Bike; 
   });
   const state: RaceState = {
     tick: 0, rng: opts.seed | 0, map: opts.map, riders, vehicles: [],
-    heat: 0, unseenTicks: 0, pursuers: [], busts: {}, roadblock: null, phase: "countdown", events: [],
+    heat: 0, unseenTicks: 0, lastOffence: 0, pursuers: [], busts: {}, roadblock: null, phase: "countdown", events: [],
   };
   placeTraffic(state);
   return state;

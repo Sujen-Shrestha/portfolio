@@ -64,6 +64,13 @@ export function stepRider(state: RaceState, r: Rider, input: Input) {
   fly(state, r, before);
   if (riding) hitProps(state, r, oldZ);
 
+  const lake = state.map.segments[Math.floor(r.z / SEG)]?.lake;
+  if (lake !== undefined && r.x < -lake && (r.mode === "riding" || r.mode === "crashed")) {
+    Object.assign(r, { mode: "wrecked", modeTicks: 0, frame: 0, attack: null, speed: 0, vx: 0 });
+    state.events.push({ type: "splash", rider: r.id });
+    return;
+  }
+
   if (r.mode === "crashed" && r.modeTicks >= CRASH_TICKS) {
     r.mode = "riding";
     r.modeTicks = 0;

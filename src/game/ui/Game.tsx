@@ -56,7 +56,7 @@ export default function Game({ active }: { active: boolean }) {
     const el = root.current!;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const sc = (scene.current = createScene(canvas.current!, { reducedMotion }));
-    const kb = (keys.current = createKeyboard(el));
+    const kb = (keys.current = createKeyboard(el, () => now.current === "racing" || now.current === "place"));
     const au = (audio.current = createAudio());
     au.setMuted(saveRef.current.muted);
     alive.current = true;
@@ -69,7 +69,7 @@ export default function Game({ active }: { active: boolean }) {
     const lp = (loop.current = createLoop({
       step() {
         const s = race.current!;
-        step(s, { player: kb.read() });
+        step(s, { player: kb.read(!!s.riders[0].weapon) });
         sc.notice(s);
         if (s.tick % 6 === 0) setHud(readHud(s));
         after = s.phase === "over" ? after + 1 : 0;

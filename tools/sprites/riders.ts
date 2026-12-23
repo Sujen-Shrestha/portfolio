@@ -149,10 +149,12 @@ export function riderPoses(look: string): Record<string, (k: Kit) => void> {
   const flail: Pose = { armL: [-0.75, 1.75, 0.1], armR: [0.75, 1.6, 0.2], footL: [-0.5, 0.35, 0.3], footR: [0.45, 0.25, -0.1] };
   const poses: Record<string, (k: Kit) => void> = {
     "stagger": ride(0.24, { armR: [0.62, 1.75, 0.1], tilt: 0.32, head: 0.35 }),
-    "punch-0": ride(0.04, { armR: [0.5, 1.42, 0.42], twist: -0.5, tilt: 0.05 }),
-    "punch-1": ride(-0.05, { armR: [1.08, 1.5, 0.02], twist: 0.35, tilt: -0.18, head: -0.1 }),
-    "kick-0": ride(0.06, { footR: [0.42, 0.86, 0.1], tilt: 0.12 }),
-    "kick-1": ride(0.14, { footR: [1.12, 0.92, 0.1], tilt: 0.34, head: -0.25 }),
+    "punch-0": ride(0.1, { armR: [0.34, 1.62, 0.62], twist: -0.75, tilt: 0.14, head: -0.15 }),
+    "punch-1": ride(-0.02, { armR: [0.82, 1.68, 0.28], twist: 0.05, tilt: -0.14, head: -0.12 }),
+    "punch-2": ride(-0.12, { armR: [1.34, 1.62, 0.0], twist: 0.55, tilt: -0.36, head: -0.2 }),
+    "kick-0": ride(0.1, { footR: [0.4, 1.02, 0.0], tilt: 0.2 }),
+    "kick-1": ride(0.16, { footR: [0.85, 1.05, 0.1], tilt: 0.36, head: -0.25 }),
+    "kick-2": ride(0.2, { footR: [1.42, 1.08, 0.1], tilt: 0.52, head: -0.4 }),
     "tumble-0": roll([0.35, 0.65, 0], [0, 0, -1.0], flail),
     "tumble-1": roll([1.15, 1.35, 0], [0.2, 0.3, -2.7], flail),
     "tumble-2": roll([1.45, 0.5, 0], [0.2, 0.2, 1.5], flail),
@@ -162,8 +164,9 @@ export function riderPoses(look: string): Record<string, (k: Kit) => void> {
   };
   for (const n of [-2, -1, 0, 1, 2]) poses[`lean${n}`] = ride(-n * 0.24, { tilt: -n * 0.07, head: n * 0.12 });
   for (const w of ["lathi", "chain", "umbrella"]) {
-    poses[`${w}-0`] = ride(0.05, { armR: [0.55, 1.95, 0.25], weapon: w, wDir: [-0.35, 0.9, 0.2], twist: -0.35, tilt: 0.08 });
-    poses[`${w}-1`] = ride(-0.06, { armR: [0.9, 1.45, 0], weapon: w, wDir: [0.93, -0.3, 0.1], twist: 0.35, tilt: -0.18 });
+    poses[`${w}-0`] = ride(0.12, { armR: [0.3, 2.12, 0.5], weapon: w, wDir: [-0.75, 0.6, 0.25], twist: -0.6, tilt: 0.16 });
+    poses[`${w}-1`] = ride(0, { armR: [0.78, 2.05, 0.15], weapon: w, wDir: [0.5, 0.86, 0.05], twist: 0, tilt: -0.1 });
+    poses[`${w}-2`] = ride(-0.14, { armR: [1.12, 1.45, 0], weapon: w, wDir: [0.9, -0.42, 0.1], twist: 0.5, tilt: -0.36, head: -0.2 });
   }
   return poses;
 }

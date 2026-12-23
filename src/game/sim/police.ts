@@ -5,10 +5,11 @@ import { next } from "./rng";
 import { drive } from "./rivals";
 import { DT, TICKS, type Input, type RaceState, type Rider } from "./types";
 
-export const POLICE_BIKE = { ...BIKES.classic, id: "police", name: "Traffic Police", topSpeed: 42, accel: 10, grip: 1.05 };
-export const PATROLS = [1200, 3200];
+export const POLICE_BIKE = { ...BIKES.classic, id: "police", name: "Traffic Police", topSpeed: 44, accel: 12, grip: 1.05 };
+export const PATROLS = [600, 1700, 2900, 4000];
 const SIGHT = 120;
 const BUST_TICKS = 45;
+const REACTION = 45;
 const GAP = 1.4; // half-width of the hole in a roadblock
 const BARRIER = 1.6; // width of one barrier
 /** Barrier centres, laid outward from the gap so what looks open is open. */
@@ -17,8 +18,9 @@ export function barriers(gapX: number) {
   for (const side of [-1, 1]) for (let d = GAP + BARRIER / 2; ; d += BARRIER) { xs.push(gapX + side * d); if ((gapX + side * d) * side + BARRIER / 2 >= 7) break; }
   return { xs, width: BARRIER };
 }
-/** How hard officers push: speed by heat level, and chance of a baton swing per tick in reach. */
-export const CHASE = { pace: [34, 34, 36, 37.5], baton: 0.008 };
+/** How hard officers push: closing speed by heat level, and chance of a baton swing per tick in reach. */
+export const CHASE = { closing: [0, 6, 7, 8], baton: 0.005 };
+const SPEEDING_CAP = 30; // racing past a patrol earns a chase, never a manhunt
 
 export const heatLevel = (heat: number): 0 | 1 | 2 | 3 => (heat >= 85 ? 3 : heat >= 55 ? 2 : heat >= 25 ? 1 : 0);
 
@@ -30,16 +32,19 @@ export function stepPolice(state: RaceState) {
   const before = heatLevel(state.heat);
 
   if (p.mode === "riding" || p.mode === "crashed") {
+    const was = state.heat;
     for (const e of [...state.events]) {
       if (e.type === "hit" && e.rider === p.id && (near(p, SIGHT) || e.other?.startsWith("police"))) state.heat += 12;
       if (e.type === "crash" && e.rider === p.id && e.other?.startsWith("vehicle")) state.heat += 8;
       if (e.type === "crash" && e.other === p.id && e.rider.startsWith("police")) state.heat += 30;
     }
-    const waiting = officers.some((c) => !state.pursuers.includes(c.id) && c.mode === "riding" && Math.abs(c.z - p.z) <= 60);
-    if (waiting && p.speed > 25) state.heat += 6 * DT;
+    const waiting = officers.some((c) => !state.pursuers.includes(c.id) && c.mode === "riding" && c.speed < 3 && Math.abs(c.z - p.z) <= 60);
+    if (waiting && p.speed > 25 && state.heat < SPEEDING_CAP) state.heat += 20 * DT;
+    if (state.heat > was) state.lastOffence = state.tick;
   }
   state.unseenTicks = near(p, SIGHT) ? 0 : state.unseenTicks + 1;
   if (state.unseenTicks > 6 * TICKS) state.heat -= 5 * DT;
+  else if (state.tick - state.lastOffence > 10 * TICKS) state.heat -= 2 * DT;
   state.heat = Math.max(0, Math.min(100, state.heat));
 
   const level = heatLevel(state.heat);
@@ -57,8 +62,8 @@ function assign(state: RaceState, officers: Rider[], p: Rider, level: number) {
     const c = officers.filter((o) => !state.pursuers.includes(o.id)).sort((a, b) => Math.abs(a.z - p.z) - Math.abs(b.z - p.z))[0];
     if (!c) return;
     // Too far to join from where they are: come up from behind, out of view.
-    if (Math.abs(c.z - p.z) > SIGHT && p.z > SIGHT + 10) {
-      Object.assign(c, { z: p.z - SIGHT - 10, x: -2, speed: p.speed, mode: "riding", modeTicks: 0, stamina: 100 });
+    if (Math.abs(c.z - p.z) > SIGHT && p.z > 45) {
+      Object.assign(c, { z: p.z - 35, x: -2, speed: p.speed, mode: "riding", modeTicks: 0, stamina: 100 });
     }
     state.pursuers.push(c.id);
   }
@@ -105,8 +110,10 @@ export function policeInput(state: RaceState, c: Rider): Input {
   }
   const level = heatLevel(state.heat);
   const gap = p.z - c.z;
+  // Officers need a moment to react, so one riding alongside sails past a fall.
+  if (p.mode === "crashed" && p.modeTicks < REACTION && gap < 12) return { throttle: false, brake: false, steer: 0, attack: null };
   const side = c.id.endsWith("0") ? -1 : 1;
-  const speed = Math.max(0, Math.min(CHASE.pace[level], p.speed + gap * 0.6));
+  const speed = p.mode === "crashed" ? Math.max(0, Math.min(38, (gap - 1) * 1.8)) : Math.max(0, p.speed + Math.max(-12, Math.min(CHASE.closing[level], (gap + 0.5) * 0.5)));
   const input = drive(state, c, speed, p.x + side * 1.5);
   if (level >= 2 && !c.attack && p.mode === "riding" && p.safeTicks === 0 &&
     Math.abs(p.x - c.x) < REACH_X && Math.abs(gap) < REACH_Z && next(state) < CHASE.baton) {

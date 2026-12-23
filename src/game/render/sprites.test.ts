@@ -11,7 +11,7 @@ const names = new Set(Object.keys(atlas));
 const base = createRace({ map: POKHARA, seed: 1, playerBike: BIKES.commuter });
 
 test("every rider has a frame for every state the game can show", () => {
-  expect(base.riders).toHaveLength(10);
+  expect(base.riders).toHaveLength(12);
   const missing = new Set<string>();
   const need = (r: Rider) => { const f = riderFrame(r, 0); if (!names.has(f)) missing.add(f); };
   for (const r of base.riders) {
@@ -43,7 +43,7 @@ test("vehicles, props and the roadblock have art", () => {
   const kinds: VehicleKind[] = ["microbus", "truck", "tempo", "taxi", "tractor", "cow", "pedestrian"];
   const need = kinds.flatMap((kind) => [1, -1].map((speed) => vehicleFrame({ id: 1, kind, z: 0, x: 0, speed, w: 1, l: 1 }, 0)));
   const props = POKHARA.segments.flatMap((s) => s.props.map((p) => p.kind));
-  expect([...new Set([...need, ...props, "barrier", "gate"])].filter((n) => !names.has(n))).toEqual([]);
+  expect([...new Set([...need, ...props, "barrier", "gate", "checkpost", "stupa", "house", "pine"])].filter((n) => !names.has(n))).toEqual([]);
 });
 
 test("the atlas stays under 1.5 MB", () => {

@@ -67,5 +67,11 @@ function strike(state: RaceState, a: Rider, m: Move) {
   b.vx += side * m.shove;
   b.grudges[a.id] = (b.grudges[a.id] ?? 0) + 1;
   state.events.push({ type: "hit", rider: a.id, other: b.id, kind });
-  if (b.stamina === 0) crash(state, b, a.id);
+  if (b.stamina > 0) return;
+  if (!a.weapon && b.weapon && b.kind !== "police") {
+    a.weapon = b.weapon;
+    b.weapon = null;
+    state.events.push({ type: "steal", rider: a.id, other: b.id });
+  }
+  crash(state, b, a.id);
 }

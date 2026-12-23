@@ -4,9 +4,8 @@ export const Controls = () => (
   <dl className="sr-keys">
     <div><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Go / brake</dd></div>
     <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Steer</dd></div>
-    <div><dt><kbd>J</kbd></dt><dd>Punch</dd></div>
-    <div><dt><kbd>K</kbd></dt><dd>Kick</dd></div>
-    <div><dt><kbd>L</kbd></dt><dd>Weapon</dd></div>
+    <div><dt><kbd>Space</kbd></dt><dd>Punch / weapon</dd></div>
+    <div><dt><kbd>Enter</kbd></dt><dd>Kick</dd></div>
     <div><dt><kbd>Esc</kbd></dt><dd>Pause</dd></div>
   </dl>
 );

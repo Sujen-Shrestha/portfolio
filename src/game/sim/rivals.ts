@@ -7,7 +7,7 @@ import { SEG, type AttackKind, type Input, type RaceState, type Rider } from "./
 
 const LANES = [-4.2, -3.2, -2.1, -1, 0, 1, 2.1, 3.2, 4.2];
 /** Average rival cruising speed, m/s. The main difficulty dial. */
-export const TUNING = { pace: 35.3 };
+export const TUNING = { pace: 34.5 };
 const LOOKAHEAD = 3; // seconds
 
 /** Steer round obstacles and through bends at up to `speed`, drifting toward `wantX` when it is safe. */

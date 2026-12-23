@@ -125,3 +125,12 @@ test("each hit adds to the victim's grudge", () => {
   events(s, 25, "hit");
   expect(s.riders[1].grudges).toEqual({ player: 1 });
 });
+
+test("knocking down an armed rider hands you the weapon", () => {
+  const s = duel();
+  Object.assign(s.riders[1], { stamina: 10, weapon: "chain" });
+  tick(s, hit("punch"));
+  expect(events(s, 10, "steal")).toHaveLength(1);
+  expect(s.riders[0].weapon).toBe("chain");
+  expect(s.riders[1].weapon).toBeNull();
+});

@@ -19,9 +19,9 @@ function scene(): RaceState {
 const cops = (s: RaceState) => s.riders.filter((r) => r.kind === "police");
 const tick = (s: RaceState, n = 1, player: Input = IDLE) => { for (let i = 0; i < n; i++) step(s, { player, "rival-0": IDLE }); };
 
-test("two patrol bikes wait at 1200 m and 3200 m", () => {
+test("four patrol bikes wait along the road, the first within 20 seconds", () => {
   const s = createRace({ map, seed: 1, playerBike: BIKES.commuter });
-  expect(cops(s).map((c) => c.z)).toEqual([1200, 3200]);
+  expect(cops(s).map((c) => c.z)).toEqual([600, 1700, 2900, 4000]);
   expect(cops(s).every((c) => c.speed === 0)).toBe(true);
 });
 
@@ -53,12 +53,32 @@ test("hitting a vehicle adds 8 heat", () => {
   expect(s.heat).toBe(8);
 });
 
-test("speeding past a waiting officer adds 6 heat per second", () => {
+test("speeding past a waiting officer starts a chase but never more than level 1", () => {
   const s = scene();
-  s.riders[0].speed = 30;
-  cops(s)[0].z = 5030;
-  for (let i = 0; i < 60; i++) { s.riders[0].speed = 30; tick(s, 1, gas); }
-  expect(s.heat).toBeCloseTo(6, 0);
+  s.riders[0].speed = 36;
+  cops(s)[0].z = 5050;
+  let peak = 0;
+  for (let i = 0; i < 60 * 8; i++) { tick(s, 1, gas); peak = Math.max(peak, s.heat); }
+  expect(peak).toBeGreaterThanOrEqual(25);
+  expect(peak).toBeLessThanOrEqual(31);
+});
+
+test("a chasing officer comes into view beside the player", () => {
+  const s = scene();
+  s.heat = 40;
+  let beside = 0;
+  for (let i = 0; i < 60 * 15; i++) { s.heat = 40; s.lastOffence = s.tick; tick(s, 1, gas); if (cops(s).some((c) => Math.abs(c.z - s.riders[0].z) < 4)) beside++; }
+  expect(beside).toBeGreaterThan(120);
+});
+
+test("a chase fades after 10 s without a new offence, even with an officer near", () => {
+  const s = scene();
+  s.heat = 30;
+  s.lastOffence = 0;
+  tick(s, 60 * 9, gas);
+  expect(s.heat).toBeGreaterThan(25);
+  tick(s, 60 * 5, gas);
+  expect(s.heat).toBeLessThan(25);
 });
 
 test("knocking down an officer adds 30 heat", () => {
@@ -194,4 +214,18 @@ test("rivals can be busted too", () => {
   tick(s, 60);
   expect(r.mode).toBe("busted");
   expect(s.phase).toBe("racing");
+});
+
+const downWith = (gap: number) => {
+  const s = scene();
+  s.heat = 40;
+  s.pursuers = ["police-0"];
+  Object.assign(s.riders[0], { mode: "crashed", modeTicks: 0, speed: 36 });
+  Object.assign(cops(s)[0], { z: 5000 - gap, x: 1.2, speed: 38 });
+  tick(s, 150);
+  return s.riders[0].mode;
+};
+test("an officer alongside overshoots a fallen rider, but one behind makes the arrest", () => {
+  expect(downWith(0)).toBe("riding");
+  expect(downWith(15)).toBe("busted");
 });

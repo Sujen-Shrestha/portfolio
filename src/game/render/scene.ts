@@ -5,12 +5,13 @@ import { createBackdrop } from "./backdrop";
 import { createEffects } from "./effects";
 import { project, type Camera } from "./project";
 import { DRAW, drawStrip, layRoad, type Slice } from "./road";
-import { drawSprite, riderFlip, riderFrame, vehicleFrame } from "./sprites";
+import { groundAt, waterLevel } from "./terrain";
+import { drawSprite, riderFlip, riderFrame, swingOf, vehicleFrame } from "./sprites";
 
 const BEHIND = 4.7; // metres from camera to player
-const NO_MIRROR = new Set(["shop", "sign"]);
+const NO_MIRROR = new Set(["shop", "sign", "checkpost"]);
 
-type Item = { z: number; x: number; y: number; name: string; flip: boolean; shadow: number };
+type Item = { z: number; x: number; y: number; name: string; flip: boolean; shadow: number; swing?: { side: number; power: number; arc: boolean } };
 
 export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: boolean }) {
   const c = canvas.getContext("2d", { alpha: false })!;
@@ -45,7 +46,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
     rush += (want - rush) * Math.min(1, dt * 4);
     tilt += ((opts.reducedMotion ? 0 : -p.lean * 0.028 * Math.min(1, pace * 1.5)) - tilt) * Math.min(1, dt * 6);
     const slope = sample(state.map, pz + 12).slope;
-    const cam: Camera = { x: camX, y: camY + 2.15, z: pz - BEHIND - pace * 0.7, focal: 0.8 - 0.14 * Math.min(1, pace), horizon: 0.4 + slope * 0.35 };
+    const cam: Camera = { x: camX, y: camY + 2.25, z: pz - BEHIND - pace * 0.7, focal: 0.8 - 0.14 * Math.min(1, pace), horizon: 0.335 + slope * 0.75 };
 
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.save();
@@ -58,15 +59,16 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
 
     const horizon = cam.horizon * H;
     backdrop.draw(c, W, H, horizon, headingAt(state, pz), now);
-    c.fillStyle = "#4c8a4e";
+    c.fillStyle = "#8a6a8e";
     c.fillRect(-W * 0.1, horizon, W * 1.2, H);
 
     const road = layRoad(state.map, cam, W, H);
     const placeAll = (n: number) => { items[n]?.sort((a, b) => b.z - a.z).forEach((it) => place(it, road, n, cam)); };
+    playerX = p.x;
     const items = collect(state, ahead, road[0]?.i ?? 0);
     seen.clear();
     for (let n = road.length - 2; n >= 0; n--) {
-      drawStrip(c, road[n], road[n + 1], n, W, H);
+      drawStrip(c, state.map, road, n, now, W, H);
       // Two strips late, so the road just in front never slices through wheels.
       if (n + 2 < road.length - 1) placeAll(n + 2);
     }
@@ -93,9 +95,10 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
     add(null, { z: state.map.length, x: 0, y: 0, name: "gate", flip: false, shadow: 0 });
     for (const v of state.vehicles) add(null, { z: ahead(v.z, v.speed) - v.l / 2, x: v.x, y: 0, name: vehicleFrame(v, state.tick), flip: false, shadow: v.w * 0.62 });
     for (const r of state.riders) {
+      if (r.mode === "wrecked" && r.x < -(state.map.segments[Math.floor(r.z / SEG)]?.lake ?? 99)) continue; // under water
       // Blink while protected after remounting.
       if (r.safeTicks > 0 && Math.floor(state.tick / 5) % 2 && !opts.reducedMotion) continue;
-      add(r.id, { z: ahead(r.z, r.speed), x: r.x, y: r.y, name: riderFrame(r, state.tick), flip: riderFlip(r), shadow: 0.5 });
+      add(r.id, { z: ahead(r.z, r.speed), x: r.x, y: r.y, name: riderFrame(r, state.tick), flip: riderFlip(r), shadow: 0.5, swing: swingOf(r) });
     }
     const b = state.roadblock;
     if (b) for (const x of barriers(b.gapX).xs) add(null, { z: b.z, x, y: 0, name: "barrier", flip: false, shadow: 0.7 });
@@ -104,12 +107,14 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
 
   function place(it: Item & { id?: string }, road: Slice[], n: number, cam: Camera) {
     const a = road[n], b = road[n + 1];
-    const t = it.z / SEG - a.i;
-    const y = segs[a.i].y + (segs[b.i].y - segs[a.i].y) * t;
-    const q = project(cam, a.bend + (b.bend - a.bend) * t + it.x, y, it.z, W, H);
-    if (!q || q.sx < -W || q.sx > W * 2) return;
-    // Fade whatever is between the camera and the player, so neither the bike nor the road is hidden.
-    const d = it.z - cam.z, solid = it.id === "player" ? 1 : Math.min(it.z < cam.z + BEHIND - 0.6 ? 0.5 : 1, (d - 1.6) / 1.2);
+    const t = Math.max(0, Math.min(1, it.z / SEG - a.i));
+    const y = it.name === "boat" ? waterLevel(map!) : groundAt(map!, a.i, it.x) * (1 - t) + groundAt(map!, b.i, it.x) * t;
+    // Attackers throw their weight into the blow.
+    const lunge = it.swing ? it.swing.side * 0.4 * it.swing.power : 0;
+    const q = project(cam, a.bend + (b.bend - a.bend) * t + it.x + lunge, y, it.z, W, H);
+    if (!q || q.sx < -W * 0.12 - q.scale * 12 || q.sx > W * 1.12 + q.scale * 12) return;
+    // Fade only what would hide the player; a rider alongside stays solid.
+    const d = it.z - cam.z, solid = it.id === "player" ? 1 : Math.min(it.z < cam.z + BEHIND - 0.6 && Math.abs(it.x - playerX) < 0.9 ? 0.5 : 1, (d - 1.6) / 1.2);
     if (solid <= 0) return;
     c.globalAlpha = solid;
     if (it.shadow) {
@@ -119,13 +124,23 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
       c.fill();
     }
     drawSprite(c, it.name, q.sx, q.sy - it.y * q.scale, q.scale, it.flip);
+    if (it.swing?.arc) { // the blur of the blow
+      const r = q.scale * 1.25, cx = q.sx + it.swing.side * q.scale * 0.25, cy = q.sy - (it.y + 1.5) * q.scale;
+      const from = it.swing.side > 0 ? -1.5 : Math.PI + 1.5, to = it.swing.side > 0 ? 0.35 : Math.PI - 0.35;
+      c.fillStyle = `rgba(255,246,210,${0.65 * it.swing.power})`;
+      c.beginPath();
+      c.arc(cx, cy, r, from, to, it.swing.side < 0);
+      c.arc(cx - it.swing.side * r * 0.12, cy + r * 0.1, r * 0.72, to, from, it.swing.side > 0);
+      c.fill();
+    }
     c.globalAlpha = 1;
     if (it.id) seen.set(it.id, { x: q.sx / W, y: q.sy / H });
   }
-  let segs: RaceState["map"]["segments"] = [];
+  let map: RaceState["map"] | null = null;
+  let playerX = 0;
 
   return {
-    draw(state: RaceState, alpha: number) { segs = state.map.segments; draw(state, alpha); },
+    draw(state: RaceState, alpha: number) { map = state.map; draw(state, alpha); },
     /** Call before drawing a new race. */
     reset() { fx.reset(); seen.clear(); camX = rush = tilt = 0; camY = null; },
     /** Call after every simulation step so no event is missed. */

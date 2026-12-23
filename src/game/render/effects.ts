@@ -5,7 +5,7 @@ type Shout = { text: string; x: number; y: number; life: number; color: string; 
 
 const SHOUTS: Record<string, string[]> = {
   punch: ["ढ्याप!", "चटाक!", "भुस्स!"], kick: ["धड्याम!", "ढ्याङ!"], weapon: ["ठ्वाक!", "ढ्याङ!"],
-  crash: ["ऐया!", "आम्मै!", "लौ मर्‍यो!"], steal: ["मेरो भयो!"], jump: ["हुर्रे!"], roadblock: ["रोक्!"], heat: ["प्रहरी आयो!"],
+  crash: ["ऐया!", "आम्मै!", "लौ मर्‍यो!"], steal: ["मेरो भयो!"], jump: ["हुर्रे!"], roadblock: ["रोक्!"], heat: ["प्रहरी आयो!"], splash: ["छप्ल्याङ्!"],
 };
 const HOLD: Record<string, number> = { punch: 3, kick: 5, weapon: 5 };
 
@@ -44,6 +44,10 @@ export function createEffects(reducedMotion: boolean) {
         if (e.type === "crash" && p) {
           burst(p.x, p.y, 16, ["#d9b48a", "#a87a58", "#f3e2c4"], 0.55);
           if (mine) { shout(pick("crash"), p.x, p.y - 0.22, "#ff7a3d"); shake = Math.max(shake, e.rider === "player" ? 1.4 : 0.5); if (e.rider === "player") { flash = 0.35; flashColor = "255,120,60"; } }
+        }
+        if (e.type === "splash" && p) {
+          burst(p.x, p.y, 26, ["#bfe4ff", "#5f8fe0", "#ffffff"], 0.8);
+          if (e.rider === "player") { shake = Math.max(shake, 1); shout(pick("splash"), p.x, p.y - 0.15, "#8fd6ff"); }
         }
         if (e.rider !== "player") continue;
         if (e.type === "steal") shout(pick("steal"), 0.5, 0.42, "#6dffb8");

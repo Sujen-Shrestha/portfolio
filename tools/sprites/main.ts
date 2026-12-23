@@ -13,7 +13,7 @@ for (const look of LOOK_NAMES) for (const [pose, build] of Object.entries(riderP
 for (const [name, v] of Object.entries(VEHICLES)) for (const front of [false, true]) shots.push({ name: `${name}-${front ? "front" : "back"}`, ppm: v.ppm, line: 0.03, build: (k) => v.build(k, front) });
 shots.push({ name: "cow", ppm: 76, line: 0.026, build: COW });
 for (const n of [0, 1, 2]) for (const j of [false, true]) shots.push({ name: `pedestrian-${n}${j ? "-jump" : ""}`, ppm: 64, build: (k) => pedestrian(k, n, j) });
-for (const [name, p] of Object.entries(PROPS)) shots.push({ name, ppm: p.ppm, line: name === "gate" ? 0.05 : 0.034, build: p.build });
+for (const [name, p] of Object.entries(PROPS)) shots.push({ name, ppm: p.ppm, line: name === "stupa" ? 0.12 : name === "gate" ? 0.05 : 0.034, build: p.build });
 
 // ?only=text renders just the matching sprites, for quick looks.
 const only = new URLSearchParams(location.search).get("only");
@@ -30,8 +30,8 @@ async function run() {
 
   const out: { name: string; cv: HTMLCanvasElement; w: number; h: number; ax: number; ay: number; ppm: number }[] = [];
   for (const s of shots) {
-    const wide = s.name === "gate";
-    const W = Math.round(s.ppm * (wide ? 15 : 7)), H = Math.round(s.ppm * 7), FLOOR = 1.4;
+    const wide = s.name === "gate" || s.name === "stupa";
+    const W = Math.round(s.ppm * (wide ? 24 : 7)), H = Math.round(s.ppm * (s.name === "stupa" ? 22 : 7)), FLOOR = s.name === "stupa" ? 3 : 1.4;
     gl.setSize(W * SS, H * SS, false);
     // Slightly raised view from behind; orthographic so ppm is exact.
     const cam = new THREE.OrthographicCamera(-W / 2 / s.ppm, W / 2 / s.ppm, H / s.ppm - FLOOR, -FLOOR, 0.1, 60);
@@ -69,6 +69,6 @@ async function run() {
   out.forEach((o, i) => c.drawImage(o.cv, at[i][0], at[i][1]));
   const json = Object.fromEntries(out.map((o, i) => [o.name, [at[i][0], at[i][1], o.w, o.h, Math.round(o.ax), Math.round(o.ay), o.ppm]]).sort((a, b) => (a[0] as string).localeCompare(b[0] as string)));
   document.body.append(atlas);
-  return { image: atlas.toDataURL("image/webp", 0.86), json, size: [atlas.width, atlas.height] };
+  return { image: atlas.toDataURL("image/webp", 0.82), json, size: [atlas.width, atlas.height] };
 }
 (window as unknown as { result: unknown }).result = run();
