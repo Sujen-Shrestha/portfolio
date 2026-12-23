@@ -2,7 +2,7 @@ import { PATROLS } from "../sim/police";
 import { buildSegments } from "../sim/track";
 import { next } from "../sim/rng";
 import type { MapDef, Site } from "../sim/types";
-import type { Words } from "../text";
+import { inClearing, placeSites, shapeLand, w, type Marks } from "./course";
 
 const LENGTH = 7000;
 const HALF = 7; // a proper highway; city maps will be narrower
@@ -52,7 +52,6 @@ const sites: Site[] = [
   { id: "temple", name: "Bindhyabasini Temple", nepali: "विन्ध्यवासिनी मन्दिर", z: 5170 },
   { id: "sarangkot", name: "Sarangkot Viewpoint", nepali: "सराङकोट", z: 6460 },
 ];
-const w = (ne: string, en: string): Words => ({ ne, en });
 const areas = [
   { to: 860, names: [w("लेकसाइड", "Lakeside"), w("हल्लनचोक", "Hallan Chowk"), w("फेवा", "Phewa"), w("सेदी", "Sedi"), w("बैदाम", "Baidam")] },
   { to: 1700, names: [w("बाराही", "Barahi"), w("खहरे", "Khahare"), w("ड्यामसाइड", "Damside")] },
@@ -63,11 +62,8 @@ const areas = [
   { to: Infinity, names: [w("सराङकोट", "Sarangkot"), w("मेथलाङ", "Methlang"), w("कास्कीकोट", "Kaskikot")] },
 ];
 const routes = [w("पृथ्वीचोक", "Prithvi Chowk"), w("सराङकोट", "Sarangkot"), w("महेन्द्रपुल", "Mahendrapul"), w("पाताले छाँगो", "Davis Falls"), w("विन्ध्यवासिनी", "Bindhyabasini"), w("शान्ति स्तूप", "Peace Stupa"), w("चिप्लेढुङ्गा", "Chipledhunga"), w("बगर", "Bagar"), w("संग्रहालय", "Museum"), w("लेकसाइड", "Lakeside"), w("हेम्जा", "Hemja"), w("ताल बाराही", "Tal Barahi"), w("बिरौटा", "Birauta")];
-/** The landmark itself: sprite and distance right of the road. Negative stands out in the lake. */
-const LANDMARK: Record<string, [string, number]> = { barahi: ["barahi", -40], falls: ["falls", 34], stupa: ["stupa", 36], museum: ["museum", 35], temple: ["temple", 28], sarangkot: ["viewpoint", 21] };
-const KNOLL: Record<string, number> = { falls: 2.5, stupa: 7, museum: 2.6, temple: 4.5, sarangkot: 6 };
-const WIDTH: Record<string, number> = { falls: 17, stupa: 17, museum: 17, temple: 11, sarangkot: 7 };
-const clearing = (z: number) => sites.some((s) => LANDMARK[s.id]?.[1] > 0 && z > s.z - 70 && z < s.z + 25);
+/** Tal Barahi stands out in the lake. */
+const marks: Marks = { barahi: { kind: "barahi", x: -40 }, falls: { kind: "falls", x: 34, hill: 2.5, wide: 17 }, stupa: { kind: "stupa", x: 36, hill: 7, wide: 17 }, museum: { kind: "museum", x: 35, hill: 2.6, wide: 17 }, temple: { kind: "temple", x: 28, hill: 4.5, wide: 11 }, sarangkot: { kind: "viewpoint", x: 21, hill: 6, wide: 7 } };
 
 // Where the road leaves the shore for a village or a wooded spur.
 const INLAND: [number, number][] = [[0, 150], [1950, 2500], [3900, 5350]];
@@ -76,15 +72,8 @@ segments.forEach((s, i) => {
   const z = i * 5;
   const gap = Math.min(...INLAND.map(([a, b]) => (z < a ? a - z : z > b ? z - b : 0)));
   s.lake = SHORE + Math.sin(i / 9) * 1.6 + AWAY * Math.max(0, 1 - gap / 120) ** 2;
-  // Level the hillside around each landmark so it stands on the ground.
-  const far = Math.min(...sites.filter((p) => LANDMARK[p.id]?.[1] > 0).map((p) => Math.abs(z - p.z)));
-  s.rise = Math.max(0.06, Math.min(1, (far - 45) / 130));
-  // A low hill under it, cresting just in front so the slope hides its foot.
-  for (const p of sites) {
-    const mark = LANDMARK[p.id], off = z - (p.z - 6);
-    if (mark?.[1] > 0 && Math.abs(off) < 110) s.knoll = { x: mark[1], w: WIDTH[p.id], h: KNOLL[p.id] * Math.exp(-((off / 42) ** 2)), near: Math.min(1, (110 - Math.abs(off)) / 70) };
-  }
 });
+shapeLand(segments, sites, marks);
 
 // Dress the roadside: shore on the left, terraces and shops on the right.
 const rng = { rng: 977 };
@@ -94,7 +83,7 @@ const TOWN = ["cafe", "hotel", "cafe", "shop"];
 const inTown = (z: number) => (z > 90 && z < 780) || (z > 4900 && z < 5450);
 segments.forEach((s, i) => {
   if (i < 6) return;
-  const z = i * 5, town = inTown(z), open = clearing(z);
+  const z = i * 5, town = inTown(z), open = inClearing(sites, marks, z);
   const room = s.lake! - 9.8; // metres of bank to stand things on
   const view = z > 860 && z < 1020; // keep the island temple in sight
   if (i % 4 === 0 && !view) s.props.push({ kind: LEFT[Math.floor(next(rng) * LEFT.length)], x: -(9.8 + next(rng) * Math.min(7, Math.max(0.2, room - 1))) });
@@ -107,17 +96,6 @@ segments.forEach((s, i) => {
   if (i % 60 === 30) s.props.push({ kind: "sign", x: -8.8 });
   if (PATROLS.includes(z)) s.props.push({ kind: "checkpost", x: -10.6 });
 });
-for (const p of sites) {
-  segments[p.z / 5 - 16].props.push({ kind: `board-${p.id}`, x: 9.6 });
-  const mark = LANDMARK[p.id];
-  if (!mark) continue;
-  segments[p.z / 5].props.push({ kind: mark[0], x: mark[1] });
-  if (mark[1] < 0) continue;
-  // A grove around it: trees behind and to the sides, low bushes at its feet.
-  const wide = WIDTH[p.id];
-  for (const [dz, dx, kind] of [[4, -1.25, "pine"], [3, 1.2, "tree"], [5, 1.6, "pine"], [6, -0.7, "tree"], [7, 0.75, "pine"], [8, 1.9, "pine"], [-1, -1.15, "bush"], [-2, 1.1, "bush"], [-2, -0.55, "bush"], [-3, 0.7, "bush"], [-1, 1.45, "tree"], [9, 0.2, "pine"], [11, 1.3, "tree"], [12, -0.4, "pine"]] as const) {
-    segments[p.z / 5 + dz].props.push({ kind, x: Math.max(11, mark[1] + dx * wide) });
-  }
-}
+placeSites(segments, sites, marks, { tall: "pine", round: "tree", low: "bush" });
 
-export const POKHARA: MapDef = { id: "pokhara", course: "pokhara-tour", name: "Pokhara", nepali: "पोखरा", segments, length: LENGTH, half: HALF, sites, areas, routes };
+export const POKHARA: MapDef = { id: "pokhara", course: "pokhara-tour", name: "Pokhara", nepali: "पोखरा", theme: "pokhara", rough: 1, about: w("फराकिलो बाटो, फेवा ताल र माछापुच्छ्रे।", "A wide road past Phewa Lake, under Machhapuchhre."), segments, length: LENGTH, half: HALF, edge: "lake", sites, areas, routes };

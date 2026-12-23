@@ -11,6 +11,10 @@ const ATLAS = frames as unknown as Record<string, Frame>;
 
 let sheet: CanvasImageSource | null = null;
 export const setSheet = (img: CanvasImageSource) => { sheet = img; };
+/** The chosen map's own scenery, swapped with each change of map. */
+let place: { frames: Record<string, Frame>; img: CanvasImageSource } | null = null;
+export const setPlaceSheet = (frames: unknown, img: CanvasImageSource) => { place = { frames: frames as Record<string, Frame>, img }; };
+const find = (name: string) => (place?.frames[name] ? { f: place.frames[name], img: place.img } : ATLAS[name] && sheet ? { f: ATLAS[name], img: sheet } : null);
 
 export function lookOf(id: string): string {
   if (id === "player") return "player";
@@ -65,13 +69,13 @@ export function swingOf(r: Rider): { side: number; power: number; arc: boolean }
   return { side: r.attack.side, power, arc: after >= -3 && after < 7 && r.attack.kind !== "kick" };
 }
 
-export function vehicleFrame(v: Vehicle, tick: number, half = 5): string {
-  if (v.kind === "cow") return "cow";
+export function vehicleFrame(v: Vehicle, tick: number, half = 5, animals = ["cow"]): string {
+  if (v.kind === "cow") return animals[v.id % animals.length];
   if (v.kind === "pedestrian") return `pedestrian-${v.id % 3}${Math.floor(tick / 12) % 2 && Math.abs(v.x) > half + 1.2 ? "-jump" : ""}`;
   return `${v.kind}-${v.speed < 0 ? "front" : "back"}`;
 }
 
-export const hasSigns = (name: string) => !!ATLAS[name]?.[7];
+export const hasSigns = (name: string) => !!find(name)?.f[7];
 /** Letter the blank panels of a sprite whose foot is at (x, y); k is screen pixels per sprite pixel. */
 function letter(ctx: CanvasRenderingContext2D, f: Frame, x: number, y: number, k: number, words: SignWord[]) {
   f[7]?.forEach(([cx, cy, w, h], i) => {
@@ -86,9 +90,9 @@ function letter(ctx: CanvasRenderingContext2D, f: Frame, x: number, y: number, k
 
 /** Draw a sprite standing at (x, y); scale is screen pixels per metre. */
 export function drawSprite(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, scale: number, flip = false, turn = 0, words?: SignWord[]): void {
-  const f = ATLAS[name];
-  if (!f || !sheet) return;
-  const [sx, sy, w, h, ax, ay, ppm] = f;
+  const found = find(name);
+  if (!found) return;
+  const { f, img } = found, [sx, sy, w, h, ax, ay, ppm] = f;
   const k = scale / ppm;
   if (h * k < 2.5) return; // a speck in the haze
   if (flip || turn) {
@@ -96,31 +100,32 @@ export function drawSprite(ctx: CanvasRenderingContext2D, name: string, x: numbe
     ctx.translate(x, y);
     if (turn) ctx.rotate(turn);
     if (flip) ctx.scale(-1, 1);
-    ctx.drawImage(sheet, sx, sy, w, h, -ax * k, -ay * k, w * k, h * k);
+    ctx.drawImage(img, sx, sy, w, h, -ax * k, -ay * k, w * k, h * k);
     ctx.restore();
-  } else ctx.drawImage(sheet, sx, sy, w, h, x - ax * k, y - ay * k, w * k, h * k);
+  } else ctx.drawImage(img, sx, sy, w, h, x - ax * k, y - ay * k, w * k, h * k);
   if (words && !flip && !turn) letter(ctx, f, x, y, k, words);
 }
 
 /** A landmark settled into the evening: hazed by distance, its foot in the colour of the hill. One canvas each, repainted only as the haze changes. */
-const settled = new Map<string, { cv: HTMLCanvasElement; level: number }>();
-export function drawLandmark(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, scale: number, haze: number, words?: SignWord[]): void {
-  const f = ATLAS[name];
-  if (!f || !sheet) return;
-  const [sx, sy, w, h, ax, ay, ppm] = f, k = scale / ppm, level = Math.round(haze * 10);
+const settled = new Map<string, { cv: HTMLCanvasElement; level: number; air: string }>();
+export function drawLandmark(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, scale: number, haze: number, tint: { foot: string; air: string }, words?: SignWord[]): void {
+  const found = find(name);
+  if (!found) return;
+  const { f, img } = found, [sx, sy, w, h, ax, ay, ppm] = f, k = scale / ppm, level = Math.round(haze * 10);
   let s = settled.get(name);
-  if (!s) { const cv = document.createElement("canvas"); cv.width = w; cv.height = h; settled.set(name, (s = { cv, level: -1 })); }
-  if (s.level !== level) {
+  if (!s) { const cv = document.createElement("canvas"); cv.width = w; cv.height = h; settled.set(name, (s = { cv, level: -1, air: "" })); }
+  if (s.level !== level || s.air !== tint.air) {
     s.level = level;
+    s.air = tint.air;
     const c = s.cv.getContext("2d")!;
     c.globalCompositeOperation = "source-over";
     c.clearRect(0, 0, w, h);
-    c.drawImage(sheet, sx, sy, w, h, 0, 0, w, h);
+    c.drawImage(img, sx, sy, w, h, 0, 0, w, h);
     c.globalCompositeOperation = "source-atop";
     const foot = c.createLinearGradient(0, h * 0.72, 0, h);
-    foot.addColorStop(0, "rgba(74,98,70,0)"); foot.addColorStop(1, "rgba(74,98,70,.6)");
+    foot.addColorStop(0, `rgba(${tint.foot},0)`); foot.addColorStop(1, `rgba(${tint.foot},.6)`);
     c.fillStyle = foot; c.fillRect(0, 0, w, h);
-    c.fillStyle = `rgba(196,112,140,${0.08 + level * 0.06})`; c.fillRect(0, 0, w, h);
+    c.fillStyle = `rgba(${tint.air},${0.08 + level * 0.06})`; c.fillRect(0, 0, w, h);
   }
   ctx.drawImage(s.cv, x - ax * k, y - ay * k, w * k, h * k);
   if (words) letter(ctx, f, x, y, k, words);

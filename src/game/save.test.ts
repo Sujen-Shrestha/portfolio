@@ -11,7 +11,7 @@ const memory = (init?: string) => {
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) } as unknown as Storage;
 };
 const blocked = { getItem() { throw new Error("denied"); }, setItem() { throw new Error("denied"); } } as unknown as Storage;
-const fresh: Save = { version: 1, money: 0, best: {}, sound: { voice: true, effects: true, music: true }, level: "normal", language: "en" };
+const fresh: Save = { version: 1, money: 0, best: {}, sound: { voice: true, effects: true, music: true }, level: "normal", language: "en", map: "pokhara" };
 
 function result(place: number, seconds = 150) {
   const s = createRace({ map: POKHARA, seed: 1, playerBike: BIKES.commuter });
@@ -41,8 +41,8 @@ test("best time improves only when faster, and only on a finish", () => {
 });
 test("a save survives a round trip", () => {
   const st = memory();
-  expect(writeSave({ ...fresh, money: 900, level: "easy", language: "ne", sound: { voice: false, effects: true, music: false } }, st)).toBe(true);
-  expect(loadSave(st)).toEqual({ save: { ...fresh, money: 900, level: "easy", language: "ne", sound: { voice: false, effects: true, music: false } }, persistent: true });
+  expect(writeSave({ ...fresh, money: 900, level: "easy", language: "ne", map: "mustang", sound: { voice: false, effects: true, music: false } }, st)).toBe(true);
+  expect(loadSave(st)).toEqual({ save: { ...fresh, money: 900, level: "easy", language: "ne", map: "mustang", sound: { voice: false, effects: true, music: false } }, persistent: true });
 });
 test("blocked storage still gives a playable save", () => {
   expect(loadSave(blocked)).toEqual({ save: fresh, persistent: false });

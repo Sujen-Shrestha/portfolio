@@ -1,28 +1,28 @@
 import { sample } from "../sim/track";
-import { halfOf, SEG, type MapDef } from "../sim/types";
+import { halfOf, SEG, type MapDef, type ThemeId } from "../sim/types";
 import { project, type Camera } from "./project";
 import { section, waterLevel, type Point } from "./terrain";
+import { THEMES, type Theme } from "./themes";
 
 export const DRAW = 180;
 const FOG_STEPS = 24;
-const HAZE: [number, number, number] = [214, 112, 128];
 
-const mix = (hex: string, t: number) => {
-  const n = parseInt(hex.slice(1), 16);
-  const f = (v: number, i: number) => Math.round(v + (HAZE[i] - v) * t);
-  return `rgb(${f(n >> 16, 0)},${f((n >> 8) & 255, 1)},${f(n & 255, 2)})`;
-};
-/** Every colour pre-blended into the evening haze by distance. */
-const fogged = (hex: string) => Array.from({ length: FOG_STEPS }, (_, i) => mix(hex, (i / (FOG_STEPS - 1)) ** 1.4 * 0.8));
-const C = {
-  verge: ["#5a8a48", "#517f43"].map(fogged),
-  // Terrace treads lighten uphill toward the last sun; risers are earth in shade.
-  tread: ["#5f9a4c", "#6ea552", "#7bab55", "#8fb35a", "#a3b660", "#b4b265", "#bfa768", "#c49a6c"].map((c) => fogged(c)),
-  riser: ["#3f5f3c", "#48623c", "#54623e", "#5e5d42", "#675a48", "#6d564e", "#6f5254", "#70505a"].map((c) => fogged(c)),
-  crest: fogged("#7d6a72"), bank: ["#7d9a52", "#6f8a4b", "#8f7a50", "#77604c"].map((c) => fogged(c)),
-  lake: ["#3a5fb4", "#4168bd"].map(fogged), glint: fogged("#ffb37a"),
-  tar: ["#50486c", "#443d5d"].map(fogged), dirt: ["#a87a58", "#9c7050"].map(fogged), edge: fogged("#f3ecff"), dash: fogged("#ffc83d"),
-};
+type RGB = [number, number, number];
+const rgb = (hex: string): RGB => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+const blend = (a: RGB, b: RGB, t: number) => a.map((v, i) => Math.round(v + (b[i] - v) * t)) as RGB;
+/** A theme's colours, each pre-blended into the haze by distance. */
+function mixPalette(t: Theme) {
+  const thick = t.clear < 0.5 ? 0.97 : 0.8;
+  const fogged = (c: string | RGB) => Array.from({ length: FOG_STEPS }, (_, i) => `rgb(${blend(typeof c === "string" ? rgb(c) : c, t.haze, (i / (FOG_STEPS - 1)) ** 1.4 * thick)})`);
+  const slope = ([a, b]: [string, string]) => Array.from({ length: 8 }, (_, i) => fogged(blend(rgb(a), rgb(b), i / 7)));
+  return {
+    verge: t.verge.map(fogged), tread: slope(t.tread), riser: slope(t.riser), crest: fogged(t.crest), bank: t.bank.map(fogged),
+    low: t.low.map(fogged), glint: t.glint ? fogged(t.glint) : null, wall: t.wall ? { ...t.wall, colors: t.wall.colors.map(fogged) } : null,
+    tar: t.tar.map(fogged), dirt: t.dirt.map(fogged), gravel: t.gravel.map(fogged), edge: fogged("#f3ecff"), dash: fogged("#ffc83d"), clear: t.clear,
+  };
+}
+const palettes = new Map<ThemeId, ReturnType<typeof mixPalette>>();
+const paletteOf = (id: ThemeId) => { let p = palettes.get(id); if (!p) palettes.set(id, (p = mixPalette(THEMES[id]))); return p; };
 
 /** One projected cross-section of the world, kept so sprites can be placed on it. */
 export type Slice = { i: number; z: number; y: number; sx: number; sy: number; scale: number; bend: number };
@@ -46,8 +46,8 @@ export function layRoad(map: MapDef, cam: Camera, w: number, h: number): Slice[]
 }
 
 export function drawStrip(c: CanvasRenderingContext2D, map: MapDef, road: Slice[], n: number, time: number, w: number, h: number) {
-  const near = road[n], far = road[n + 1];
-  const fog = Math.min(FOG_STEPS - 1, Math.floor((n / DRAW) * FOG_STEPS));
+  const near = road[n], far = road[n + 1], C = paletteOf(map.theme);
+  const fog = Math.min(FOG_STEPS - 1, Math.floor((n / DRAW / C.clear) * FOG_STEPS));
   const band = Math.floor(near.i / 3) % 2;
   const face = (a: Point, b: Point, a2: Point, b2: Point, color: string, s2: Slice) => {
     const nx = near.sx, ns = near.scale, fx = s2.sx, fs = s2.scale;
@@ -68,9 +68,14 @@ export function drawStrip(c: CanvasRenderingContext2D, map: MapDef, road: Slice[
     const end = road[Math.min(road.length - 1, n + stride)];
     const A = section(map, near.i), B = section(map, end.i), level = waterLevel(map);
     const shore = A.left.length - 1;
-    face([A.left[shore][0], level], [-1400, level], [B.left[shore][0], level], [-1400, level], C.lake[(near.i >> 1) & 1][fog], end);
-    if (n > 3) { // sunlight broken on the ripples
-      const x = -30 - ((near.i * 53) % 170), len = 5 + (near.i % 5) * 4, on = Math.sin(time * 1.7 + near.i) * 0.5 + 0.5;
+    face([A.left[shore][0], level], [-1400, level], [B.left[shore][0], level], [-1400, level], C.low[(near.i >> 1) & 1][fog], end);
+    if (C.wall) { // the other side of the gorge
+      const { x, h: up, colors } = C.wall, lean = (i: number) => Math.sin(i * 0.05) * 9 + Math.sin(i * 0.021) * 14, a = lean(near.i), b = lean(end.i), col = colors[(near.i >> 2) & 1][fog];
+      face([-x - a, level], [-x - 26 - a, level + up * 0.6 + a], [-x - b, level], [-x - 26 - b, level + up * 0.6 + b], col, end);
+      face([-x - 26 - a, level + up * 0.6 + a], [-400, level + up * 1.5], [-x - 26 - b, level + up * 0.6 + b], [-400, level + up * 1.5], colors[((near.i >> 2) + 1) & 1][fog], end);
+    }
+    if (n > 3 && C.glint) { // sunlight broken on the ripples
+      const x = -30 - ((near.i * 53) % (C.wall ? 26 : 170)), len = 5 + (near.i % 5) * 4, on = Math.sin(time * 1.7 + near.i) * 0.5 + 0.5;
       c.globalAlpha = 0.2 + on * 0.5;
       const mid: Slice = { ...near, sx: near.sx + (end.sx - near.sx) * 0.12, sy: near.sy + (end.sy - near.sy) * 0.12, scale: near.scale + (end.scale - near.scale) * 0.12, y: near.y + (end.y - near.y) * 0.12 };
       face([x, level], [x - len, level], [x - 1, level], [x - len + 2, level], C.glint[fog], mid);
@@ -87,10 +92,13 @@ export function drawStrip(c: CanvasRenderingContext2D, map: MapDef, road: Slice[
 
   const flat = (xa: number, xb: number, color: string) => face([xa, near.y], [xb, near.y], [xa, far.y], [xb, far.y], color, far);
   const R = halfOf(map);
-  flat(-R - 1.7, R + 1.7, C.verge[band][fog]);
-  flat(-R - 1.2, R + 1.2, C.dirt[band][fog]);
-  flat(-R, R, C.tar[band][fog]);
-  if (n < 110) {
+  // Only beside the tarmac: anything under it would show through as a hairline between strips.
+  for (const s of [-1, 1]) { flat(s * (R + 1.7), s * (R + 1.1), C.verge[band][fog]); flat(s * (R + 1.2), s * (R - 0.1), C.dirt[band][fog]); }
+  const loose = map.segments[near.i].surface === "gravel";
+  flat(-R, R, (loose ? C.gravel : C.tar)[band][fog]);
+  if (loose) { // worn wheel tracks, no paint
+    if (n < 90) for (const x of [-R * 0.62, -R * 0.38, R * 0.38, R * 0.62]) flat(x - 0.28, x + 0.28, C.dirt[band ^ 1][fog]);
+  } else if (n < 110) {
     flat(-R + 0.15, -R + 0.32, C.edge[fog]);
     flat(R - 0.32, R - 0.15, C.edge[fog]);
     if (R >= 6) { // highway: solid double centre line, broken white lane lines

@@ -66,7 +66,7 @@ export function rivalInput(state: RaceState, r: Rider): Input {
   const lead = r.z - state.riders[0].z;
   const band = 1 - 0.06 * Math.max(-1, Math.min(1, lead / 150));
   const rules = RULES[state.level];
-  const pace = (TUNING.pace + rules.pace) * (1 + 0.1 * (me.skill - 0.5)) * band;
+  const pace = (TUNING.pace + (state.map.pace ?? 0) + rules.pace) * (1 + 0.1 * (me.skill - 0.5)) * band;
 
   // Pick a fight: whoever we resent most, then whoever is closest.
   let foe: Rider | null = null, bestScore = 0;

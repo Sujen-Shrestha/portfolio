@@ -26,7 +26,8 @@ export function createRace(opts: { map: MapDef; seed: number; playerBike: Bike; 
     riders.push(r);
   }
   // A lone officer waits a little way in.
-  (rules.officers === 1 ? [PATROLS[1]] : PATROLS.slice(0, rules.officers)).forEach((z, i) => {
+  const patrols = opts.map.patrols ?? PATROLS;
+  (rules.officers === 1 ? [patrols[1]] : patrols.slice(0, rules.officers)).forEach((z, i) => {
     const c = makeRider(`police-${i}`, "police", POLICE_BIKE, z, -(halfOf(opts.map) + 0.6));
     c.weapon = "lathi";
     riders.push(c);

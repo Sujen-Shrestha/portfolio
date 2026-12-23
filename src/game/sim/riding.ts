@@ -1,7 +1,7 @@
 import { RULES } from "../data/difficulty";
 import { sample } from "./track";
 import { next } from "./rng";
-import { DT, halfOf, SEG, type Input, type RaceState, type Rider } from "./types";
+import { DT, halfOf, SEG, type Input, type MapDef, type RaceState, type Rider } from "./types";
 
 const GRAVITY = 12;
 export const STEER_SPEED = 7.5; // m/s sideways at full lean
@@ -12,6 +12,8 @@ export const TUMBLE = 75; // ticks on the ground before getting up
 export const DEAD_START = 100; // ticks spent kicking a bike that will never start
 /** Ticks of kicking before the engine catches; a battered bike is stubborn. */
 export const startTicks = (frame: number) => (frame === 0 ? DEAD_START : 26 + (100 - frame) * 0.6);
+/** Sideways push of the wind, m/s: long gusts from either side, with lulls. */
+export const gust = (map: MapDef, tick: number) => (map.wind ? map.wind * Math.sin(tick * 0.011) * (0.55 + 0.45 * Math.sin(tick * 0.0037 + 1)) : 0);
 const CHEER = 80, CHEER_AT = 55;
 const SAFE_TICKS = 90;
 
@@ -120,7 +122,7 @@ export function stepRider(state: RaceState, r: Rider, input: Input) {
       else r.speed -= 3 * DT;
       r.speed = Math.max(0, r.speed);
       const push = (-here.curve * r.speed * r.speed * BEND_PUSH) / r.bike.grip;
-      r.x += (r.lean * STEER_SPEED * r.bike.grip * Math.min(1, r.speed / 12) + push) * DT;
+      r.x += (r.lean * STEER_SPEED * r.bike.grip * Math.min(1, r.speed / 12) + push + gust(state.map, state.tick) * Math.min(1, r.speed / 12)) * DT;
     }
   } else if (r.mode === "finished") {
     r.speed = Math.max(0, r.speed - 7 * DT);

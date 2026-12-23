@@ -1,12 +1,12 @@
 """Bring paintings made elsewhere into the game.
 Usage: python3 tools/sprites/paint.py ~/Downloads/sadak   (needs Pillow)
-Looks there for menu, pokhara, busted, wreck, first, middle and last (.png, .jpg or .webp), crops each to 16:10 and saves it."""
+Looks there for menu, busted, wreck, first, middle, last and the six maps (.png, .jpg or .webp), crops each to 16:10 and saves it."""
 import sys
 from pathlib import Path
 from PIL import Image, ImageOps
 
 OUT = Path(__file__).parents[2] / "src/game/assets"
-NAMES = {"menu": "gang", "pokhara": "place-pokhara", "busted": "busted", "wreck": "wreck", "first": "first", "middle": "middle", "last": "last"}
+NAMES = {"menu": "gang", "busted": "busted", "wreck": "wreck", "first": "first", "middle": "middle", "last": "last", **{m: f"place-{m}" for m in ("pokhara", "chitwan", "prithvi", "kathmandu", "mustang", "sindhuli")}}
 found = [(p, NAMES[p.stem.lower()]) for p in sorted(Path(sys.argv[1]).expanduser().iterdir()) if p.stem.lower() in NAMES and p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")]
 if not found:
     sys.exit(f"No pictures named {', '.join(NAMES)} in {sys.argv[1]}")

@@ -6,16 +6,19 @@ import lastUrl from "./assets/last.webp";
 import logoUrl from "./assets/logo.webp";
 import logoNeUrl from "./assets/logo-ne.webp";
 import middleUrl from "./assets/middle.webp";
-import pokharaUrl from "./assets/place-pokhara.webp";
 import portraitsUrl from "./assets/portraits.webp";
 import wreckUrl from "./assets/wreck.webp";
-import { setSheet } from "./render/sprites";
+import { setPlaceSheet, setSheet } from "./render/sprites";
 import type { Language } from "./text";
 
 export const ART = { gang: gangUrl, busted: bustedUrl, wreck: wreckUrl, first: firstUrl, middle: middleUrl, last: lastUrl, portraits: portraitsUrl };
 export const LOGO: Record<Language, string> = { en: logoUrl, ne: logoNeUrl };
-/** Each map has its own painted loading scene. */
-export const PLACE_ART: Record<string, string> = { pokhara: pokharaUrl };
+const byId = (files: Record<string, string>, pre: string) => Object.fromEntries(Object.entries(files).map(([p, url]) => [p.slice(p.lastIndexOf("/") + 1 + pre.length, p.lastIndexOf(".")), url]));
+/** Each map has its own loading picture. */
+export const PLACE_ART = byId(import.meta.glob<string>("./assets/place-*.webp", { eager: true, query: "?url", import: "default" }), "place-");
+/** And its own scenery, fetched only when that map is chosen. Pokhara's is in the main atlas. */
+const SHEETS = byId(import.meta.glob<string>("./assets/sets/*.webp", { eager: true, query: "?url", import: "default" }), "");
+const FRAMES = import.meta.glob<unknown>("./assets/sets/*.json", { import: "default" });
 
 async function image(url: string): Promise<HTMLImageElement> {
   const img = new Image();
@@ -38,5 +41,9 @@ export async function loadAssets(onProgress: (fraction: number) => void, languag
   await Promise.all(jobs.map(([w, j]) => j.then(() => onProgress((done += w) / total))));
 }
 
-/** The scene is decoration: a race still starts if its picture cannot be fetched. */
-export const loadPlace = (id: string) => image(PLACE_ART[id]).then(() => {}, () => {});
+/** The picture is decoration: a race still starts without it. The scenery is not. */
+export async function loadPlace(id: string): Promise<void> {
+  const picture = image(PLACE_ART[id]).then(() => {}, () => {});
+  if (SHEETS[id]) { const [img, frames] = await Promise.all([image(SHEETS[id]), FRAMES[`./assets/sets/${id}.json`]()]); setPlaceSheet(frames, img); }
+  await picture;
+}

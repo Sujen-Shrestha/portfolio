@@ -15,14 +15,14 @@ export function placeTraffic(state: RaceState) {
   const end = state.map.length + 300;
   let id = 1;
   const add = (kind: VehicleKind, z: number, x: number, speed: number) => state.vehicles.push({ id: id++, kind, z, x, speed, ...SIZE[kind] });
-  const half = halfOf(state.map), spread = RULES[state.level].spread;
+  const half = halfOf(state.map), { mix, gap, cows } = state.map.traffic ?? { mix: MIX, gap: 1, cows: 1 }, spread = RULES[state.level].spread * gap, herd = RULES[state.level].spread / cows;
   // Two lanes each way on a highway, one on a city street.
   const lane = () => (half >= 6 ? half * (next(state) < 0.5 ? 0.25 : 0.72) : half * 0.54);
-  const pick = () => MIX[Math.floor(next(state) * MIX.length)];
+  const pick = () => mix[Math.floor(next(state) * mix.length)];
   // Traffic keeps left, so the right-hand lane is oncoming.
   for (let z = 190; z < end; z += spread * (130 + next(state) * 120)) add(pick(), z, -lane(), 13);
   for (let z = 260; z < end; z += spread * (150 + next(state) * 140)) add(pick(), z, lane(), -13);
-  for (let z = 700; z < end; z += spread * (500 + next(state) * 500)) add("cow", z, next(state) < 0.5 ? 0 : half - 0.4, 0);
+  for (let z = 700; z < end; z += herd * (500 + next(state) * 500)) add("cow", z, next(state) < 0.5 ? 0 : half - 0.4, 0);
   for (let z = 150; z < end; z += 90 + next(state) * 160) add("pedestrian", z, (next(state) < 0.5 ? -1 : 1) * (half + next(state)), 0);
 }
 

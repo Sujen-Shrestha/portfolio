@@ -1,4 +1,4 @@
-import { signalLit, startTicks, TUMBLE } from "../sim/riding";
+import { gust, signalLit, startTicks, TUMBLE } from "../sim/riding";
 import { heatLevel } from "../sim/police";
 import { position } from "../sim/race";
 import { lookOf } from "../render/sprites";
@@ -16,6 +16,8 @@ export type HudData = {
   site: { id: string; name: string } | null;
   /** The next famous place, and metres to it. */
   next: { name: string; gap: number } | null;
+  /** Which way a strong wind is blowing. */
+  wind: -1 | 0 | 1;
   copsDown: number;
   /** The side whose indicator is lit this instant. */
   signal: -1 | 0 | 1;
@@ -37,6 +39,7 @@ export function readHud(s: RaceState, l: Language = "en"): HudData {
   const danger = p.mode === "crashed" && rivals.some((r) => r.mode === "riding" && r.speed > 10 && p.z - r.z > 0 && p.z - r.z < 45 && Math.abs(r.x - p.x) < 1.6);
   const lake = s.map.segments[Math.floor(p.z / SEG)]?.lake ?? 99;
   const site = s.map.sites?.find((q) => p.z > q.z - 75 && p.z < q.z + 70), next = s.map.sites?.find((q) => q.z > p.z);
+  const blow = gust(s.map, s.tick);
   return {
     map: s.map, place: position(s, "player"), of: rivals.length + 1, kmh: Math.round(p.speed * 3.6), lean: p.lean,
     gone: Math.min(p.z, s.map.length), total: s.map.length,
@@ -45,10 +48,11 @@ export function readHud(s: RaceState, l: Language = "en"): HudData {
     foe: near ? { name: nameOf(near), stamina: near.stamina } : null,
     rivals: rivals.filter((r) => r.mode !== "wrecked").map((r) => r.z),
     count: s.phase === "countdown" ? t.count[Math.floor((s.tick / COUNTDOWN) * 3)] ?? t.count[2] : s.tick < COUNTDOWN + TICKS ? t.go : null,
-    warn: danger ? t.lookOut : s.roadblock && s.roadblock.z > p.z ? (s.roadblock.gapX < 0 ? t.keepLeft : t.keepRight) : p.mode === "riding" && p.x < -halfOf(s.map) - 0.5 && lake < 20 ? t.lake : p.mode === "crashed" && chasing.length && Math.min(...chasing) < 40 ? t.hurry : null,
+    warn: danger ? t.lookOut : s.roadblock && s.roadblock.z > p.z ? (s.roadblock.gapX < 0 ? t.keepLeft : t.keepRight) : p.mode === "riding" && p.x < -halfOf(s.map) - 0.5 && lake < 20 && s.map.edge ? t.edge[s.map.edge] : p.mode === "crashed" && chasing.length && Math.min(...chasing) < 40 ? t.hurry : null,
     ahead: gapTo(1), behind: gapTo(-1),
     site: site ? { id: site.id, name: nameIn(l, site) } : null,
     next: next ? { name: nameIn(l, next), gap: Math.round(next.z - p.z) } : null,
+    wind: Math.abs(blow) > 0.9 ? (Math.sign(blow) as -1 | 1) : 0,
     copsDown: s.riders.filter((r) => r.kind === "police" && r.mode === "wrecked").length,
     signal: signalLit(p) ? p.signal : 0,
     off: p.mode !== "riding" && p.mode !== "finished",

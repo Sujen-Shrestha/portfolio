@@ -12,7 +12,7 @@ const bike = BIKES.commuter;
 
 const flat = (n: number, seg: Partial<Segment> = {}): Segment[] =>
   Array.from({ length: n }, () => ({ curve: 0, y: 0, surface: "tar" as const, props: [], ...seg }));
-const mapOf = (segments: Segment[]): MapDef => ({ id: "t", course: "t", name: "t", nepali: "t", segments, length: segments.length * 5 - 100 });
+const mapOf = (segments: Segment[]): MapDef => ({ id: "t", course: "t", name: "t", nepali: "t", theme: "pokhara", rough: 1, about: { ne: "t", en: "t" }, segments, length: segments.length * 5 - 100 });
 
 function start(map: MapDef): RaceState {
   const s = createRace({ map, seed: 1, playerBike: bike, rivals: 0 });

@@ -3,7 +3,7 @@ import "@fontsource/yatra-one/latin.css";
 import "./game.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BIKES } from "../data/bikes";
-import { POKHARA } from "../data/pokhara";
+import { mapById } from "../data/maps";
 import { createKeyboard } from "../input/keyboard";
 import { createAudio } from "../audio/audio";
 import { loadAssets, loadPlace } from "../load";
@@ -15,6 +15,7 @@ import type { RaceState } from "../sim/types";
 import { Hud } from "./Hud";
 import { readHud, type HudData } from "./readHud";
 import { Loading, PlaceLoading } from "./Loading";
+import { Maps } from "./Maps";
 import { Menu } from "./Menu";
 import { Paused, Sheet } from "./Overlays";
 import { Settings } from "./Settings";
@@ -23,7 +24,7 @@ import { TEXT } from "../text";
 import { readResult, Results, type Result } from "./Results";
 import { track } from "../../analytics";
 
-type Screen = "loading" | "failed" | "menu" | "settings" | "place" | "racing" | "paused" | "over";
+type Screen = "loading" | "failed" | "menu" | "maps" | "settings" | "place" | "racing" | "paused" | "over";
 const LINGER = 110; // ticks of aftermath before the results
 const PLACE_MS = 1300; // long enough to enjoy the painting
 
@@ -142,7 +143,7 @@ export default function Game({ active }: { active: boolean }) {
     const key = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") return void setTimeout(pause); // once search is open
       if (e.code === "KeyF" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) { e.preventDefault(); return fullscreen(); }
-      if (e.key !== "Escape" || (now.current !== "racing" && now.current !== "paused" && now.current !== "over" && now.current !== "settings")) return;
+      if (e.key !== "Escape" || (now.current !== "racing" && now.current !== "paused" && now.current !== "over" && now.current !== "settings" && now.current !== "maps")) return;
       e.preventDefault();
       e.stopPropagation();
       if (now.current === "racing") pause();
@@ -183,9 +184,10 @@ export default function Game({ active }: { active: boolean }) {
     setScreen("place");
     setProgress(0.15);
     const hold = new Promise((r) => setTimeout(r, PLACE_MS));
-    await loadPlace(POKHARA.id);
+    const map = mapById(saveRef.current.map);
+    try { await loadPlace(map.id); } catch { if (alive.current) setScreen("failed"); return; }
     // The very first frames take a second to paint. Get that over with behind the picture.
-    const trial = createRace({ map: POKHARA, seed: 1, playerBike: BIKES.commuter });
+    const trial = createRace({ map, seed: 1, playerBike: BIKES.commuter });
     for (let i = 0; i < 3 && alive.current; i++) {
       scene.current?.draw(trial, 1);
       await new Promise((r) => setTimeout(r, 30));
@@ -196,10 +198,10 @@ export default function Game({ active }: { active: boolean }) {
     begin();
   };
   const begin = () => {
-    race.current = createRace({ map: POKHARA, seed: Date.now() | 0, playerBike: BIKES.commuter, level: saveRef.current.level });
+    race.current = createRace({ map: mapById(saveRef.current.map), seed: Date.now() | 0, playerBike: BIKES.commuter, level: saveRef.current.level });
     scene.current?.reset();
     setHud(readHud(race.current, saveRef.current.language));
-    track("game_race_started", { map: POKHARA.id, level: saveRef.current.level });
+    track("game_race_started", { map: race.current.map.id, level: saveRef.current.level });
     setScreen(focused.current && document.hasFocus() ? "racing" : "paused");
   };
   const change = (part: Partial<Save>) => {
@@ -221,11 +223,12 @@ export default function Game({ active }: { active: boolean }) {
       
       {screen === "loading" && <Loading progress={progress} />}
       {screen === "failed" && <Sheet title={t.failed}><button className="sr-btn hot" onClick={load}>{t.retry}</button></Sheet>}
-      {screen === "menu" && <Menu save={save} persistent={persistent} onPlay={play} onSettings={() => settings("menu")} onLanguage={(language) => change({ language })} />}
+      {screen === "menu" && <Menu save={save} persistent={persistent} onPlay={() => setScreen("maps")} onSettings={() => settings("menu")} onLanguage={(language) => change({ language })} />}
+      {screen === "maps" && <Maps save={save} onPick={(map) => change({ map })} onLevel={(level) => change({ level })} onRide={play} onBack={() => setScreen("menu")} />}
       {screen === "settings" && <Settings save={save} persistent={persistent} midRace={back.current === "paused"} onChange={change} onBack={() => setScreen(back.current)} />}
-      {screen === "place" && <PlaceLoading map={POKHARA} progress={progress} />}
+      {screen === "place" && <PlaceLoading map={mapById(save.map)} progress={progress} />}
       {screen === "paused" && <Paused onResume={() => setScreen("racing")} onRestart={begin} onSettings={() => settings("paused")} onQuit={() => setScreen("menu")} />}
-      {screen === "over" && result && <Results r={result} save={save} persistent={persistent} onAgain={begin} onMenu={() => setScreen("menu")} />}
+      {screen === "over" && result && <Results r={result} save={save} persistent={persistent} onAgain={begin} onMaps={() => setScreen("maps")} onMenu={() => setScreen("menu")} />}
       {document.fullscreenEnabled && <button className="sr-corner" onMouseDown={(e) => e.preventDefault()} onClick={fullscreen} aria-label={full ? t.exitFullScreen : t.fullScreen} title={full ? t.exitFullScreen : t.fullScreen}>{full ? "✕" : "⛶"}</button>}
     </div>
     </Lang.Provider>

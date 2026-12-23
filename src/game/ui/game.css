@@ -73,13 +73,24 @@
 @container (min-width: 800px) { .sr-sheet.aside { justify-items: end; padding-right: 3cqw; } .aside .sr-card { max-width: 44cqw; box-sizing: border-box; padding: 3cqh 3cqw; } .aside .sr-card h2 { font-size: clamp(24px, 7cqh, 46px); } }
 .sr-sheet.low { align-items: end; padding-bottom: 4cqh; }
 /* After a finish: a low, wide card that leaves the painting in view. */
-.sr-sheet.strip { background: none; padding-bottom: 2.5cqh; } .sr-art:has(+ .strip) { inset: 0 -3% -6%; object-position: 50% 0; transform-origin: 50% 0; }
+.sr-sheet.strip { background: none; padding-bottom: 2.5cqh; } .sr-art:has(+ .strip) { inset: -1.5% -3% -6%; object-position: 50% 0; transform-origin: 50% 0; }
 @container (min-width: 700px) { .strip .sr-card { display: grid; grid-template-columns: auto auto; gap: 0 3cqw; align-items: center; max-width: 94cqw; padding: 2.6cqh 3cqw; } .strip .sr-card h2 { font-size: clamp(22px, 6.5cqh, 44px); margin: 0; } .strip .sr-card p { margin: 0; } .strip .sr-top { grid-column: 2; grid-row: 1 / span 2; margin: 0; } .strip .sr-actions { grid-column: 1 / -1; margin-top: 1.6cqh; } .strip .sr-face { width: clamp(40px, 11cqh, 72px); } }
 .sr-top { list-style: none; display: flex; gap: 16px; justify-content: center; margin: 0 0 12px; padding: 0; font-size: 13px; } .sr-top li { width: 92px; } .sr-top .me { color: var(--hot); font-weight: 700; }
 .sr-face { display: block; width: clamp(48px, 13cqh, 84px); aspect-ratio: 1; margin: 0 auto 4px; border-radius: 14px; border: 3px solid var(--ink); background-size: 900% 100%; } .me .sr-face { border-color: var(--hot); }
 
+/* Choosing a road. */
+.sr-maps .sr-sheet { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 1.6cqh; padding: 2cqh 3cqw; background: rgba(26, 10, 46, .72); } .sr-maps h2 { margin: 0; font: 400 clamp(22px, 6.4cqh, 46px)/1.1 "Yatra One", sans-serif; color: var(--hot); text-shadow: 0 3px 0 var(--ink); }
+.sr-picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.6cqh 1.4cqw; width: min(100%, 150cqh); }
+.sr-pick { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 0 8px; align-items: center; overflow: hidden; padding: 0 0 6px; text-align: left; color: #fff4e2; background: linear-gradient(#4b2378, #2e1552); border: 3px solid var(--ink); border-radius: 12px; cursor: pointer; font: 500 clamp(11px, 2.2cqh, 14px)/1.3 "IBM Plex Sans Variable", system-ui, sans-serif; }
+.sr-pick > * { margin-inline: 10px; } .sr-pick img { grid-column: 1 / -1; width: 100%; height: 19cqh; margin: 0 0 5px; object-fit: cover; object-position: 50% 45%; } .sr-pick .sr-route { position: absolute; top: 6px; right: 6px; margin: 0; width: 46%; height: auto; background: rgba(26, 15, 43, .74); border-radius: 8px; }
+.sr-pick b { grid-column: 1 / -1; font: 400 clamp(14px, 3.1cqh, 22px)/1.25 "Yatra One", sans-serif; color: var(--hot); } .sr-facts { display: flex; gap: 10px; align-items: center; } .sr-pick small { opacity: .85; }
+.sr-pick:hover { filter: brightness(1.1); } .sr-pick[aria-pressed="true"] { outline: 4px solid var(--hot); outline-offset: -1px; } .sr-pick:focus-visible { box-shadow: 0 0 0 5px #7fe3ff; }
+.sr-chillies { display: inline-flex; } .sr-chillies svg { width: 1em; height: 1.2em; } .sr-chillies path { fill: rgba(255, 244, 226, .2); } .sr-chillies .on path { fill: #ff3b3b; } .sr-chillies .stalk { fill: none !important; stroke: rgba(255, 244, 226, .3); stroke-width: 2.4; } .sr-chillies .on .stalk { stroke: #5fd06a; }
+.sr-about { margin: 0; font-size: clamp(13px, 2.7cqh, 17px); text-align: center; } .sr-maps .sr-actions { align-items: center; gap: 14px; }
+.sr-wind { top: 24%; padding: 3px 14px; border-radius: 999px; background: rgba(26, 15, 43, .6); font-size: clamp(14px, 3.2cqh, 22px); } .sr-wind.left { left: 16px; } .sr-wind.right { right: 16px; }
+
 @container (max-width: 1100px) { .sr-menu .sr-keys { grid-template-columns: repeat(4, auto); } }
 @container (max-width: 700px) { .sr-menu .sr-keys { grid-template-columns: repeat(3, auto); } }
-@container (max-width: 560px) { .sr-row { grid-template-columns: 1fr; } .sr-row .sr-switches { justify-content: flex-start; } }
+@container (max-width: 560px) { .sr-picks { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sr-row { grid-template-columns: 1fr; } .sr-row .sr-switches { justify-content: flex-start; } }
 @container (max-height: 330px) { .sadak .sr-keys, .sr-site, .sr-place p small, .sr-foe, .sr-foot-help small, .sr-mirror, .sr-top, .sr-sign small, .sr-menu .sr-purse { display: none; } .sr-foot { padding-bottom: 8px; } .sr-card { padding: 10px 18px 14px; } .sr-card h2 { margin-bottom: 6px; } .sr-actions { gap: 6px; flex-wrap: nowrap; } .sr-btn { padding: .45em .7em .4em; white-space: nowrap; } }
 @media (prefers-reduced-motion: reduce) { .sadak * { animation: none !important; transition: none !important; } }

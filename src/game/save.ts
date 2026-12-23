@@ -6,14 +6,14 @@ import { COUNTDOWN, TICKS, type MapDef, type RaceState } from "./sim/types";
 /** Which sounds are on. */
 export type Sound = { voice: boolean; effects: boolean; music: boolean };
 /** Money in rupees; best times in seconds by map id. */
-export type Save = { version: 1; money: number; best: Record<string, number>; sound: Sound; level: Difficulty; language: Language };
+export type Save = { version: 1; money: number; best: Record<string, number>; sound: Sound; level: Difficulty; language: Language; /** The map last chosen. */ map: string };
 
 const KEY = "sadak-raja:save";
 export const PRIZES = [5000, 3000, 1500];
 export const FINE = 1000;
 /** Until the player chooses, follow the browser. */
 const native = (): Language => (typeof navigator !== "undefined" && /^ne\b/i.test(navigator.language ?? "") ? "ne" : "en");
-const blank = (): Save => ({ version: 1, money: 0, best: {}, sound: { voice: true, effects: true, music: true }, level: "normal", language: native() });
+const blank = (): Save => ({ version: 1, money: 0, best: {}, sound: { voice: true, effects: true, music: true }, level: "normal", language: native(), map: "pokhara" });
 /** Easy and hard races keep their own best times. */
 export const bestKey = (map: MapDef, level: Difficulty) => (level === "normal" ? map.course : `${map.course}:${level}`);
 /** Saves from before sounds were split hold a single mute switch. */
@@ -42,7 +42,7 @@ export function loadSave(storage?: Storage): { save: Save; persistent: boolean }
     const v = read(storage);
     if (newer(v)) return { save: blank(), persistent: false };
     const best = v?.best && typeof v.best === "object" ? Object.entries(v.best).filter(([, t]) => amount(t)) : [];
-    return { save: { version: 1, money: amount(v?.money) ? v.money : 0, best: Object.fromEntries(best), sound: readSound(v), level: LEVELS.find((l) => l === v?.level) ?? "normal", language: LANGUAGES.find((l) => l === v?.language) ?? native() }, persistent: true };
+    return { save: { version: 1, money: amount(v?.money) ? v.money : 0, best: Object.fromEntries(best), sound: readSound(v), level: LEVELS.find((l) => l === v?.level) ?? "normal", language: LANGUAGES.find((l) => l === v?.language) ?? native(), map: typeof v?.map === "string" ? v.map : "pokhara" }, persistent: true };
   } catch { return { save: blank(), persistent: false }; }
 }
 

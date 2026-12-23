@@ -4,7 +4,7 @@ import { BIKES } from "../data/bikes";
 import type { AttackKind, Input, MapDef, RaceState, SimEvent } from "./types";
 
 const map: MapDef = {
-  id: "t", course: "t", name: "t", nepali: "t", length: 20000,
+  id: "t", course: "t", name: "t", nepali: "t", theme: "pokhara", rough: 1, about: { ne: "t", en: "t" }, length: 20000,
   segments: Array.from({ length: 4200 }, () => ({ curve: 0, y: 0, surface: "tar" as const, props: [] })),
 };
 const gas: Input = { ...IDLE, throttle: true };

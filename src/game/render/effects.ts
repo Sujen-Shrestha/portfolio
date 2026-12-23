@@ -49,8 +49,9 @@ export function createEffects(reducedMotion: boolean) {
           if (mine) { shout(pick("crash"), p.x, p.y - 0.22, "#ff7a3d"); shake = Math.max(shake, e.rider === "player" ? 1.4 : 0.5); if (e.rider === "player") { flash = 0.35; flashColor = "255,120,60"; } }
         }
         if (e.type === "splash" && p) {
-          burst(p.x, p.y, 26, ["#bfe4ff", "#5f8fe0", "#ffffff"], 0.8);
-          if (e.rider === "player") { shake = Math.max(shake, 1); shout(pick("splash"), p.x, p.y - 0.15, "#8fd6ff"); }
+          const cliff = state.map.edge === "cliff";
+          burst(p.x, p.y, 26, cliff ? ["#d9b48a", "#a87a58", "#f3e2c4"] : ["#bfe4ff", "#5f8fe0", "#ffffff"], 0.8);
+          if (e.rider === "player") { shake = Math.max(shake, 1); shout(pick(cliff ? "fall" : "splash"), p.x, p.y - 0.15, cliff ? "#ff7a3d" : "#8fd6ff"); }
         }
         if (e.type === "alarm") { shout(pick("alarm"), 0.5, 0.34, "#ffd23d"); police = 2.6; }
         if (e.type === "trample") { const q = at("player"); if (q) { burst(q.x, q.y, 14, ["#d9b48a", "#fff6c4", "#ff5a2a"], 0.6, true); shout(pick("trample"), q.x, q.y - 0.2, "#ff4a4a"); } shake = Math.max(shake, 1.3); flash = 0.35; flashColor = "255,60,60"; }

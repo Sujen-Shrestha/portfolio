@@ -203,7 +203,8 @@ export function createAudio() {
         if (!heard(e)) continue;
         if (e.type === "hit") { hiss(e.kind === "punch" ? 1800 : 1100, 0.12, 0.5); tone("sine", e.kind === "punch" ? 190 : 120, 45, 0.16, 0.6); if (e.kind === "weapon") tone("square", 900, 300, 0.07, 0.1); }
         if (e.type === "crash") { const v = e.rider === "player" ? 1 : 0.6; hiss(3200, 0.7, 0.7 * v); if (e.rider === "player") { screech(t, 0.35, 0.07); for (const [d, f] of [[0.18, 900], [0.38, 1250], [0.55, 700]]) tone("triangle", f, f * 0.6, 0.14, 0.2, t + d); } tone("sine", 100, 32, 0.4, 0.7 * v); tone("square", 1400, 500, 0.12, 0.08 * v, t + 0.1); }
-        if (e.type === "splash") { hiss(1400, 1.1, 0.8); tone("sine", 240, 50, 0.5, 0.4); }
+        if (e.type === "splash" && s.map.edge === "cliff") tone("sawtooth", 620, 70, 1.1, 0.25);
+        else if (e.type === "splash") { hiss(1400, 1.1, 0.8); tone("sine", 240, 50, 0.5, 0.4); }
         if (e.type === "bump") { tone("triangle", 480, 130, 0.12, 0.45); tone("square", 1700, 700, 0.05, 0.09); hiss(2200, 0.09, 0.35); }
         if (e.type === "cheer") cheer(t, e.rider === "player" ? 0.18 : 0.1);
         if (e.type === "trample") { hiss(900, 0.3, 0.8); tone("sine", 150, 38, 0.3, 0.8); tone("sine", 110, 34, 0.25, 0.6, t + 0.12); }

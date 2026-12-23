@@ -41,6 +41,7 @@ export function Hud({ d }: { d: HudData }) {
       {d.foe && !d.onFoot && <div className="sr-foe"><Bar label={d.foe.name} value={d.foe.stamina} tone="foe" /></div>}
       {d.site && !d.warn && !d.count && <div className="sr-site" key={d.site.id}>{d.site.name}</div>}
       {d.warn && <div className="sr-warn" role="status">{d.warn}</div>}
+      {d.wind !== 0 && !d.onFoot && <div className={`sr-wind ${d.wind > 0 ? "right" : "left"}`}>{d.wind < 0 && "« "}{t.wind}{d.wind > 0 && " »"}</div>}
       {d.count && <div className="sr-count" key={d.count}>{d.count}</div>}
       {d.onFoot && <OnFoot d={d} />}
       <Dash d={d} />

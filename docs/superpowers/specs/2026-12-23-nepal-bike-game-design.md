@@ -174,3 +174,10 @@ Later versions: more Nepali bikes and scooters, then multiplayer, which needs a 
 ## Left to the builder
 
 Exact speeds, damage, prices, rival names, sprite sizes and interface layout, within the goals above.
+
+## Update: the map screen and the other five maps (asked for by Sujen after playing Pokhara)
+
+- After Play, a screen offers all six maps. Each card shows its picture, distance, difficulty out of five and the actual shape of the route. All maps are open from the start; the last choice is remembered. **[call]**
+- Maps stay data (`src/game/data/`). New fields cover what makes each play differently: road width, traffic, patrols, wind, what lies past the left edge, and a render theme (`src/game/render/themes.ts`).
+- Each map's own scenery is a separate sprite sheet (`assets/sets/`), downloaded only when that map is chosen.
+- Loading pictures for the five new maps are stills from the game until paintings arrive; prompts are in `tools/sprites/PAINTINGS.md`.

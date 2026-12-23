@@ -3,6 +3,7 @@ import "@fontsource/yatra-one/latin.css";
 import * as THREE from "three";
 import { Kit, signs } from "./kit";
 import { LOOK_NAMES, riderPoses } from "./riders";
+import { SETS } from "./places";
 import { COW, pedestrian, PROPS, VEHICLES } from "./things";
 
 type Shot = { name: string; ppm: number; line?: number; view?: [number, number, number]; build: (k: Kit) => void };
@@ -14,6 +15,10 @@ for (const [name, v] of Object.entries(VEHICLES)) for (const front of [false, tr
 shots.push({ name: "cow", ppm: 76, line: 0.026, build: COW });
 for (const n of [0, 1, 2]) for (const j of [false, true]) shots.push({ name: `pedestrian-${n}${j ? "-jump" : ""}`, ppm: 64, build: (k) => pedestrian(k, n, j) });
 for (const [name, p] of Object.entries(PROPS)) shots.push({ name, ppm: p.ppm, line: p.view && p.ppm < 30 ? 0.045 : name === "gate" ? 0.05 : 0.034, view: p.view, build: p.build });
+
+// ?set=map renders that map's own scenery instead.
+const set = new URLSearchParams(location.search).get("set");
+if (set) shots.splice(0, shots.length, ...Object.entries(SETS[set]).map(([name, p]) => ({ name, ppm: p.ppm, line: p.view && p.ppm < 30 ? 0.045 : 0.034, view: p.view, build: p.build })));
 
 // ?only=text renders just the matching sprites, for quick looks.
 const only = new URLSearchParams(location.search).get("only");
@@ -63,7 +68,7 @@ async function run() {
   }
 
   // Shelf packing, tallest first.
-  const AW = 2560;
+  const AW = set ? 1600 : 2560;
   out.sort((a, b) => b.h - a.h);
   let x = 0, y = 0, row = 0;
   const at = out.map((o) => { if (x + o.w + 2 > AW) { x = 0; y += row + 2; row = 0; } const p = [x, y]; x += o.w + 2; row = Math.max(row, o.h); return p; });

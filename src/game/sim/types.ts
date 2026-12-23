@@ -70,7 +70,18 @@ export type SimEvent = {
 
 export type Segment = { curve: number; y: number; surface: "tar" | "gravel"; props: { kind: string; x: number }[]; /** Distance from the road centre to deep water on the left. */ lake?: number; /** 1 on open hillside, near 0 where a landmark needs level ground. */ rise?: number; /** The same for ground beyond a landmark, and a low hill to stand it on. */ knoll?: { x: number; h: number; /** Half-width of its level top. */ w: number; near: number } };
 export type Site = { id: string; name: string; nepali: string; z: number };
-export type MapDef = { id: string; /** Key for best times; change it when the route changes. */ course: string; name: string; nepali: string; segments: Segment[]; length: number; /** Half the width of the tarmac: about 4.5 in a city, 7 on a highway. */ half?: number; /** Famous places along the way. */ sites?: Site[]; /** Neighbourhoods up to each distance, for the names over shops and cafés. */ areas?: { to: number; names: Words[] }[]; /** Where the buses go. */ routes?: Words[] };
+export type MapDef = { id: string; /** Key for best times; change it when the route changes. */ course: string; name: string; nepali: string; segments: Segment[]; length: number; /** Half the width of the tarmac: about 4.5 in a city, 7 on a highway. */ half?: number; /** Famous places along the way. */ sites?: Site[]; /** Neighbourhoods up to each distance, for the names over shops and cafés. */ areas?: { to: number; names: Words[] }[]; /** Where the buses go. */ routes?: Words[];
+  /** Which light and land to draw: see render/themes.ts. */ theme: ThemeId;
+  /** Difficulty out of five, and what to expect. */ rough: number; about: Words;
+  /** What swallows riders who leave the road on the left; none if it is safe. And how far below the road it lies. */ edge?: Edge; drop?: number;
+  /** Height of the hillsides; 1 is Pokhara. */ hills?: number;
+  /** Strength of the crosswind, m/s sideways. */ wind?: number;
+  /** Where officers wait, if not at the usual spots. */ patrols?: number[];
+  /** Extra rival speed, m/s, for roads where it is easy to go flat out. */ pace?: number;
+  /** Sprites for the animals that wander onto it. */ animals?: string[];
+  /** What drives here, how far apart (1 is Pokhara), and how many animals. */ traffic?: { mix: VehicleKind[]; gap: number; cows: number } };
+export type ThemeId = "pokhara" | "kathmandu" | "prithvi" | "mustang" | "chitwan" | "sindhuli";
+export type Edge = "lake" | "river" | "cliff";
 
 export type RaceState = {
   tick: number;

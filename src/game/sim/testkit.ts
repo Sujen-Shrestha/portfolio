@@ -7,7 +7,7 @@ import { drive } from "./rivals";
 import type { Input, MapDef, RaceState } from "./types";
 
 export const flatMap = (n = 4200): MapDef => ({
-  id: "t", course: "t", name: "t", nepali: "t", length: n * 5 - 1000,
+  id: "t", course: "t", name: "t", nepali: "t", theme: "pokhara", rough: 1, about: { ne: "t", en: "t" }, length: n * 5 - 1000,
   segments: Array.from({ length: n }, () => ({ curve: 0, y: 0, surface: "tar" as const, props: [] })),
 });
 

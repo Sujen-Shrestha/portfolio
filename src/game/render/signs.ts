@@ -7,14 +7,20 @@ type Entry = { words: Words; color: string; size: number };
 const w = (ne: string, en: string): Words => ({ ne, en });
 const of = (words: Words, color: string, size = 0.72): Entry => ({ words, color, size });
 const join = (l: Words, r: Words, sep = " "): Words => ({ ne: l.ne + sep + r.ne, en: l.en + sep + r.en });
+const FIRMS = [w("मोबाइल", "Mobile"), w("मोमो", "Momo"), w("मेडिकल", "Medical"), w("टेलर्स", "Tailors"), w("किराना", "Grocery"), w("बाइक वर्कसप", "Bike Workshop"), w("ब्युटी पार्लर", "Beauty Parlour")];
 const HERE = w("पोखरा", "Pokhara");
 
 /** What each panel of a sprite says, in the order the panels were built. seed tells one bus or café from the next. */
 function entries(name: string, seed: number, z: number, map: MapDef): Entry[] {
   const routes = map.routes ?? [HERE], area = map.areas?.find((a) => z < a.to)?.names ?? [HERE];
   const to = routes[seed % routes.length], from = routes[(seed * 5 + 3) % routes.length], local = area[seed % area.length];
-  if (name.startsWith("board-")) { const s = map.sites?.find((q) => q.id === name.slice(6)); return [of(s ? w(s.nepali, s.name) : HERE, "#ffd34d", 0.42)]; }
   switch (name) {
+    case "board": { const s = map.sites?.find((q) => q.z > z); return [of(s ? w(s.nepali, s.name) : HERE, "#ffd34d", 0.42)]; } // the next famous place
+    case "block": return [of(join(local, FIRMS[seed % FIRMS.length]), "#fff", 0.66)];
+    case "buspark": return [of(w("गोंगबु बसपार्क", "Gongabu Bus Park"), "#fff", 0.7)];
+    case "fishstall": return [of(join(local, w("ताजा माछा", "Fresh Fish")), "#fff", 0.62)];
+    case "cablecar": return [of(w("मनकामना केबलकार", "Manakamana Cable Car"), "#fff", 0.66)];
+    case "parkgate": return [of(w("चितवन राष्ट्रिय निकुञ्ज", "Chitwan National Park"), "#ffe28a", 0.66)];
     case "microbus-front": return [of(to, "#fff")];
     case "micro-front": return [of(to, "#ffe27a")];
     case "micro-back": return [of(w("ग १ ज २०८३", "GA 1 JA 2083"), "#fff", 0.7), of(to, "#fff", 0.78)];

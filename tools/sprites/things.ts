@@ -202,7 +202,7 @@ export function pedestrian(k: Kit, n: number, jump: boolean) {
   if (n === 1) { g.cyl("#c98a4a", 0.26, 0.17, 0.4, [0, 1.15, -0.32]); }
 }
 
-const leaf = (k: Kit, colors: string[], n: number, r: number, spread: number, y: number, h: number) => {
+export const leaf = (k: Kit, colors: string[], n: number, r: number, spread: number, y: number, h: number) => {
   for (let i = 0; i < n; i++) { const a = i * 2.4; const d = spread * Math.sqrt((i + 0.5) / n); k.ball(colors[i % colors.length], r * (0.8 + ((i * 7) % 5) * 0.1), [Math.cos(a) * d, y + ((i * 5) % 7) / 7 * h, Math.sin(a) * d * 0.6]); }
 };
 
@@ -333,9 +333,8 @@ export const PROPS: Record<string, { ppm: number; view?: [number, number, number
   } },
 };
 
-/** Brown tourist signs announcing each famous place. */
-const BOARDS = ["lakeside", "barahi", "falls", "stupa", "museum", "temple", "sarangkot"];
-for (const id of BOARDS) PROPS[`board-${id}`] = { ppm: 46, build: (k) => {
+/** The brown tourist sign announcing each famous place. */
+PROPS.board = { ppm: 46, build: (k) => {
   for (const x of [-1.1, 1.1]) k.limb("#c4ccdf", [x, 0, 0], [x, 3, 0], 0.07);
   k.box("#1a0f2b", [3.5, 1.5, 0.08], [0, 3.1, 0], [0, 0, 0], 0.08);
   k.sign(3.36, 1.36, [0, 3.1, 0.07], "#7a3f1c", "#fff4e2");

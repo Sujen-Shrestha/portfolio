@@ -4,7 +4,7 @@ import { useText } from "./lang";
 
 /** The route seen from above, traced from the road's own bends. */
 const routes = new WeakMap<MapDef, { d: string; at: (z: number) => [number, number] }>();
-function route(map: MapDef) {
+export function route(map: MapDef) {
   let r = routes.get(map);
   if (r) return r;
   const pts: [number, number][] = [[0, 0]];

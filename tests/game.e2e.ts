@@ -9,9 +9,16 @@ async function open(page: Page) {
   await page.getByRole("button", { name: "Sadak Raja" }).first().click();
   await expect(game(page)).toHaveAttribute("data-state", "menu", { timeout: 15_000 });
 }
+/** From the menu, through the choice of map, to the start line. */
+async function go(page: Page, map?: string) {
+  await game(page).getByRole("button", { name: /^Play/ }).click();
+  await expect(game(page)).toHaveAttribute("data-state", "maps");
+  if (map) await game(page).getByRole("button", { name: new RegExp(map) }).click();
+  await game(page).locator(".sr-btn.hot").click();
+}
 async function race(page: Page) {
   await open(page);
-  await game(page).getByRole("button", { name: /^Play/ }).click();
+  await go(page);
   await expect(game(page)).toHaveAttribute("data-state", "racing", { timeout: 10_000 });
 }
 /** Hold the throttle until the bike is really moving. */
@@ -156,7 +163,7 @@ test("missing art offers Retry, and Retry works", async ({ page }) => {
 test("Play shows Pokhara's own painting for at least 1.2 s before the race", async ({ page }) => {
   await open(page);
   const t = Date.now();
-  await game(page).getByRole("button", { name: /^Play/ }).click();
+  await go(page);
   await expect(game(page)).toHaveAttribute("data-state", "place");
   await expect(game(page).getByText("Pokhara", { exact: true })).toBeVisible();
   await expect(game(page)).toHaveAttribute("data-state", "racing", { timeout: 10_000 });
@@ -221,7 +228,7 @@ test("full screen can be entered from the menu, left again, and leaving it pause
   await open(page);
   await game(page).getByRole("button", { name: "Full screen", exact: true }).click();
   await expect.poll(() => page.evaluate(() => document.fullscreenElement?.className)).toBe("sadak");
-  await game(page).getByRole("button", { name: /^Play/ }).click();
+  await go(page);
   await expect(game(page)).toHaveAttribute("data-state", "racing", { timeout: 10_000 });
   await game(page).getByRole("button", { name: "Exit full screen" }).click();
   await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();
@@ -318,7 +325,7 @@ test("a win is banked at the line, even if you leave straight away", async ({ pa
 
 test("accelerating before the race starts carries into it", async ({ page }) => {
   await open(page);
-  await game(page).getByRole("button", { name: /^Play/ }).click();
+  await go(page);
   await expect(game(page)).toHaveAttribute("data-state", "place");
   await page.keyboard.down("ArrowUp");
   await expect(game(page)).toHaveAttribute("data-state", "racing", { timeout: 10_000 });
@@ -489,6 +496,8 @@ test("in Nepali no English is left on any screen, and it is remembered", async (
   await open(page);
   await game(page).getByRole("button", { name: /^सुरु/ }).click();
   expect(await latin()).toEqual([]);
+  await game(page).locator(".sr-btn.hot").click();
+  expect(await latin()).toEqual([]);
   await expect(game(page)).toHaveAttribute("data-state", "racing", { timeout: 10_000 });
   await page.keyboard.down("w");
   await page.waitForTimeout(4500);
@@ -539,4 +548,38 @@ test("the winner's painting shows, with the card clear of the racer's face", asy
   const all = (await game(page).boundingBox())!, card = (await game(page).locator(".sr-card").boundingBox())!;
   expect((card.y - all.y) / all.height).toBeGreaterThan(0.5);
   expect(card.y + card.height).toBeLessThanOrEqual(all.y + all.height);
+});
+
+test("the map screen shows each place's route, distance and difficulty, and remembers the choice", async ({ page }) => {
+  await open(page);
+  await game(page).getByRole("button", { name: /^Play/ }).click();
+  const cards = game(page).locator(".sr-pick");
+  await expect(cards).toHaveCount(6);
+  for (const [name, km] of [["Pokhara", "7.0 km"], ["Chitwan", "8.2 km"], ["Prithvi Highway", "7.8 km"], ["Kathmandu", "6.2 km"], ["Mustang", "7.4 km"], ["Sindhuli", "6.6 km"]]) {
+    const card = game(page).getByRole("button", { name: new RegExp(name) });
+    await expect(card).toContainText(km);
+    await expect(card.locator("svg.sr-route path").first()).toHaveAttribute("d", /^M/);
+    await expect(card.getByRole("img", { name: /Difficulty \d of 5/ })).toBeVisible();
+  }
+  await page.keyboard.press("ArrowRight");
+  await expect(game(page).getByRole("button", { name: /Chitwan/ })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(game(page)).toHaveAttribute("data-state", "menu");
+  await open(page);
+  await game(page).getByRole("button", { name: /^Play/ }).click();
+  await expect(game(page).getByRole("button", { name: /Chitwan/ })).toHaveAttribute("aria-pressed", "true");
+});
+
+for (const map of ["Chitwan", "Prithvi", "Kathmandu", "Mustang", "Sindhuli"]) test(`${map} loads its own scenery and can be ridden`, async ({ page }) => {
+  const errors: string[] = [], got: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("response", (r) => { const m = /\/sets\/(\w+)\.webp/.exec(r.url()); if (m && r.headers()["content-type"]?.startsWith("image")) got.push(m[1]); });
+  await open(page);
+  expect(got).toEqual([]);
+  await go(page, map);
+  await expect(game(page)).toHaveAttribute("data-state", "racing", { timeout: 12_000 });
+  expect(got).toEqual([map.toLowerCase()]);
+  await page.keyboard.down("w");
+  await expect.poll(() => speed(page), { timeout: 10_000 }).toBeGreaterThan(30);
+  expect(errors).toEqual([]);
 });
