@@ -25,13 +25,13 @@ type Props = {
   toggleTheme: () => void;
 };
 
-const SUGGESTED = ["about", "projects", "guides", "vscode", "contact"];
+const SUGGESTED = ["about", "projects", "guides", "vscode", "sadak", "contact"];
 const external = (url: string) => window.open(url, "_blank", "noopener");
 
 function buildIndex({ open, toggleTheme }: Omit<Props, "onClose">): Item[] {
   const apps: Item[] = (Object.keys(APPS) as AppId[]).map((id) => ({
     key: id, group: "Apps", title: APPS[id].title, icon: APPS[id].icon,
-    keywords: id === "vscode" ? "editor code terminal developer ide" : id === "contact" ? "email hire phone" : "",
+    keywords: id === "vscode" ? "editor code terminal developer ide" : id === "contact" ? "email hire phone" : id === "sadak" ? "bike game race nepal play motorcycle fight" : "",
     run: () => open(id),
   }));
   return [

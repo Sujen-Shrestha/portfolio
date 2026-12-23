@@ -5,6 +5,16 @@ const INK = "var(--ink)";
 const s = { stroke: INK, strokeWidth: 2.2, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
 
 const ART: Record<string, ReactNode> = {
+  sadak: (
+    <>
+      <rect x="4" y="4" width="40" height="40" rx="8" fill="#6B2FA0" {...s} />
+      <path d="M5 30 16 17l6 7 5-9 16 15Z" fill="#FF8A4C" {...s} />
+      <path d="M12 43c2-7 6-12 12-13 6 1 10 6 12 13Z" fill="#3A3450" {...s} />
+      <circle cx="24" cy="20" r="8" fill="#E02435" {...s} />
+      <path d="M17 21h14" stroke="#fff" strokeWidth="3" />
+      <path d="M14 33h20M24 30v11" fill="none" {...s} />
+    </>
+  ),
   about: (
     <>
       <rect x="7" y="9" width="34" height="32" rx="4" fill="#F7B32B" {...s} />

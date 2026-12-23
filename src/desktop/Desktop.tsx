@@ -244,7 +244,7 @@ export default function Desktop() {
             onClose={() => close(w.id)}
             onDragging={setDragging}
           >
-            {APPS[w.id].render({ open, arg: args[w.id], theme })}
+            {APPS[w.id].render({ open, arg: args[w.id], theme, active: focused === w.id && !w.min })}
           </Window>
         ))}
       </main>

@@ -3,15 +3,18 @@ import { education, experience, profile, projects, skills } from "../data/profil
 import { guides, guideUrl, type Guide } from "../data/guides";
 import { AppIcon, type AppIconName } from "./AppIcon";
 import { findEgg, playOnce, toast } from "./eggs";
+import Sadak from "./Sadak";
 import { track } from "../analytics";
 
-export type AppId = "about" | "experience" | "projects" | "guides" | "skills" | "resume" | "contact" | "vscode" | "trash";
+export type AppId = "about" | "experience" | "projects" | "guides" | "skills" | "resume" | "contact" | "vscode" | "sadak" | "trash";
 
 export type AppCtx = {
   open: (id: AppId, arg?: string) => void;
   /** Optional argument from the last open() call, e.g. a guide slug. */
   arg?: string;
   theme: "light" | "dark";
+  /** This window is focused and not minimised. */
+  active: boolean;
 };
 
 export type AppDef = {
@@ -291,6 +294,7 @@ export const APPS: Record<AppId, AppDef> = {
       />
     ),
   },
+  sadak: { id: "sadak", title: "Sadak Raja", icon: "sadak", size: [1024, 720], bleed: true, render: ({ active }) => <Sadak active={active} /> },
   trash: { id: "trash", title: "Trash", icon: "trash", size: [560, 340], bleed: true, render: () => <Trash /> },
 };
 
@@ -298,6 +302,7 @@ export const APPS: Record<AppId, AppDef> = {
 export const LEFT_ICONS: AppId[] = ["about", "experience", "projects", "guides", "skills", "resume", "contact"];
 export const RIGHT_ICONS: (AppId | LinkDef)[] = [
   "vscode",
+  "sadak",
   { label: "GitHub", icon: "github", href: profile.github },
   { label: "LinkedIn", icon: "linkedin", href: profile.linkedin },
 ];
