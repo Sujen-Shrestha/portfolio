@@ -114,7 +114,7 @@ test("running out of stamina knocks a rider down and restores 60", () => {
   s.riders[1].stamina = 10;
   tick(s, hit("punch"));
   expect(events(s, 10, "crash")[0].e).toMatchObject({ rider: "rival-0", other: "player" });
-  for (let i = 0; i < 150; i++) tick(s, IDLE);
+  for (let i = 0; i < 400 && s.riders[1].mode !== "riding"; i++) tick(s, IDLE);
   expect(s.riders[1].mode).toBe("riding");
   expect(s.riders[1].stamina).toBe(60);
 });

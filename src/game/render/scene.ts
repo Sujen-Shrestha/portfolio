@@ -1,12 +1,13 @@
 import { barriers } from "../sim/police";
 import { sample } from "../sim/track";
-import { DT, SEG, type RaceState } from "../sim/types";
+import { TUMBLE } from "../sim/riding";
+import { DT, halfOf, SEG, type RaceState } from "../sim/types";
 import { createBackdrop } from "./backdrop";
 import { createEffects } from "./effects";
 import { project, type Camera } from "./project";
 import { DRAW, drawStrip, layRoad, type Slice } from "./road";
 import { groundAt, waterLevel } from "./terrain";
-import { drawSprite, riderFlip, riderFrame, swingOf, vehicleFrame } from "./sprites";
+import { bikeFrame, drawSprite, riderFlip, riderFrame, swingOf, vehicleFrame } from "./sprites";
 
 const BEHIND = 4.7; // metres from camera to player
 const NO_MIRROR = new Set(["shop", "sign", "checkpost"]);
@@ -75,7 +76,12 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
     placeAll(1);
     placeAll(0);
 
-    if (p.mode === "riding" && Math.abs(p.x) > 5 && p.speed > 5 && state.tick % 4 === 0) { const s = seen.get("player"); if (s) fx.dust(s.x, s.y); }
+    if (p.mode === "riding" && Math.abs(p.x) > halfOf(state.map) && p.speed > 5 && state.tick % 4 === 0) { const s = seen.get("player"); if (s) fx.dust(s.x, s.y); }
+    if (state.tick % 5 === 0) for (const r of state.riders) {
+      // A battered bike smokes; a sliding one throws sparks.
+      if (r.fallen && !r.starting) { const s = seen.get(r.id + ":bike"); if (s) { if (r.fallen.speed > 5 && r.fallen.y < 0.2) fx.sparks(s.x, s.y); else if (r.frame <= 40) fx.smoke(s.x, s.y - 0.03, r.frame); } }
+      else if (r.frame <= 40 && (r.mode === "riding" || r.starting)) { const s = seen.get(r.id); if (s) fx.smoke(s.x, s.y - 0.05, r.frame); }
+    }
     c.restore();
     if (vignette) { c.fillStyle = vignette; c.fillRect(0, 0, W, H); }
     fx.draw(c, W, H, dt, rush, now);
@@ -93,15 +99,16 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
       for (const pr of state.map.segments[i]?.props ?? []) add(null, { z: i * SEG + 1, x: pr.x, y: 0, name: pr.kind, flip: pr.x < 0 && !NO_MIRROR.has(pr.kind), shadow: 1.2 });
     }
     add(null, { z: state.map.length, x: 0, y: 0, name: "gate", flip: false, shadow: 0 });
-    for (const v of state.vehicles) add(null, { z: ahead(v.z, v.speed) - v.l / 2, x: v.x, y: 0, name: vehicleFrame(v, state.tick), flip: false, shadow: v.w * 0.62 });
+    for (const v of state.vehicles) add(null, { z: ahead(v.z, v.speed) - v.l / 2, x: v.x, y: 0, name: vehicleFrame(v, state.tick, halfOf(state.map)), flip: false, shadow: v.w * 0.62 });
     for (const r of state.riders) {
+      if (r.fallen && !r.starting) add(r.id + ":bike", { z: ahead(r.fallen.z, r.fallen.speed), x: r.fallen.x, y: r.fallen.y, name: bikeFrame(r), flip: false, shadow: 0.9 });
       if (r.mode === "wrecked" && r.x < -(state.map.segments[Math.floor(r.z / SEG)]?.lake ?? 99)) continue; // under water
       // Blink while protected after remounting.
       if (r.safeTicks > 0 && Math.floor(state.tick / 5) % 2 && !opts.reducedMotion) continue;
-      add(r.id, { z: ahead(r.z, r.speed), x: r.x, y: r.y, name: riderFrame(r, state.tick), flip: riderFlip(r), shadow: 0.5, swing: swingOf(r) });
+      add(r.id, { z: ahead(r.z, r.speed), x: r.x, y: r.y, name: riderFrame(r, state.tick), flip: r.mode === "crashed" && r.modeTicks >= TUMBLE ? false : riderFlip(r), shadow: 0.5, swing: swingOf(r) });
     }
     const b = state.roadblock;
-    if (b) for (const x of barriers(b.gapX).xs) add(null, { z: b.z, x, y: 0, name: "barrier", flip: false, shadow: 0.7 });
+    if (b) for (const x of barriers(b.gapX, halfOf(state.map)).xs) add(null, { z: b.z, x, y: 0, name: "barrier", flip: false, shadow: 0.7 });
     return out;
   }
 

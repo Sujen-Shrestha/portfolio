@@ -1,5 +1,5 @@
 import { sample } from "../sim/track";
-import { ROAD_HALF, SEG, type MapDef } from "../sim/types";
+import { halfOf, SEG, type MapDef } from "../sim/types";
 import { project, type Camera } from "./project";
 import { section, waterLevel, type Point } from "./terrain";
 
@@ -86,12 +86,17 @@ export function drawStrip(c: CanvasRenderingContext2D, map: MapDef, road: Slice[
   }
 
   const flat = (xa: number, xb: number, color: string) => face([xa, near.y], [xb, near.y], [xa, far.y], [xb, far.y], color, far);
-  flat(-6.7, 6.7, C.verge[band][fog]);
-  flat(-ROAD_HALF - 1.2, ROAD_HALF + 1.2, C.dirt[band][fog]);
-  flat(-ROAD_HALF, ROAD_HALF, C.tar[band][fog]);
+  const R = halfOf(map);
+  flat(-R - 1.7, R + 1.7, C.verge[band][fog]);
+  flat(-R - 1.2, R + 1.2, C.dirt[band][fog]);
+  flat(-R, R, C.tar[band][fog]);
   if (n < 110) {
-    flat(-ROAD_HALF + 0.15, -ROAD_HALF + 0.32, C.edge[fog]);
-    flat(ROAD_HALF - 0.32, ROAD_HALF - 0.15, C.edge[fog]);
-    if (near.i % 4 < 2) flat(-0.09, 0.09, C.dash[fog]);
+    flat(-R + 0.15, -R + 0.32, C.edge[fog]);
+    flat(R - 0.32, R - 0.15, C.edge[fog]);
+    if (R >= 6) { // highway: solid double centre line, broken white lane lines
+      flat(-0.22, -0.08, C.dash[fog]);
+      flat(0.08, 0.22, C.dash[fog]);
+      if (near.i % 3 === 0) for (const x of [-R / 2, R / 2]) flat(x - 0.07, x + 0.07, C.edge[fog]);
+    } else if (near.i % 4 < 2) flat(-0.09, 0.09, C.dash[fog]);
   }
 }

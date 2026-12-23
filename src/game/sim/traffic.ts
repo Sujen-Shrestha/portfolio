@@ -1,6 +1,6 @@
 import { crash } from "./riding";
 import { next } from "./rng";
-import { DT, type RaceState, type Vehicle, type VehicleKind } from "./types";
+import { DT, halfOf, type RaceState, type Vehicle, type VehicleKind } from "./types";
 
 const SIZE: Record<VehicleKind, { w: number; l: number }> = {
   microbus: { w: 2, l: 4.8 }, truck: { w: 2.4, l: 7 }, tempo: { w: 1.5, l: 3 }, taxi: { w: 1.7, l: 3.8 },
@@ -8,19 +8,21 @@ const SIZE: Record<VehicleKind, { w: number; l: number }> = {
 };
 const MIX: VehicleKind[] = ["microbus", "taxi", "truck", "tempo", "taxi", "microbus", "tractor", "truck"];
 const CLEAR = 85; // metres around the player where nothing may appear
-const LANE = 2.7;
 
 /** Fill the whole route at the start; vehicles then circulate, so none pop into view. */
 export function placeTraffic(state: RaceState) {
   const end = state.map.length + 300;
   let id = 1;
   const add = (kind: VehicleKind, z: number, x: number, speed: number) => state.vehicles.push({ id: id++, kind, z, x, speed, ...SIZE[kind] });
+  const half = halfOf(state.map);
+  // Two lanes each way on a highway, one on a city street.
+  const lane = () => (half >= 6 ? half * (next(state) < 0.5 ? 0.25 : 0.72) : half * 0.54);
   const pick = () => MIX[Math.floor(next(state) * MIX.length)];
   // Traffic keeps left, so the right-hand lane is oncoming.
-  for (let z = 190; z < end; z += 130 + next(state) * 120) add(pick(), z, -LANE, 13);
-  for (let z = 260; z < end; z += 150 + next(state) * 140) add(pick(), z, LANE, -13);
-  for (let z = 700; z < end; z += 500 + next(state) * 500) add("cow", z, next(state) < 0.5 ? 0 : 4.6, 0);
-  for (let z = 150; z < end; z += 90 + next(state) * 160) add("pedestrian", z, (next(state) < 0.5 ? -1 : 1) * (5 + next(state)), 0);
+  for (let z = 190; z < end; z += 130 + next(state) * 120) add(pick(), z, -lane(), 13);
+  for (let z = 260; z < end; z += 150 + next(state) * 140) add(pick(), z, lane(), -13);
+  for (let z = 700; z < end; z += 500 + next(state) * 500) add("cow", z, next(state) < 0.5 ? 0 : half - 0.4, 0);
+  for (let z = 150; z < end; z += 90 + next(state) * 160) add("pedestrian", z, (next(state) < 0.5 ? -1 : 1) * (half + next(state)), 0);
 }
 
 export function stepTraffic(state: RaceState) {
@@ -28,10 +30,19 @@ export function stepTraffic(state: RaceState) {
   const pz = state.riders[0].z;
   for (const v of state.vehicles) {
     if (v.kind === "pedestrian") { dodge(state, v); continue; }
+    if (inTheWay(state, v)) continue;
     v.z += v.speed * DT;
     if (v.speed > 0 && v.z > end && Math.abs(pz) > CLEAR) v.z = 0;
     else if (v.speed < 0 && v.z < 0 && Math.abs(end - pz) > CLEAR) v.z = end;
   }
+}
+
+/** Drivers stop for a fallen rider or bike just ahead. */
+function inTheWay(state: RaceState, v: Vehicle) {
+  if (!v.speed) return false;
+  const dir = Math.sign(v.speed);
+  const near = (o: { z: number; x: number }) => { const gap = (o.z - v.z) * dir - v.l / 2; return gap > 0.5 && gap < 7 && Math.abs(o.x - v.x) < v.w / 2 + 0.8; };
+  return state.riders.some((r) => r.mode === "crashed" && (near(r) || (r.fallen !== null && near(r.fallen))));
 }
 
 /** Pedestrians leap outward, away from any rider bearing down on them. */

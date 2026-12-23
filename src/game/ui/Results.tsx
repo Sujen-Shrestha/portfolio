@@ -39,7 +39,7 @@ export function Results({ r, save, persistent, onAgain, onMenu }: { r: Result; s
           {r.outcome === "finished" && <ol className="sr-top">{r.top.map((t, i) => <li key={t.look} className={t.look === "player" ? "me" : ""}><Portrait look={t.look} /><b>{i + 1}</b> {t.name}</li>)}</ol>}
           <p>
             {r.seconds !== null && <>Time {clock(r.seconds)}{r.record && <strong> · New best!</strong>}<br /></>}
-            {r.outcome === "busted" ? fineText(r.change) : won ? <>Prize: {rupees(r.change)}</> : r.outcome === "finished" ? "Finish in the top 3 to win prize money." : r.outcome === "drowned" ? "The lake keeps the bike. Stay off the left bank." : "Five crashes finish a bike. Brake earlier for bends."}
+            {r.outcome === "busted" ? fineText(r.change) : won ? <>Prize: {rupees(r.change)}</> : r.outcome === "finished" ? "Finish in the top 3 to win prize money." : r.outcome === "drowned" ? "The lake keeps the bike. Stay off the left bank." : "It wouldn't start again. Five hard crashes finish a bike."}
             <br /><span className="sr-purse">Purse {rupees(save.money)}</span>
           </p>
           {!persistent && <p className="sr-note">Progress won't be saved in this browser</p>}

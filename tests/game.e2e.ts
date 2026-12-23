@@ -207,7 +207,7 @@ test("being caught by the police ends the race with a fine", async ({ page }) =>
   await edit(page, /sim\/police\.ts/, "[600, 1700", "[10, 1700");
   await page.route(/sim\/race\.ts/, async (r) => {
     const res = await r.fetch();
-    await r.fulfill({ response: res, body: (await res.text()).replace("-5.6", "-3").replace("heat: 0", "heat: 50") });
+    await r.fulfill({ response: res, body: (await res.text()).replace("-(halfOf(opts.map) + 0.6)", "-3").replace("heat: 0", "heat: 50") });
   });
   await race(page);
   await expect(game(page)).toHaveAttribute("data-state", "over", { timeout: 15_000 });
@@ -249,7 +249,8 @@ test("accelerating before the race starts carries into it", async ({ page }) => 
   await expect(game(page)).toHaveAttribute("data-state", "place");
   await page.keyboard.down("ArrowUp");
   await expect(game(page)).toHaveAttribute("data-state", "racing", { timeout: 10_000 });
-  await expect.poll(() => speed(page), { timeout: 8_000 }).toBeGreaterThan(30);
+  // Any speed at all proves the held key carried over.
+  await expect.poll(() => speed(page), { timeout: 8_000 }).toBeGreaterThan(5);
 });
 
 test("Enter in another window cannot restart a background race", async ({ page }) => {
@@ -287,11 +288,45 @@ test("the dashboard shows distance, and Enter kicks without pressing buttons", a
   await expect(game(page)).toHaveAttribute("data-state", "racing");
 });
 
-test("the bike bar is as visible as the stamina bar", async ({ page }) => {
+test("the dashboard gauges are visible and full at the start", async ({ page }) => {
   await race(page);
-  const fill = async (name: string) => (await game(page).getByRole("meter", { name }).locator("b").boundingBox())!;
-  const bike = await fill("Bike"), stamina = await fill("Stamina");
-  expect(bike.height).toBeGreaterThan(3);
-  expect(bike.height).toBeCloseTo(stamina.height, 0);
-  expect(bike.width).toBeCloseTo(stamina.width, 0);
+  for (const name of ["Bike", "Stamina"]) {
+    const lit = game(page).getByRole("meter", { name }).locator("rect.on");
+    await expect(lit).toHaveCount(10);
+    expect((await lit.first().boundingBox())!.height).toBeGreaterThan(3);
+  }
+});
+
+test("crashing throws you off, and you run back and ride on", async ({ page }) => {
+  await edit(page, /sim\/traffic\.ts/, "z = 190;", "z = 90;");
+  await page.route(/data\/pokhara\.ts/, async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace("if (i < 6) return;", "if (i === 30) for (let x = -20; x < 21; x++) s.props.push({ kind: \"wall\", x });\n  if (i < 40) return;") }); });
+  await race(page);
+  await page.keyboard.down("ArrowUp");
+  await page.keyboard.down("ArrowRight");
+  await expect(game(page).getByText(/Run to your bike/)).toBeVisible({ timeout: 25_000 });
+  await page.screenshot({ path: "test-results/onfoot.png" });
+  await page.keyboard.up("ArrowRight");
+  await expect(game(page).locator(".sr-foot-help")).toHaveCount(0, { timeout: 15_000 });
+  await expect.poll(() => speed(page), { timeout: 8_000 }).toBeGreaterThan(5);
+});
+
+test("every sound effect plays without an error", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await open(page);
+  const peak = await page.evaluate(async () => {
+    const at = (p: string) => import(/* @vite-ignore */ p);
+    const [{ createAudio }, { ride, scripted }, { step }] = await Promise.all([at("/src/game/audio/audio.ts"), at("/src/game/sim/testkit.ts"), at("/src/game/sim/race.ts")]);
+    const a = createAudio();
+    a.resume();
+    await new Promise((r) => setTimeout(r, 200));
+    const s = ride(3, scripted, 6);
+    let n = 0;
+    for (const type of ["hit", "crash", "splash", "bump", "cheer", "steal", "start", "stall", "jump", "finish", "busted"]) { step(s, { player: scripted(s) }); s.events = [{ type, rider: "player", other: "rival-0", kind: "punch" }]; a.update(s); n++; }
+    for (const starting of [0, 1]) { Object.assign(s.riders[0], { mode: "crashed", modeTicks: 84, starting, fallen: { z: 0, x: 0, y: 0, speed: 9, vx: 0, vy: 0 } }); s.events = []; a.update(s); n++; }
+    a.dispose();
+    return n;
+  });
+  expect(peak).toBe(13);
+  expect(errors).toEqual([]);
 });

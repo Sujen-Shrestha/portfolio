@@ -3,7 +3,7 @@ import { REACH_X, REACH_Z } from "./combat";
 import { crash } from "./riding";
 import { next } from "./rng";
 import { drive } from "./rivals";
-import { DT, TICKS, type Input, type RaceState, type Rider } from "./types";
+import { DT, halfOf, TICKS, type Input, type RaceState, type Rider } from "./types";
 
 export const POLICE_BIKE = { ...BIKES.classic, id: "police", name: "Traffic Police", topSpeed: 44, accel: 12, grip: 1.05 };
 export const PATROLS = [600, 1700, 2900, 4000];
@@ -13,9 +13,9 @@ const REACTION = 45;
 const GAP = 1.4; // half-width of the hole in a roadblock
 const BARRIER = 1.6; // width of one barrier
 /** Barrier centres, laid outward from the gap so what looks open is open. */
-export function barriers(gapX: number) {
+export function barriers(gapX: number, half = 5) {
   const xs: number[] = [];
-  for (const side of [-1, 1]) for (let d = GAP + BARRIER / 2; ; d += BARRIER) { xs.push(gapX + side * d); if ((gapX + side * d) * side + BARRIER / 2 >= 7) break; }
+  for (const side of [-1, 1]) for (let d = GAP + BARRIER / 2; ; d += BARRIER) { xs.push(gapX + side * d); if ((gapX + side * d) * side + BARRIER / 2 >= half + 2) break; }
   return { xs, width: BARRIER };
 }
 /** How hard officers push: closing speed by heat level, and chance of a baton swing per tick in reach. */
@@ -74,14 +74,14 @@ function block(state: RaceState, p: Rider, level: number) {
   if (!b) {
     if (level < 3 || p.z + 350 > state.map.length) return;
     const gaps = [-3.2, -2.1, -1, 1, 2.1, 3.2];
-    state.roadblock = { z: p.z + 300, gapX: gaps[Math.floor(next(state) * gaps.length)] };
+    state.roadblock = { z: p.z + 300, gapX: (gaps[Math.floor(next(state) * gaps.length)] * halfOf(state.map)) / 5 };
     state.events.push({ type: "roadblock", rider: p.id });
     return;
   }
   for (const r of state.riders) {
     if (r.kind === "police" || r.mode !== "riding" || r.y > 1.6) continue;
     const crossing = r.z >= b.z && r.z - r.speed * DT < b.z;
-    if (crossing && Math.abs(r.x) < 7 && Math.abs(r.x - b.gapX) > GAP) crash(state, r, "roadblock");
+    if (crossing && Math.abs(r.x) < halfOf(state.map) + 2 && Math.abs(r.x - b.gapX) > GAP) crash(state, r, "roadblock");
   }
   if (p.z > b.z + 40) {
     state.roadblock = null;
@@ -98,7 +98,8 @@ function arrest(state: RaceState, officers: Rider[]) {
     if (state.busts[r.id] < BUST_TICKS) continue;
     r.mode = "busted";
     r.modeTicks = 0;
-    r.speed = 0;
+    r.speed = r.starting = 0;
+    r.fallen ??= { z: r.z + 0.6, x: r.x - 1.1, y: 0, speed: 0, vx: 0, vy: 0 };
     state.events.push({ type: "busted", rider: r.id });
   }
 }
@@ -106,14 +107,14 @@ function arrest(state: RaceState, officers: Rider[]) {
 export function policeInput(state: RaceState, c: Rider): Input {
   const p = state.riders[0];
   if (!state.pursuers.includes(c.id) || (p.mode !== "riding" && p.mode !== "crashed")) {
-    return { throttle: false, brake: true, steer: Math.max(-1, Math.min(1, (-5.6 - c.x) * 0.5)), attack: null };
+    return { throttle: false, brake: true, steer: Math.max(-1, Math.min(1, (-(halfOf(state.map) + 0.6) - c.x) * 0.5)), attack: null };
   }
   const level = heatLevel(state.heat);
   const gap = p.z - c.z;
   // Officers need a moment to react, so one riding alongside sails past a fall.
   if (p.mode === "crashed" && p.modeTicks < REACTION && gap < 12) return { throttle: false, brake: false, steer: 0, attack: null };
   const side = c.id.endsWith("0") ? -1 : 1;
-  const speed = p.mode === "crashed" ? Math.max(0, Math.min(38, (gap - 1) * 1.8)) : Math.max(0, p.speed + Math.max(-12, Math.min(CHASE.closing[level], (gap + 0.5) * 0.5)));
+  const speed = p.mode === "crashed" ? Math.max(0, Math.min(38, p.speed + (gap - 1) * 1.8)) : Math.max(0, p.speed + Math.max(-12, Math.min(CHASE.closing[level], (gap + 0.5) * 0.5)));
   const input = drive(state, c, speed, p.x + side * 1.5);
   if (level >= 2 && !c.attack && p.mode === "riding" && p.safeTicks === 0 &&
     Math.abs(p.x - c.x) < REACH_X && Math.abs(gap) < REACH_Z && next(state) < CHASE.baton) {

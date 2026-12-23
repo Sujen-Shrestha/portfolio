@@ -1,11 +1,12 @@
 import type { RaceState, SimEvent } from "../sim/types";
 
-type Particle = { x: number; y: number; vx: number; vy: number; life: number; max: number; size: number; color: string; star: boolean };
+type Particle = { x: number; y: number; vx: number; vy: number; life: number; max: number; size: number; color: string; star: boolean; float?: boolean };
 type Shout = { text: string; x: number; y: number; life: number; color: string; tilt: number };
 
 const SHOUTS: Record<string, string[]> = {
   punch: ["ढ्याप!", "चटाक!", "भुस्स!"], kick: ["धड्याम!", "ढ्याङ!"], weapon: ["ठ्वाक!", "ढ्याङ!"],
   crash: ["ऐया!", "आम्मै!", "लौ मर्‍यो!"], steal: ["मेरो भयो!"], jump: ["हुर्रे!"], roadblock: ["रोक्!"], heat: ["प्रहरी आयो!"], splash: ["छप्ल्याङ्!"],
+  bump: ["ठ्याक!", "ओइ!"], cheer: ["हुर्रे!", "यस्तो पो!", "हाहाहा!", "जित्यौँ!"], start: ["भ्रुम!"], stall: ["स्टार्ट भएन!"],
 };
 const HOLD: Record<string, number> = { punch: 3, kick: 5, weapon: 5 };
 
@@ -41,6 +42,8 @@ export function createEffects(reducedMotion: boolean) {
             if (!reducedMotion) holdUntil = state.tick + HOLD[e.kind!];
           }
         }
+        if (e.type === "bump" && p) { burst(p.x, p.y - 0.06, mine ? 7 : 4, ["#fff6c4", "#ffb52e"], 0.4, true); if (mine) { shout(pick("bump"), p.x, p.y - 0.2, "#ffd23d"); shake = Math.max(shake, 0.45); } }
+        if (e.type === "cheer" && p) shout(pick("cheer"), p.x, p.y - 0.3, e.rider === "player" ? "#6dffb8" : "#ff9ad5");
         if (e.type === "crash" && p) {
           burst(p.x, p.y, 16, ["#d9b48a", "#a87a58", "#f3e2c4"], 0.55);
           if (mine) { shout(pick("crash"), p.x, p.y - 0.22, "#ff7a3d"); shake = Math.max(shake, e.rider === "player" ? 1.4 : 0.5); if (e.rider === "player") { flash = 0.35; flashColor = "255,120,60"; } }
@@ -50,12 +53,16 @@ export function createEffects(reducedMotion: boolean) {
           if (e.rider === "player") { shake = Math.max(shake, 1); shout(pick("splash"), p.x, p.y - 0.15, "#8fd6ff"); }
         }
         if (e.rider !== "player") continue;
+        if (e.type === "start") shout(pick("start"), 0.5, 0.5, "#6dffb8");
+        if (e.type === "stall") shout(pick("stall"), 0.5, 0.45, "#ff7a3d");
         if (e.type === "steal") shout(pick("steal"), 0.5, 0.42, "#6dffb8");
         if (e.type === "jump") shout(pick("jump"), 0.5, 0.45, "#7fe3ff");
         if (e.type === "heat" || e.type === "roadblock") shout(pick(e.type), 0.5, 0.3, "#7fb0ff");
       }
     },
     dust(x: number, y: number) { burst(x, y, 2, ["#d9b48a", "#b98c5e"], 0.14); seq++; },
+    sparks(x: number, y: number) { burst(x, y, 4, ["#ffe27a", "#ff9a2e"], 0.35, true); seq++; },
+    smoke(x: number, y: number, frame: number) { const g = frame <= 20 ? "#3a3246" : "#8d86a0"; parts.push({ x: x + ((seq++ % 5) - 2) / 300, y, vx: 0.02, vy: -0.22, life: 0, max: 0.8, size: 0.02, color: g, star: false, float: true }); },
     offset(time: number): [number, number] {
       if (reducedMotion || shake < 0.01) return [0, 0];
       return [Math.sin(time * 97) * shake * 0.014, Math.cos(time * 113) * shake * 0.012];
@@ -64,7 +71,7 @@ export function createEffects(reducedMotion: boolean) {
       shake *= Math.exp(-7 * dt);
       parts = parts.filter((p) => (p.life += dt) < p.max);
       for (const p of parts) {
-        p.x += (p.vx * dt * h) / w; p.y += p.vy * dt; p.vy += 0.9 * dt;
+        p.x += (p.vx * dt * h) / w; p.y += p.vy * dt; if (!p.float) p.vy += 0.9 * dt;
         const k = 1 - p.life / p.max, r = p.size * h * (p.star ? k : 1.6 - k * 0.6);
         c.globalAlpha = p.star ? 1 : k * 0.7;
         c.fillStyle = p.color;

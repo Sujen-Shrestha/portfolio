@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { createRace, IDLE, step } from "./race";
 import { barriers, heatLevel } from "./police";
+import { crash } from "./riding";
 import { flatMap } from "./testkit";
 import { BIKES } from "../data/bikes";
 import type { Input, RaceState } from "./types";
@@ -168,7 +169,7 @@ test("a waiting officer does not arrest someone who is not wanted", () => {
   Object.assign(s.riders[0], { mode: "crashed", modeTicks: 0, speed: 0 });
   Object.assign(cops(s)[0], { z: 5002, x: 1, speed: 0 });
   tick(s, 100);
-  expect(s.riders[0].mode).toBe("crashed");
+  expect(s.riders[0].mode).not.toBe("busted");
 });
 
 test("a pursuer beside a fallen player for 45 ticks busts them", () => {
@@ -220,12 +221,13 @@ const downWith = (gap: number) => {
   const s = scene();
   s.heat = 40;
   s.pursuers = ["police-0"];
-  Object.assign(s.riders[0], { mode: "crashed", modeTicks: 0, speed: 36 });
+  s.riders[0].speed = 36;
+  crash(s, s.riders[0]);
   Object.assign(cops(s)[0], { z: 5000 - gap, x: 1.2, speed: 38 });
-  tick(s, 150);
+  tick(s, 400, gas);
   return s.riders[0].mode;
 };
 test("an officer alongside overshoots a fallen rider, but one behind makes the arrest", () => {
   expect(downWith(0)).toBe("riding");
-  expect(downWith(15)).toBe("busted");
+  expect(downWith(35)).toBe("busted");
 });

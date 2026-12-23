@@ -5,6 +5,9 @@ export type Weapon = "lathi" | "chain" | "umbrella";
 export type Input = { throttle: boolean; brake: boolean; steer: number; attack: AttackKind | null };
 export type Bike = { id: string; name: string; topSpeed: number; accel: number; grip: number; toughness: number };
 
+/** A bike thrown clear of its rider. */
+export type Fallen = { z: number; x: number; y: number; speed: number; vx: number; vy: number };
+
 export type Rider = {
   id: RiderId;
   kind: "player" | "rival" | "police";
@@ -29,6 +32,14 @@ export type Rider = {
   weapon: Weapon | null;
   attack: { kind: AttackKind; side: -1 | 1; tick: number; landed: boolean } | null;
   lastHitTick: number;
+  lastHitBy: RiderId | null;
+  lastBump: number;
+  /** Where the bike is after a crash; null while riding. */
+  fallen: Fallen | null;
+  /** Ticks spent trying to start the bike; 0 when not trying. */
+  starting: number;
+  /** Ticks of celebration left. */
+  cheerTicks: number;
   grudges: Record<RiderId, number>;
   finishTick: number | null;
 };
@@ -37,14 +48,14 @@ export type VehicleKind = "microbus" | "truck" | "tempo" | "taxi" | "tractor" | 
 export type Vehicle = { id: number; kind: VehicleKind; z: number; x: number; speed: number; w: number; l: number };
 
 export type SimEvent = {
-  type: "hit" | "steal" | "crash" | "jump" | "heat" | "busted" | "roadblock" | "finish" | "splash";
+  type: "hit" | "steal" | "crash" | "jump" | "heat" | "busted" | "roadblock" | "finish" | "splash" | "bump" | "cheer" | "start" | "stall";
   rider: RiderId;
   other?: RiderId;
   kind?: AttackKind;
 };
 
 export type Segment = { curve: number; y: number; surface: "tar" | "gravel"; props: { kind: string; x: number }[]; /** Distance from the road centre to deep water on the left. */ lake?: number };
-export type MapDef = { id: string; name: string; nepali: string; segments: Segment[]; length: number };
+export type MapDef = { id: string; name: string; nepali: string; segments: Segment[]; length: number; /** Half the width of the tarmac: about 4.5 in a city, 7 on a highway. */ half?: number };
 
 export type RaceState = {
   tick: number;
@@ -71,3 +82,4 @@ export const DT = 1 / TICKS;
 export const COUNTDOWN = 180;
 export const ROAD_HALF = 5;
 export const SEG = 5;
+export const halfOf = (m: MapDef) => m.half ?? ROAD_HALF;

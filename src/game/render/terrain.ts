@@ -1,23 +1,25 @@
-import type { MapDef } from "../sim/types";
+import { halfOf, type MapDef } from "../sim/types";
 
 /** [distance from road centre, absolute height] */
 export type Point = [number, number];
 export type Section = { right: Point[]; left: Point[] };
 
-const EDGE = 6.6; // where the verge ends and the land begins to shape itself
+/** Where the verge ends and the land begins to shape itself. */
+const edgeOf = (map: MapDef) => halfOf(map) + 1.6;
 const STEPS = 8; // rice terraces on the hillside
 
 const wave = (i: number, k: number) => Math.sin(i * 0.043 + k * 0.7) * 0.5 + Math.sin(i * 0.017 + k * 0.31 + 2) * 0.38 + Math.sin(i * 0.091 + k * 1.9) * 0.12;
 const cache = new WeakMap<MapDef, { water: number; sections: Section[] }>();
 
 function build(map: MapDef) {
+  const EDGE = edgeOf(map);
   const water = Math.min(...map.segments.map((s) => s.y)) - 1.6;
   const sections = map.segments.map((s, i): Section => {
     // Right: each terrace is a flat tread, then a short steep riser.
     const right: Point[] = [[EDGE, s.y]];
     let h = 0;
     for (let k = 0; k < STEPS; k++) {
-      const x = 11 + k * 4.2 + k * k * 1.9 + wave(i, k) * 1.5;
+      const x = EDGE + 4.4 + k * 4.2 + k * k * 1.9 + wave(i, k) * 1.5;
       right.push([x, s.y + h + 0.15]);
       h += (0.7 + k * 1.05) * (1.15 + wave(i, k * 0.4) * 0.8);
       right.push([x + 1 + k * 0.5, s.y + h]);
@@ -39,7 +41,7 @@ export const section = (map: MapDef, i: number) => get(map).sections[Math.max(0,
 
 /** Height of the land at any distance from the road, for standing things on it. */
 export function groundAt(map: MapDef, i: number, x: number): number {
-  if (Math.abs(x) <= EDGE) return map.segments[i].y;
+  if (Math.abs(x) <= edgeOf(map)) return map.segments[i].y;
   const pts = x > 0 ? section(map, i).right : section(map, i).left;
   for (let k = 1; k < pts.length; k++) {
     const [x0, y0] = pts[k - 1], [x1, y1] = pts[k];

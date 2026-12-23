@@ -3,15 +3,17 @@ import { REACH_X, REACH_Z } from "./combat";
 import { BEND_PUSH, STEER_SPEED } from "./riding";
 import { next } from "./rng";
 import { sample } from "./track";
-import { SEG, type AttackKind, type Input, type RaceState, type Rider } from "./types";
+import { halfOf, SEG, type AttackKind, type Input, type RaceState, type Rider } from "./types";
 
-const LANES = [-4.2, -3.2, -2.1, -1, 0, 1, 2.1, 3.2, 4.2];
+/** Lines a rider may choose between, about a metre apart. */
+const lanes = (half: number) => { const n = Math.round((half - 0.8) / 1.05); return Array.from({ length: 2 * n + 1 }, (_, i) => ((i - n) / n) * (half - 0.8)); };
 /** Average rival cruising speed, m/s. The main difficulty dial. */
 export const TUNING = { pace: 34.5 };
 const LOOKAHEAD = 3; // seconds
 
 /** Steer round obstacles and through bends at up to `speed`, drifting toward `wantX` when it is safe. */
 export function drive(state: RaceState, r: Rider, speed: number, wantX: number | null): Input {
+  const LANES = lanes(halfOf(state.map));
   // What is in the way, how soon, and how wide.
   const hazards: { t: number; x: number; half: number }[] = [];
   const add = (z: number, x: number, v: number, half: number, l: number) => {
@@ -22,6 +24,9 @@ export function drive(state: RaceState, r: Rider, speed: number, wantX: number |
   };
   for (const v of state.vehicles) if (v.z > r.z - 10 && v.z < r.z + 170 && v.kind !== "pedestrian") add(v.z, v.x, v.speed, v.w / 2 + 0.75, v.l / 2 + 1);
   for (const o of state.riders) if (o !== r && o.mode === "crashed") add(o.z, o.x, o.speed, 0.9, 1);
+  for (const o of state.riders) if (o !== r && o.fallen) add(o.fallen.z, o.fallen.x, o.fallen.speed, 1, 1);
+  // Someone much slower dead ahead.
+  for (const o of state.riders) if (o !== r && o.mode === "riding" && r.speed - o.speed > 7) add(o.z, o.x, o.speed, 0.95, 1);
   if (state.roadblock) {
     const { z, gapX } = state.roadblock;
     for (const x of LANES) if (Math.abs(x - gapX) > 0.9) add(z, x, 0, 0.5, 1);

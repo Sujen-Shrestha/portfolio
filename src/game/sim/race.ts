@@ -3,16 +3,16 @@ import { RIVALS } from "../data/rivals";
 import { rivalInput } from "./rivals";
 import { stepCombat } from "./combat";
 import { PATROLS, POLICE_BIKE, policeInput, stepPolice } from "./police";
-import { stepRider } from "./riding";
+import { crash, STEER_SPEED, stepRider } from "./riding";
 import { hitVehicles, placeTraffic, stepTraffic } from "./traffic";
-import { COUNTDOWN, type Bike, type Input, type MapDef, type RaceState, type Rider, type RiderId } from "./types";
+import { COUNTDOWN, halfOf, type Bike, type Input, type MapDef, type RaceState, type Rider, type RiderId } from "./types";
 
 export const IDLE: Input = { throttle: false, brake: false, steer: 0, attack: null };
 
 export function makeRider(id: RiderId, kind: Rider["kind"], bike: Bike, z: number, x: number): Rider {
   return {
     id, kind, bike, z, x, y: 0, speed: 0, vx: 0, vy: 0, lean: 0, mode: "riding", modeTicks: 0, safeTicks: 0,
-    stamina: 100, frame: 100, weapon: null, attack: null, lastHitTick: -9999, grudges: {}, finishTick: null,
+    stamina: 100, frame: 100, weapon: null, attack: null, lastHitTick: -9999, lastHitBy: null, lastBump: -9999, fallen: null, starting: 0, cheerTicks: 0, grudges: {}, finishTick: null,
   };
 }
 
@@ -24,7 +24,7 @@ export function createRace(opts: { map: MapDef; seed: number; playerBike: Bike; 
     riders.push(r);
   }
   PATROLS.forEach((z, i) => {
-    const c = makeRider(`police-${i}`, "police", POLICE_BIKE, z, -5.6);
+    const c = makeRider(`police-${i}`, "police", POLICE_BIKE, z, -(halfOf(opts.map) + 0.6));
     c.weapon = "lathi";
     riders.push(c);
   });
@@ -59,18 +59,45 @@ export function step(state: RaceState, inputs: Record<RiderId, Input>): void {
   if (p.mode === "finished" || p.mode === "busted" || p.mode === "wrecked") state.phase = "over";
 }
 
-/** Riders jostle rather than overlap. */
+/** Riders jostle, swerve into each other, and pile into anyone much slower. */
 function bump(state: RaceState) {
   const rs = state.riders;
+  const lateral = (r: Rider) => r.lean * STEER_SPEED * Math.min(1, r.speed / 12) + r.vx;
   for (let i = 0; i < rs.length; i++) {
     for (let j = i + 1; j < rs.length; j++) {
       const a = rs[i], b = rs[j];
-      const dx = b.x - a.x;
-      if (a.mode !== "riding" || b.mode !== "riding" || Math.abs(b.z - a.z) > 1.7 || Math.abs(dx) > 0.8) continue;
-      const push = (0.8 - Math.abs(dx)) * 0.1 * (dx >= 0 ? 1 : -1);
+      const dx = b.x - a.x, side = dx >= 0 ? 1 : -1;
+      if (a.mode !== "riding" || b.mode !== "riding" || Math.abs(b.z - a.z) > 1.7 || Math.abs(dx) > 0.8 || Math.abs(a.y - b.y) > 1.2) continue;
+      const push = (0.8 - Math.abs(dx)) * 0.1 * side;
       a.x -= push;
       b.x += push;
+      if (a.safeTicks > 0 || b.safeTicks > 0) continue;
+
+      const rear = a.z < b.z ? a : b, front = rear === a ? b : a, closing = rear.speed - front.speed;
+      if (closing > 9 && Math.abs(dx) < 0.7) {
+        front.stamina = Math.max(5, front.stamina - 20);
+        Object.assign(front, { lastHitTick: state.tick, lastHitBy: rear.id });
+        // An officer who misjudges it has only themselves to blame.
+        crash(state, rear, rear.kind === "police" ? undefined : front.id);
+        if (closing > 18) crash(state, front, rear.id);
+        continue;
+      }
+      const la = lateral(a) * side, lb = lateral(b) * side; // both measured toward b
+      if (la - lb < 5 || state.tick - Math.max(a.lastBump, b.lastBump) < 40) continue;
+      const from = Math.abs(la) > Math.abs(lb) ? a : b, hit = from === a ? b : a;
+      a.lastBump = b.lastBump = state.tick;
+      hit.stamina = Math.max(0, hit.stamina - 10);
+      hit.vx += (hit === b ? side : -side) * 3.2;
+      Object.assign(hit, { lastHitTick: state.tick, lastHitBy: from.id });
+      hit.grudges[from.id] = (hit.grudges[from.id] ?? 0) + 0.5;
+      state.events.push({ type: "bump", rider: from.id, other: hit.id });
+      if (hit.stamina === 0) crash(state, hit, from.id);
     }
+  }
+  // Bikes lying in the road are obstacles too. Officers are trained to miss them.
+  for (const r of rs) {
+    if (r.mode !== "riding" || r.kind === "police" || r.safeTicks > 0 || r.y > 0.8 || r.speed < 8) continue;
+    if (rs.some((o) => o !== r && o.fallen && o.fallen.y < 1 && Math.abs(o.fallen.z - r.z) < 1.1 && Math.abs(o.fallen.x - r.x) < 0.75)) crash(state, r, "wreck");
   }
 }
 

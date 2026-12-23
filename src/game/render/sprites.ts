@@ -1,6 +1,7 @@
 import frames from "../assets/atlas.json";
 import { RIVALS } from "../data/rivals";
 import { moveOf } from "../sim/combat";
+import { TUMBLE } from "../sim/riding";
 import type { Rider, Vehicle } from "../sim/types";
 
 /** x, y, width, height, anchor x, anchor y (from the frame's top-left), pixels per metre. */
@@ -18,8 +19,10 @@ export function lookOf(id: string): string {
 
 export function riderFrame(r: Rider, tick: number): string {
   const look = lookOf(r.id);
-  if (r.mode === "crashed" || r.mode === "wrecked" || r.mode === "busted") {
-    if (r.mode === "crashed" && r.modeTicks > 90) return `${look}/run-${Math.floor(r.modeTicks / 7) % 2}`;
+  if (r.mode === "busted") return `${look}/caught`;
+  if (r.mode === "crashed" || r.mode === "wrecked") {
+    if (r.starting) return `${look}/start-${Math.floor(r.starting / 11) % 2}`;
+    if (r.modeTicks >= TUMBLE) return `${look}/run-${Math.floor(r.modeTicks / 6) % 4}`;
     return `${look}/tumble-${Math.min(3, Math.floor(r.modeTicks / 12))}`;
   }
   const m = moveOf(r);
@@ -31,9 +34,13 @@ export function riderFrame(r: Rider, tick: number): string {
     if (t < hit + m.active + m.recovery * 0.3) return `${look}/${kind}-2`; // connect
     if (t < hit + m.active + m.recovery * 0.6) return `${look}/${kind}-1`; // recover
   }
+  if ((r.cheerTicks > 0 && r.cheerTicks <= 55) || (r.mode === "finished" && r.modeTicks < 100)) return `${look}/cheer-${Math.floor((r.cheerTicks + r.modeTicks) / 9) % 2}`;
   if (tick - r.lastHitTick < 14) return `${look}/stagger`;
   return `${look}/lean${Math.round(Math.max(-1, Math.min(1, r.lean)) * 2)}`;
 }
+
+/** The thrown bike: cartwheeling while it moves, then flat on its side. */
+export const bikeFrame = (r: Rider) => `${lookOf(r.id)}/bike-${r.fallen && (r.fallen.speed > 7 || r.fallen.y > 0.4) ? 1 + (Math.floor(r.modeTicks / 7) % 3) : 0}`;
 
 /** Attack art faces right; a struck rider reels away from the blow. */
 export const riderFlip = (r: Rider) => (r.attack ? r.attack.side === -1 : r.vx < -0.4);
@@ -47,9 +54,9 @@ export function swingOf(r: Rider): { side: number; power: number; arc: boolean }
   return { side: r.attack.side, power, arc: after >= -3 && after < 7 && r.attack.kind !== "kick" };
 }
 
-export function vehicleFrame(v: Vehicle, tick: number): string {
+export function vehicleFrame(v: Vehicle, tick: number, half = 5): string {
   if (v.kind === "cow") return "cow";
-  if (v.kind === "pedestrian") return `pedestrian-${v.id % 3}${Math.floor(tick / 12) % 2 && Math.abs(v.x) > 6.2 ? "-jump" : ""}`;
+  if (v.kind === "pedestrian") return `pedestrian-${v.id % 3}${Math.floor(tick / 12) % 2 && Math.abs(v.x) > half + 1.2 ? "-jump" : ""}`;
   return `${v.kind}-${v.speed < 0 ? "front" : "back"}`;
 }
 

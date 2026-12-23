@@ -6,6 +6,7 @@ export const Controls = () => (
     <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Steer</dd></div>
     <div><dt><kbd>Space</kbd></dt><dd>Punch / weapon</dd></div>
     <div><dt><kbd>Enter</kbd></dt><dd>Kick</dd></div>
+    <div><dt>Off the bike</dt><dd>hold <kbd>↑</kbd> to run</dd></div>
     <div><dt><kbd>Esc</kbd></dt><dd>Pause</dd></div>
   </dl>
 );

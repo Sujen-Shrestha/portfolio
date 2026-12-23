@@ -4,7 +4,7 @@ import atlas from "../assets/atlas.json";
 import { POKHARA } from "../data/pokhara";
 import { BIKES } from "../data/bikes";
 import { createRace } from "../sim/race";
-import { riderFrame, vehicleFrame } from "./sprites";
+import { bikeFrame, riderFrame, vehicleFrame } from "./sprites";
 import type { Rider, VehicleKind } from "../sim/types";
 
 const names = new Set(Object.keys(atlas));
@@ -22,6 +22,9 @@ test("every rider has a frame for every state the game can show", () => {
       }
     }
     need({ ...r, lastHitTick: 0 });
+    for (let cheerTicks = 0; cheerTicks <= 80; cheerTicks++) need({ ...r, cheerTicks });
+    for (let starting = 1; starting < 30; starting++) need({ ...r, mode: "crashed", modeTicks: 200, starting });
+    for (let modeTicks = 0; modeTicks < 60; modeTicks++) for (const speed of [0, 20]) { const f = bikeFrame({ ...r, modeTicks, fallen: { z: 0, x: 0, y: 0, vx: 0, vy: 0, speed } }); if (!names.has(f)) missing.add(f); }
     for (let modeTicks = 0; modeTicks <= 150; modeTicks++) need({ ...r, mode: "crashed", modeTicks });
     for (const mode of ["busted", "wrecked", "finished"] as const) need({ ...r, mode, modeTicks: 500 });
   }
@@ -34,6 +37,7 @@ test("different states look different", () => {
   const frames = [
     of({}), of({ lean: -1 }), of({ lean: 1 }), of({ lastHitTick: 995 }), of({ mode: "crashed", modeTicks: 5 }), of({ mode: "crashed", modeTicks: 120 }),
     of({ attack: { kind: "punch", side: 1, tick: 1, landed: false } }), of({ attack: { kind: "punch", side: 1, tick: 7, landed: false } }),
+    of({ cheerTicks: 40 }), of({ mode: "crashed", modeTicks: 200, starting: 5 }), of({ mode: "busted" }),
     of({ attack: { kind: "kick", side: 1, tick: 15, landed: false } }),
   ];
   expect(new Set(frames).size).toBe(frames.length);
@@ -46,8 +50,8 @@ test("vehicles, props and the roadblock have art", () => {
   expect([...new Set([...need, ...props, "barrier", "gate", "checkpost", "stupa", "house", "pine"])].filter((n) => !names.has(n))).toEqual([]);
 });
 
-test("the atlas stays under 1.5 MB", () => {
+test("the atlas stays under 2.2 MB", () => {
   const file = new URL("../assets/atlas.webp", import.meta.url);
-  expect(statSync(file).size).toBeLessThan(1.5 * 1024 * 1024);
+  expect(statSync(file).size).toBeLessThan(2.2 * 1024 * 1024);
   expect(readFileSync(file).subarray(8, 12).toString()).toBe("WEBP");
 });

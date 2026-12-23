@@ -64,6 +64,7 @@ function strike(state: RaceState, a: Rider, m: Move) {
   b.attack = null;
   b.stamina = Math.max(0, b.stamina - m.damage);
   b.lastHitTick = state.tick;
+  b.lastHitBy = a.id;
   b.vx += side * m.shove;
   b.grudges[a.id] = (b.grudges[a.id] ?? 0) + 1;
   state.events.push({ type: "hit", rider: a.id, other: b.id, kind });
