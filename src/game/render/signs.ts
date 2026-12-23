@@ -1,0 +1,39 @@
+import type { MapDef } from "../sim/types";
+import type { Language, Words } from "../text";
+
+/** The words for one painted panel; size is a share of the panel's height. */
+export type SignWord = { text: string; color: string; size: number };
+type Entry = { words: Words; color: string; size: number };
+const w = (ne: string, en: string): Words => ({ ne, en });
+const of = (words: Words, color: string, size = 0.72): Entry => ({ words, color, size });
+const join = (l: Words, r: Words, sep = " "): Words => ({ ne: l.ne + sep + r.ne, en: l.en + sep + r.en });
+const HERE = w("पोखरा", "Pokhara");
+
+/** What each panel of a sprite says, in the order the panels were built. seed tells one bus or café from the next. */
+function entries(name: string, seed: number, z: number, map: MapDef): Entry[] {
+  const routes = map.routes ?? [HERE], area = map.areas?.find((a) => z < a.to)?.names ?? [HERE];
+  const to = routes[seed % routes.length], from = routes[(seed * 5 + 3) % routes.length], local = area[seed % area.length];
+  if (name.startsWith("board-")) { const s = map.sites?.find((q) => q.id === name.slice(6)); return [of(s ? w(s.nepali, s.name) : HERE, "#ffd34d", 0.42)]; }
+  switch (name) {
+    case "microbus-front": return [of(to, "#fff")];
+    case "micro-front": return [of(to, "#ffe27a")];
+    case "micro-back": return [of(w("ग १ ज २०८३", "GA 1 JA 2083"), "#fff", 0.7), of(to, "#fff", 0.78)];
+    case "bus-front": return [of(from === to ? to : join(from, to, " – "), "#ffb52e", 0.66)];
+    case "bus-back": return [of(to, "#ffb52e", 0.74), of(w("बिस्तारै, ज्यान ठूलो!", "Go slow, live long!"), "#c81f2b", 0.66)];
+    case "coach-front": return [of(w("काठमाडौं – पोखरा", "Kathmandu – Pokhara"), "#ffe28a", 0.68)];
+    case "coach-back": return [of(w("माछापुच्छ्रे यातायात", "Machhapuchhre Travels"), "#ffe28a", 0.95)];
+    case "truck-front": return [of(w("सडकको राजा", "King of the Road"), "#ffe28a", 0.55)];
+    case "truck-back": return [of(w("फेरि भेटौंला", "See you again"), "#ffe28a", 0.8), of(w("हर्न प्लिज", "Horn please"), "#fff", 0.8)];
+    case "tempo-front": case "tempo-back": return [of(w("सफा टेम्पो", "Safa Tempo"), "#1d7a45")];
+    case "taxi-front": case "taxi-back": return [of(w("ट्याक्सी", "TAXI"), "#1a0f2b", 0.9)];
+    case "sign": return [of(w("बिस्तारै!", "SLOW!"), "#c81f2b", 0.42)];
+    case "shop": return [of(join(local, w("चिया पसल", "Tea Shop")), "#fff", 0.66)];
+    case "cafe": return [of(join(local, w("क्याफे", "Café")), "#ffe27a", 0.66)];
+    case "hotel": return [of(join(w("होटल", "Hotel"), local), "#fff", 0.62)];
+    case "checkpost": return [of(w("प्रहरी चौकी", "Police Post"), "#fff", 0.6)];
+    case "gate": return [of(w("समाप्त", "FINISH"), "#fff", 0.72)];
+    case "museum": return [of(w("पर्वतीय संग्रहालय", "Mountain Museum"), "#ffd98a", 0.78)];
+  }
+  return [];
+}
+export const signText = (name: string, seed: number, z: number, map: MapDef, l: Language): SignWord[] => entries(name, seed, z, map).map((e) => ({ text: e.words[l], color: e.color, size: e.size }));

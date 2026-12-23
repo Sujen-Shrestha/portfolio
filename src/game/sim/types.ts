@@ -1,4 +1,5 @@
 import type { Difficulty } from "../data/difficulty";
+import type { Words } from "../text";
 
 /** Units: metres, seconds, m/s. x = 0 is the road centre, positive is right. */
 export type RiderId = string; // "player", "rival-0".."rival-6", "police-0"...
@@ -69,7 +70,7 @@ export type SimEvent = {
 
 export type Segment = { curve: number; y: number; surface: "tar" | "gravel"; props: { kind: string; x: number }[]; /** Distance from the road centre to deep water on the left. */ lake?: number; /** 1 on open hillside, near 0 where a landmark needs level ground. */ rise?: number; /** The same for ground beyond a landmark, and a low hill to stand it on. */ knoll?: { x: number; h: number; /** Half-width of its level top. */ w: number; near: number } };
 export type Site = { id: string; name: string; nepali: string; z: number };
-export type MapDef = { id: string; /** Key for best times; change it when the route changes. */ course: string; name: string; nepali: string; segments: Segment[]; length: number; /** Half the width of the tarmac: about 4.5 in a city, 7 on a highway. */ half?: number; /** Famous places along the way. */ sites?: Site[] };
+export type MapDef = { id: string; /** Key for best times; change it when the route changes. */ course: string; name: string; nepali: string; segments: Segment[]; length: number; /** Half the width of the tarmac: about 4.5 in a city, 7 on a highway. */ half?: number; /** Famous places along the way. */ sites?: Site[]; /** Neighbourhoods up to each distance, for the names over shops and cafés. */ areas?: { to: number; names: Words[] }[]; /** Where the buses go. */ routes?: Words[] };
 
 export type RaceState = {
   tick: number;

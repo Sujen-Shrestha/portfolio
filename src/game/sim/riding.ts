@@ -169,6 +169,9 @@ function hitProps(state: RaceState, r: Rider, oldZ: number) {
   if (Math.abs(r.x) < halfOf(state.map) || r.y > 1.5) return;
   const last = Math.floor(r.z / SEG);
   for (let i = Math.floor(oldZ / SEG) + 1; i <= last; i++) {
-    if (state.map.segments[i]?.props.some((p) => Math.abs(p.x - r.x) < 1)) crash(state, r);
+    if (!state.map.segments[i]?.props.some((p) => Math.abs(p.x - r.x) < 1)) continue;
+    if (r.speed >= 8) { crash(state, r); return; }
+    r.speed *= 0.4; // a slow bump only stops you short
+    state.events.push({ type: "bump", rider: r.id });
   }
 }

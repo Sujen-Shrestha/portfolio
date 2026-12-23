@@ -1,5 +1,6 @@
 import { SEG, type MapDef } from "../sim/types";
 import type { HudData } from "./readHud";
+import { useText } from "./lang";
 
 /** The route seen from above, traced from the road's own bends. */
 const routes = new WeakMap<MapDef, { d: string; at: (z: number) => [number, number] }>();
@@ -23,10 +24,10 @@ function route(map: MapDef) {
 }
 
 export function MiniMap({ d }: { d: HudData }) {
-  const r = route(d.map), dot = (z: number, i: number, cls: string, size: number) => { const [x, y] = r.at(z); return <circle key={cls + i} className={cls} cx={x} cy={y} r={size} />; };
+  const { t } = useText(), r = route(d.map), dot = (z: number, i: number, cls: string, size: number) => { const [x, y] = r.at(z); return <circle key={cls + i} className={cls} cx={x} cy={y} r={size} />; };
   const end = r.at(d.total);
   return (
-    <svg className="sr-map" viewBox="0 0 160 70" role="img" aria-label="Route map">
+    <svg className="sr-map" viewBox="0 0 160 70" role="img" aria-label={t.routeMap}>
       <path d={r.d} className="out" /><path d={r.d} className="in" />
       <rect x={end[0] - 3} y={end[1] - 3} width="6" height="6" className="flag" />
       {d.map.sites?.map((q, i) => dot(q.z, i, "site", 2.4))}

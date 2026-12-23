@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { Kit, text } from "./kit";
+import { Kit } from "./kit";
 
 const glass = "#5fb4e6", tyre = "#241c33";
 const wheels = (k: Kit, x: number, z: number[], r: number, w = 0.24) => {
@@ -21,7 +21,7 @@ export const VEHICLES: Record<string, { ppm: number; /** Squashes long bodies so
       for (const s of [-0.5, 0, 0.55]) k.box(s ? "#d98b2b" : "#7a4aa8", [0.5, 0.34, 0.7], [s, 2.3, 0.4 + s], [0, s, 0], 0.1);
       if (front) {
         lamps(k, 0.72, 0.85, 2.33, "#fff4b8", 0.15);
-        k.panel(1.1, 0.24, [0, 2.0, 2.36], (c, w, h) => { c.fillStyle = "#e2333a"; c.fillRect(0, 0, w, h); text(c, "लेकसाइड", w / 2, h * 0.55, h * 0.72, "#fff"); });
+        k.sign(1.1, 0.24, [0, 2.0, 2.36], "#e2333a");
       } else {
         lamps(k, 0.82, 1.0, 2.31, "#ff2a2a", 0.1);
         k.limb("#3a3450", [0, 1.3, 2.33], [0, 0.6, 2.33], 0.02);
@@ -39,12 +39,12 @@ export const VEHICLES: Record<string, { ppm: number; /** Squashes long bodies so
       k.box(glass, [1.5, 0.68, 0.1], [0, 1.62, 2.48], [-0.08, 0, 0], 0.12); k.box("#3a3450", [1.74, 0.2, 0.2], [0, 0.45, 2.48]);
       if (front) {
         lamps(k, 0.68, 0.88, 2.52, "#fff4b8", 0.15); k.box("#3a3450", [0.8, 0.2, 0.06], [0, 0.85, 2.53]);
-        k.panel(1.3, 0.28, [0, 2.12, 2.36], (c, w, h) => { c.fillStyle = "#14532d"; c.fillRect(0, 0, w, h); text(c, "पृथ्वीचोक", w / 2, h * 0.55, h * 0.74, "#ffe27a"); });
+        k.sign(1.3, 0.28, [0, 2.12, 2.36], "#14532d");
       } else {
         for (const x of [-1, 1]) { k.box("#ff2a2a", [0.14, 0.42, 0.06], [x * 0.8, 1.15, 2.5]); k.box("#ffa726", [0.14, 0.14, 0.06], [x * 0.8, 0.84, 2.5]); }
         k.limb("#b9bfd0", [0, 0.6, 2.53], [0, 1.25, 2.53], 0.015);
-        k.panel(0.95, 0.24, [0, 0.72, 2.56], (c, w, h) => { c.fillStyle = "#c81f2b"; c.fillRect(0, 0, w, h); text(c, "ग १ ज २०८३", w / 2, h * 0.55, h * 0.7, "#fff"); });
-        k.panel(1.2, 0.24, [0, 2.1, 2.3], (c, w, h) => { c.fillStyle = "#1f9d62"; c.fillRect(0, 0, w, h); text(c, "जय बाराही", w / 2, h * 0.55, h * 0.78, "#fff"); });
+        k.sign(0.95, 0.24, [0, 0.72, 2.56], "#c81f2b");
+        k.sign(1.2, 0.24, [0, 2.1, 2.3], "#1f9d62");
         k.ball(SKINNY, 0.17, [-1.04, 1.95, 1.3]); k.box("#e2333a", [0.28, 0.5, 0.26], [-1.06, 1.55, 1.3], [0, 0, 0.2], 0.08); k.limb(SKINNY, [-1.15, 1.7, 1.35], [-1.42, 1.95, 1.4], 0.05); // conductor waving from the door
       }
     },
@@ -58,13 +58,13 @@ export const VEHICLES: Record<string, { ppm: number; /** Squashes long bodies so
       k.box("#3a3450", [2.4, 0.24, 0.2], [0, 0.52, 3.28]);
       if (front) {
         k.box(glass, [2.1, 0.95, 0.1], [0, 2.02, 3.3], [-0.04, 0, 0], 0.12); k.limb("#1a0f2b", [0, 1.6, 3.37], [0, 2.45, 3.33], 0.025); lamps(k, 0.92, 0.98, 3.32, "#fff4b8", 0.18);
-        k.panel(2, 0.38, [0, 2.74, 3.36], (c, w, h) => { c.fillStyle = "#1a0f2b"; c.fillRect(0, 0, w, h); text(c, "लेकसाइड – महेन्द्रपुल", w / 2, h * 0.55, h * 0.62, "#ffb52e", w - 24); });
+        k.sign(2, 0.38, [0, 2.74, 3.36], "#1a0f2b");
         for (let i = 0; i < 9; i++) k.ball(i % 2 ? "#ff8a1f" : "#ffd34d", 0.08, [-0.8 + i * 0.2, 1.55 - Math.sin((i / 8) * Math.PI) * 0.14, 3.4]);
       } else {
         k.box(glass, [1.9, 0.72, 0.1], [0, 2.2, 3.3], [0, 0, 0], 0.1);
         for (const x of [-1, 1]) { k.box("#ff2a2a", [0.2, 0.34, 0.06], [x * 1.04, 1.0, 3.33]); k.box("#ffa726", [0.2, 0.16, 0.06], [x * 1.04, 0.74, 3.33]); }
-        k.panel(2, 0.36, [0, 2.76, 3.34], (c, w, h) => { c.fillStyle = "#1a0f2b"; c.fillRect(0, 0, w, h); text(c, "पोखरा नगर बस", w / 2, h * 0.55, h * 0.7, "#ffb52e"); });
-        k.panel(1.7, 0.36, [0, 1.15, 3.36], (c, w, h) => { c.fillStyle = "#eef6e2"; c.fillRect(0, 0, w, h); text(c, "बिस्तारै, ज्यान ठूलो!", w / 2, h * 0.55, h * 0.66, "#c81f2b", w - 20); });
+        k.sign(2, 0.36, [0, 2.76, 3.34], "#1a0f2b");
+        k.sign(1.7, 0.36, [0, 1.15, 3.36], "#eef6e2");
       }
     },
   },
@@ -78,10 +78,10 @@ export const VEHICLES: Record<string, { ppm: number; /** Squashes long bodies so
       k.box("#3a3450", [2.4, 0.24, 0.2], [0, 0.52, 3.38]);
       if (front) {
         k.box(glass, [2.12, 1.1, 0.1], [0, 2.15, 3.4], [-0.05, 0, 0], 0.16); lamps(k, 0.9, 0.95, 3.43, "#fff4b8", 0.18); lamps(k, 0.5, 0.95, 3.43, "#ffe08a", 0.1);
-        k.panel(1.9, 0.36, [0, 2.95, 3.42], (c, w, h) => { c.fillStyle = "#c81f3a"; c.fillRect(0, 0, w, h); text(c, "काठमाडौं – पोखरा", w / 2, h * 0.55, h * 0.68, "#ffe28a", w - 24); });
+        k.sign(1.9, 0.36, [0, 2.95, 3.42], "#c81f3a");
       } else {
         k.box(glass, [1.5, 0.6, 0.1], [0, 2.7, 3.38], [0, 0, 0], 0.14);
-        k.panel(2.1, 0.78, [0, 1.98, 3.44], (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "#ff9a5a"); g.addColorStop(1, "#7a3fb0"); c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = "#fff"; c.beginPath(); c.moveTo(w * 0.3, h); c.lineTo(w * 0.5, h * 0.1); c.lineTo(w * 0.7, h); c.fill(); c.fillStyle = "#8b8fc0"; c.beginPath(); c.moveTo(w * 0.5, h * 0.1); c.lineTo(w * 0.7, h); c.lineTo(w * 0.54, h); c.fill(); text(c, "माछापुच्छ्रे यातायात", w / 2, h * 0.8, h * 0.3, "#ffe28a", w - 20); });
+        k.panel(2.1, 0.78, [0, 1.98, 3.44], (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "#ff9a5a"); g.addColorStop(1, "#7a3fb0"); c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = "#fff"; c.beginPath(); c.moveTo(w * 0.3, h); c.lineTo(w * 0.5, h * 0.1); c.lineTo(w * 0.7, h); c.fill(); c.fillStyle = "#8b8fc0"; c.beginPath(); c.moveTo(w * 0.5, h * 0.1); c.lineTo(w * 0.7, h); c.lineTo(w * 0.54, h); c.fill(); }); k.mark(2.1, 0.26, [0, 1.75, 3.45]);
         for (const x of [-1, 1]) { k.ball("#ff2a2a", 0.13, [x * 1.0, 1.02, 3.42], [1, 1, 0.5]); k.ball("#ffa726", 0.09, [x * 0.74, 1.02, 3.42], [1, 1, 0.5]); }
         k.limb("#c4ccdf", [0.95, 1.4, 3.48], [0.95, 3.3, 3.48], 0.03); k.limb("#c4ccdf", [0.65, 1.4, 3.48], [0.65, 3.3, 3.48], 0.03); for (let i = 0; i < 6; i++) k.limb("#c4ccdf", [0.65, 1.5 + i * 0.33, 3.48], [0.95, 1.5 + i * 0.33, 3.48], 0.02);
       }
@@ -111,11 +111,10 @@ export const VEHICLES: Record<string, { ppm: number; /** Squashes long bodies so
           c.fillStyle = "#c81f3a"; c.fillRect(28, 28, w - 56, h - 56);
           const petals = (x: number, y: number, r: number) => { for (let i = 0; i < 8; i++) { c.save(); c.translate(x, y); c.rotate((i * Math.PI) / 4); c.fillStyle = i % 2 ? "#ff7ab8" : "#ffffff"; c.beginPath(); c.ellipse(0, -r * 0.6, r * 0.25, r * 0.5, 0, 0, 7); c.fill(); c.restore(); } c.fillStyle = "#ffc21f"; c.beginPath(); c.arc(x, y, r * 0.3, 0, 7); c.fill(); };
           petals(86, h * 0.5, 52); petals(w - 86, h * 0.5, 52);
-          text(c, "फेरि भेटौंला", w / 2, h * 0.24, 62, "#ffe28a", w - 90);
           // Eyes, to ward off bad luck.
           for (const s of [-1, 1]) { const x = w / 2 + s * 58; c.fillStyle = "#fff"; c.beginPath(); c.ellipse(x, h * 0.5, 46, 26, 0, 0, 7); c.fill(); c.fillStyle = "#1a0f2b"; c.beginPath(); c.arc(x + s * 8, h * 0.5, 18, 0, 7); c.fill(); }
-          text(c, "HORN PLEASE", w / 2, h * 0.78, 50, "#fff", w - 90);
         });
+        k.mark(1.9, 0.34, [0, 2.22, 3.47]); k.mark(1.9, 0.3, [0, 1.25, 3.47]);
         for (let i = -4; i <= 4; i++) k.cone(i % 2 ? "#ffc21f" : "#2f7de0", 0.1, 0.24, [i * 0.27, 0.72, 3.4], [Math.PI, 0, 0]);
         for (let i = 0; i < 6; i++) k.ball(["#d8c79a", "#c9b27c"][i % 2], 0.5, [-0.8 + (i % 3) * 0.8, 2.75 + (i > 2 ? 0.3 : 0), 2.2 - (i > 2 ? 0.9 : 0)], [1, 0.6, 1]);
         lamps(k, 1.0, 0.85, 3.45, "#ff2a2a", 0.13);
@@ -123,7 +122,7 @@ export const VEHICLES: Record<string, { ppm: number; /** Squashes long bodies so
         k.box("#1d8f63", [2.4, 1.9, 4.4], [0, 1.9, -0.8], [0, 0, 0], 0.06);
         k.box("#f2701b", [2.3, 1.9, 1.5], [0, 1.6, 2.3], [0, 0, 0], 0.14);
         k.box(glass, [1.9, 0.62, 0.1], [0, 1.95, 3.03], [0, 0, 0], 0.08);
-        k.panel(2.2, 0.5, [0, 2.78, 3.0], (c, w, h) => { c.fillStyle = "#c81f3a"; c.fillRect(0, 0, w, h); c.strokeStyle = "#ffc21f"; c.lineWidth = 14; c.strokeRect(7, 7, w - 14, h - 14); text(c, "सडकको राजा", w / 2, h * 0.55, 66, "#ffe28a"); });
+        k.sign(2.2, 0.5, [0, 2.78, 3.0], "#c81f3a", "#ffc21f");
         k.box("#3a3450", [1.3, 0.5, 0.1], [0, 1.1, 3.06]);
         for (let i = -2; i <= 2; i++) k.box("#ffc21f", [0.06, 0.42, 0.05], [i * 0.24, 1.1, 3.12]);
         k.box("#ffc21f", [2.4, 0.2, 0.2], [0, 0.65, 3.05]);
@@ -142,7 +141,7 @@ export const VEHICLES: Record<string, { ppm: number; /** Squashes long bodies so
       for (const x of [-0.66, 0.66]) for (const z of [1.2, -1.2]) k.limb("#ffffff", [x, 1.0, z], [x, 1.9, z], 0.04);
       if (front) { k.box(glass, [1.2, 0.6, 0.06], [0, 1.45, 1.25], [0, 0, 0], 0.06); k.ball("#fff4b8", 0.15, [0, 0.95, 1.35], [1, 1, 0.5]); }
       else { for (const [x, c] of [[-0.35, "#e2333a"], [0.3, "#7a4aa8"]] as const) { k.box(c, [0.42, 0.5, 0.3], [x, 1.2, 0.8], [0, 0, 0], 0.12); k.ball(HAIR2, 0.19, [x, 1.6, 0.8]); } lamps(k, 0.6, 0.75, 1.32, "#ff2a2a", 0.08); }
-      k.panel(1.2, 0.26, [0, 0.62, 1.33], (c, w, h) => { c.fillStyle = "#fff"; c.fillRect(0, 0, w, h); text(c, "सफा टेम्पो", w / 2, h * 0.55, h * 0.72, "#1d7a45"); });
+      k.sign(1.2, 0.26, [0, 0.62, 1.33], "#ffffff");
     },
   },
   taxi: {
@@ -154,7 +153,7 @@ export const VEHICLES: Record<string, { ppm: number; /** Squashes long bodies so
       k.box(glass, [1.16, 0.4, 0.08], [0, 1.2, 0.87], [-0.12, 0, 0], 0.08);
       k.box(tyre, [1.66, 0.09, 3.64], [0, 0.72, 0]);
       k.box("#ffc21f", [0.6, 0.22, 0.22], [0, 1.6, 0], [0, 0, 0], 0.06);
-      k.panel(0.52, 0.16, [0, 1.6, 0.13], (c, w, h) => { c.fillStyle = "#ffc21f"; c.fillRect(0, 0, w, h); text(c, "TAXI", w / 2, h * 0.56, h * 0.9, "#1a0f2b"); });
+      k.sign(0.52, 0.16, [0, 1.6, 0.13], "#ffc21f");
       k.box("#3a3450", [1.6, 0.14, 0.14], [0, 0.42, 1.8]);
       lamps(k, 0.6, 0.78, 1.8, front ? "#fff4b8" : "#ff2a2a", 0.12);
       k.box("#c81f2b", [0.4, 0.14, 0.04], [0, 0.55, 1.86]);
@@ -227,14 +226,14 @@ export const PROPS: Record<string, { ppm: number; view?: [number, number, number
     for (const row of [0, 1]) for (let i = 0; i < 10; i++) { const t = (i + 0.5) / 10; k.box(C[i % 5], [0.31, 0.42, 0.03], [-1.9 + t * 3.8, 3.45 - row * 0.75 - Math.sin(t * Math.PI) * 0.45, row * 0.1], [0, 0.25, (0.5 - t) * -0.4], 0.01); }
   } },
   wall: { ppm: 46, build: (k) => { const C = ["#8d84a0", "#a79db5", "#776f8c", "#b8a99f"]; for (let y = 0; y < 3; y++) for (let i = 0; i < 6; i++) k.box(C[(i * 3 + y) % 4], [0.62, 0.36, 0.5], [-1.6 + i * 0.6 + (y % 2) * 0.28, 0.2 + y * 0.35, 0], [0, 0, ((i * 7 + y) % 3 - 1) * 0.05], 0.1); leaf(k, ["#3fae58", "#2f8f4a"], 4, 0.2, 1.4, 1.1, 0.1); } },
-  sign: { ppm: 60, build: (k) => { k.limb("#c4ccdf", [0, 0, 0], [0, 1.9, 0], 0.05); k.box("#1a0f2b", [1.5, 0.95, 0.06], [0, 2.1, 0], [0, 0, 0.03], 0.05); k.panel(1.4, 0.86, [0, 2.1, 0.06], (c, w, h) => { c.fillStyle = "#ffc21f"; c.fillRect(0, 0, w, h); c.strokeStyle = "#1a0f2b"; c.lineWidth = 12; c.strokeRect(16, 16, w - 32, h - 32); text(c, "बिस्तारै", w / 2, h * 0.36, 120, "#1a0f2b"); text(c, "जानुहोस्", w / 2, h * 0.72, 88, "#c81f2b"); }, [0, 0, 0.03]); } },
+  sign: { ppm: 60, build: (k) => { k.limb("#c4ccdf", [0, 0, 0], [0, 1.9, 0], 0.05); k.box("#1a0f2b", [1.5, 0.95, 0.06], [0, 2.1, 0], [0, 0, 0], 0.05); k.sign(1.4, 0.86, [0, 2.1, 0.06], "#ffc21f", "#1a0f2b"); } },
   shop: { ppm: 46, build: (k) => { // chiya pasal
     k.box("#b5553a", [3.6, 2.3, 1.8], [0, 1.15, -0.5], [0, 0, 0], 0.05);
     k.box("#3a2234", [2.5, 1.2, 0.1], [0, 1.25, 0.42]);
     k.box("#d98b2b", [3.0, 0.8, 0.5], [0, 0.4, 0.75], [0, 0, 0], 0.05);
     k.box("#8f97ad", [4.1, 0.12, 2.6], [0, 2.75, 0.05], [0.16, 0, 0]);
     for (let i = 0; i < 8; i++) k.box(i % 2 ? "#ffffff" : "#e2333a", [0.48, 0.34, 0.06], [-1.7 + i * 0.485, 2.12, 1.05], [0.25, 0, 0], 0.03);
-    k.panel(2.9, 0.56, [0, 2.55, 1.38], (c, w, h) => { c.fillStyle = "#1f55a8"; c.fillRect(0, 0, w, h); c.strokeStyle = "#ffc21f"; c.lineWidth = 10; c.strokeRect(5, 5, w - 10, h - 10); text(c, "चिया पसल", w / 2, h * 0.55, 72, "#fff"); });
+    k.sign(2.9, 0.56, [0, 2.55, 1.38], "#1f55a8", "#ffc21f");
     k.cyl("#d9dde8", 0.17, 0.22, 0.28, [-0.9, 0.96, 0.75]); k.limb("#d9dde8", [-0.72, 0.95, 0.75], [-0.52, 1.1, 0.75], 0.04);
     for (let i = 0; i < 4; i++) { k.cyl("#e08a3a", 0.08, 0.06, 0.18, [0.1 + i * 0.26, 0.9, 0.85]); }
     k.ball(SKINNY, 0.25, [0.35, 1.5, 0.5]); k.cyl("#e8475c", 0.18, 0.23, 0.16, [0.35, 1.74, 0.5], [0, 0, -0.12]); k.box("#ffffff", [0.5, 0.4, 0.2], [0.35, 1.1, 0.46], [0, 0, 0], 0.1);
@@ -242,7 +241,7 @@ export const PROPS: Record<string, { ppm: number; view?: [number, number, number
     k.box(HAIR2, [0.22, 0.05, 0.05], [0.35, 1.42, 0.74]);
   } },
   barrier: { ppm: 60, build: (k) => { for (const x of [-0.75, 0.75]) { k.limb("#c4ccdf", [x, 0, 0.25], [x, 1, 0], 0.045); k.limb("#c4ccdf", [x, 0, -0.25], [x, 1, 0], 0.045); } for (const y of [0.85, 0.5]) for (let i = 0; i < 6; i++) k.box(i % 2 ? "#ffffff" : "#e2333a", [0.33, 0.24, 0.08], [-0.82 + i * 0.328, y, 0.08], [0, 0, 0], 0.02); k.ball("#2f7bff", 0.12, [-0.7, 1.12, 0]); k.ball("#ff2338", 0.12, [0.7, 1.12, 0]); } },
-  gate: { ppm: 34, build: (k) => { for (const x of [-9.4, 9.4]) { k.limb("#b77a3a", [x, 0, 0], [x, 5.4, 0], 0.16); leaf(k.group([x, 0, 0]), ["#ff8a1f", "#ffd34d"], 14, 0.17, 0.25, 0.5, 5); } k.panel(18.8, 1.5, [0, 5.2, 0.1], (c, w, h) => { c.fillStyle = "#c81f3a"; c.fillRect(0, 0, w, h); c.fillStyle = "#ffc21f"; c.fillRect(0, 0, w, 5); c.fillRect(0, h - 5, w, 5); text(c, "समाप्त  ·  FINISH", w / 2, h * 0.55, h * 0.66, "#fff"); }); for (let i = 0; i < 33; i++) k.ball(i % 2 ? "#ff8a1f" : "#ffd34d", 0.17, [-6.4 + i * 0.4, 4.3 - Math.abs(Math.sin((i / 32) * Math.PI * 4)) * 0.35, 0.1]); } },
+  gate: { ppm: 34, build: (k) => { for (const x of [-9.4, 9.4]) { k.limb("#b77a3a", [x, 0, 0], [x, 5.4, 0], 0.16); leaf(k.group([x, 0, 0]), ["#ff8a1f", "#ffd34d"], 14, 0.17, 0.25, 0.5, 5); } k.sign(18.8, 1.5, [0, 5.2, 0.1], "#c81f3a", "#ffc21f"); for (let i = 0; i < 33; i++) k.ball(i % 2 ? "#ff8a1f" : "#ffd34d", 0.17, [-6.4 + i * 0.4, 4.3 - Math.abs(Math.sin((i / 32) * Math.PI * 4)) * 0.35, 0.1]); } },
   bush: { ppm: 40, build: (k) => { leaf(k, ["#3f8f4a", "#57a552", "#2f7447"], 22, 0.34, 1.9, 0.25, 0.8); for (let i = 0; i < 5; i++) k.ball(["#ff7ab8", "#ffd34d"][i % 2], 0.1, [-1.2 + i * 0.6, 0.9 + (i % 2) * 0.25, 0.75]); } },
   pine: { ppm: 40, build: (k) => { k.limb("#5f4030", [0, 0, 0], [0, 2, 0], 0.16); ["#1f5f48", "#28704f", "#328058", "#3f9060"].forEach((c, i) => k.cone(c, 1.35 - i * 0.27, 1.7, [0, 1.75 + i * 0.95, 0])); } },
   house: { ppm: 42, build: (k) => { // village house: whitewash, red clay band, slate roof
@@ -256,7 +255,7 @@ export const PROPS: Record<string, { ppm: number; view?: [number, number, number
   checkpost: { ppm: 52, build: (k) => {
     k.box("#f4f6ff", [1.7, 2.2, 1.5], [0, 1.1, 0], [0, 0, 0], 0.05); k.box("#1f55d6", [1.74, 0.5, 1.54], [0, 0.6, 0], [0, 0, 0], 0.04); k.box("#1f55d6", [2.1, 0.16, 1.9], [0, 2.3, 0.05]);
     k.box("#2a2340", [1.1, 0.6, 0.08], [0, 1.45, 0.76]); k.ball("#ff2338", 0.14, [-0.35, 2.5, 0.3]); k.ball("#2f7bff", 0.14, [0.35, 2.5, 0.3]);
-    k.panel(1.6, 0.42, [0, 2.02, 0.98], (c, w, h) => { c.fillStyle = "#1f55d6"; c.fillRect(0, 0, w, h); text(c, "प्रहरी चौकी", w / 2, h * 0.55, 80, "#fff"); });
+    k.sign(1.6, 0.42, [0, 2.02, 0.98], "#1f55d6");
   } },
   stupa: { ppm: 19, view: [26, 24, 4], build: (k) => { // World Peace Pagoda: two white terraces, dome, golden Buddha, gilt spire
     k.cyl("#c3ccc0", 10.4, 10.8, 1.2, [0, 0.6, 0]); k.cyl("#eaf4e4", 9.2, 9.5, 1.6, [0, 2, 0]); k.cyl("#c3ccc0", 9.4, 9.4, 0.25, [0, 2.9, 0]);
@@ -300,7 +299,7 @@ export const PROPS: Record<string, { ppm: number; view?: [number, number, number
     peak(-6.4, -1.4, 3.6, 3.6); peak(6.2, -1.4, 3.8, 4.2); peak(-2.6, -1, 3.6, 4.6); peak(1.4, -0.6, 4.4, 6.4);
     for (let i = 0; i < 10; i++) { if (i === 4 || i === 5) continue; k.box("#5a3a2a", [1.12, 1.5, 0.1], [-7.65 + i * 1.7, 2.3, 1.52]); k.box("#ffd88f", [0.86, 1.22, 0.08], [-7.65 + i * 1.7, 2.3, 1.58]); }
     k.box("#4a2c26", [2.4, 1.9, 0.12], [0, 2, 1.56]); for (const x of [-1.6, 1.6]) k.cyl("#e8dac4", 0.2, 0.22, 2.5, [x, 2.3, 2.1]); k.box("#9a5138", [4.2, 0.24, 1.3], [0, 3.6, 2]);
-    k.panel(6.4, 0.7, [0, 4.1, 2.6], (c, w, h) => { c.fillStyle = "#3a2a3f"; c.fillRect(0, 0, w, h); text(c, "पर्वतीय संग्रहालय", w / 2, h * 0.55, h * 0.78, "#ffd98a"); });
+    k.sign(6.4, 0.7, [0, 4.1, 2.6], "#3a2a3f");
     for (const s of [-1, 1]) { leaf(k.group([s * 9.6, 0.4, 2.4]), ["#4f8f4a", "#6aa552", "#3c7446"], 10, 0.7, 1.7, 0.2, 1.6); leaf(k.group([s * 5, 0.5, 3.4]), ["#6aa552", "#3c7446"], 7, 0.4, 1.9, 0, 0.3); }
   } },
   temple: { ppm: 24, view: [20, 15, 3], build: (k) => { // Bindhyabasini: white shikhara on a stepped plinth
@@ -322,7 +321,7 @@ export const PROPS: Record<string, { ppm: number; view?: [number, number, number
   cafe: { ppm: 40, build: (k) => { // Lakeside café
     k.box("#1f8f9a", [3.8, 3, 2], [0, 1.5, -0.5]); k.box("#ffd98a", [2.5, 1.5, 0.1], [-0.4, 1.1, 0.52]); k.box("#5a3320", [0.8, 1.9, 0.1], [1.35, 0.95, 0.54]);
     for (let i = 0; i < 9; i++) k.box(i % 2 ? "#fff4e2" : "#ff8a3d", [0.45, 0.1, 1], [-1.8 + i * 0.45, 2.15, 1], [0.4, 0, 0], 0.02);
-    k.panel(3.4, 0.62, [0, 2.75, 0.56], (c, w, h) => { c.fillStyle = "#2a1540"; c.fillRect(0, 0, w, h); text(c, "Phewa Café", w / 2, h * 0.55, 74, "#ffe27a"); });
+    k.sign(3.4, 0.62, [0, 2.75, 0.56], "#2a1540");
     for (const x of [-1.2, 0.3]) { k.cyl("#ffffff", 0.36, 0.36, 0.06, [x, 0.75, 1.7]); k.limb("#5a3320", [x, 0, 1.7], [x, 0.75, 1.7], 0.05); k.cone(x < 0 ? "#e2333a" : "#ffc21f", 0.85, 0.45, [x, 2, 1.7]); k.limb("#fff4e2", [x, 0.8, 1.7], [x, 1.9, 1.7], 0.03); }
     for (let i = 0; i < 12; i++) k.ball(["#ffe27a", "#ff7ab8", "#7fe3ff"][i % 3], 0.07, [-1.9 + i * 0.345, 3.1 - (i % 3) * 0.06, 0.6]);
   } },
@@ -330,17 +329,14 @@ export const PROPS: Record<string, { ppm: number; view?: [number, number, number
     k.box("#f2c3a0", [4.2, 6, 2.4], [0, 3, -0.6]); k.box("#b5553a", [4.4, 0.35, 2.6], [0, 6.1, -0.6]);
     for (const y of [2.6, 4.5]) { for (const x of [-1.3, 0, 1.3]) { k.box("#5a3320", [0.85, 1.05, 0.08], [x, y, 0.62]); k.box("#ffe08a", [0.62, 0.82, 0.06], [x, y, 0.67]); } k.box("#ffffff", [4.1, 0.12, 0.5], [0, y - 0.68, 0.8]); for (let i = 0; i < 11; i++) k.limb("#ffffff", [-1.95 + i * 0.39, y - 0.65, 1], [-1.95 + i * 0.39, y - 0.3, 1], 0.025); }
     k.box("#3a2234", [1.4, 1.4, 0.1], [0, 0.7, 0.62]);
-    k.panel(3.3, 0.6, [0, 5.65, 0.66], (c, w, h) => { c.fillStyle = "#1f55a8"; c.fillRect(0, 0, w, h); text(c, "होटल माछापुच्छ्रे", w / 2, h * 0.55, 66, "#fff"); });
+    k.sign(3.3, 0.6, [0, 5.65, 0.66], "#1f55a8");
   } },
 };
 
 /** Brown tourist signs announcing each famous place. */
-const BOARDS: Record<string, [string, string]> = {
-  lakeside: ["लेकसाइड", "Lakeside"], barahi: ["ताल बाराही", "Tal Barahi Temple"], falls: ["पाताले छाँगो", "Davis Falls"], stupa: ["विश्व शान्ति स्तूप", "World Peace Stupa"],
-  museum: ["पर्वतीय संग्रहालय", "Mountain Museum"], temple: ["विन्ध्यवासिनी", "Bindhyabasini Temple"], sarangkot: ["सराङकोट", "Sarangkot"],
-};
-for (const [id, [ne, en]] of Object.entries(BOARDS)) PROPS[`board-${id}`] = { ppm: 46, build: (k) => {
+const BOARDS = ["lakeside", "barahi", "falls", "stupa", "museum", "temple", "sarangkot"];
+for (const id of BOARDS) PROPS[`board-${id}`] = { ppm: 46, build: (k) => {
   for (const x of [-1.1, 1.1]) k.limb("#c4ccdf", [x, 0, 0], [x, 3, 0], 0.07);
   k.box("#1a0f2b", [3.5, 1.5, 0.08], [0, 3.1, 0], [0, 0, 0], 0.08);
-  k.panel(3.36, 1.36, [0, 3.1, 0.07], (c, w, h) => { c.fillStyle = "#7a3f1c"; c.fillRect(0, 0, w, h); c.strokeStyle = "#fff4e2"; c.lineWidth = 8; c.strokeRect(12, 12, w - 24, h - 24); text(c, ne, w / 2, h * 0.37, 74, "#ffd34d", w - 50); text(c, en, w / 2, h * 0.73, 46, "#fff", w - 50); });
+  k.sign(3.36, 1.36, [0, 3.1, 0.07], "#7a3f1c", "#fff4e2");
 } };

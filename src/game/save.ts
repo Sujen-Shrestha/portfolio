@@ -1,10 +1,8 @@
 import { LEVELS, type Difficulty } from "./data/difficulty";
 import { position } from "./sim/race";
+import { digits, LANGUAGES, TEXT, type Language } from "./text";
 import { COUNTDOWN, TICKS, type MapDef, type RaceState } from "./sim/types";
 
-/** The language riders and police shout in. */
-export const LANGUAGES = ["ne", "en"] as const;
-export type Language = (typeof LANGUAGES)[number];
 /** Which sounds are on. */
 export type Sound = { voice: boolean; effects: boolean; music: boolean };
 /** Money in rupees; best times in seconds by map id. */
@@ -13,7 +11,9 @@ export type Save = { version: 1; money: number; best: Record<string, number>; so
 const KEY = "sadak-raja:save";
 export const PRIZES = [5000, 3000, 1500];
 export const FINE = 1000;
-const blank = (): Save => ({ version: 1, money: 0, best: {}, sound: { voice: true, effects: true, music: true }, level: "normal", language: "ne" });
+/** Until the player chooses, follow the browser. */
+const native = (): Language => (typeof navigator !== "undefined" && /^ne\b/i.test(navigator.language ?? "") ? "ne" : "en");
+const blank = (): Save => ({ version: 1, money: 0, best: {}, sound: { voice: true, effects: true, music: true }, level: "normal", language: native() });
 /** Easy and hard races keep their own best times. */
 export const bestKey = (map: MapDef, level: Difficulty) => (level === "normal" ? map.course : `${map.course}:${level}`);
 /** Saves from before sounds were split hold a single mute switch. */
@@ -42,7 +42,7 @@ export function loadSave(storage?: Storage): { save: Save; persistent: boolean }
     const v = read(storage);
     if (newer(v)) return { save: blank(), persistent: false };
     const best = v?.best && typeof v.best === "object" ? Object.entries(v.best).filter(([, t]) => amount(t)) : [];
-    return { save: { version: 1, money: amount(v?.money) ? v.money : 0, best: Object.fromEntries(best), sound: readSound(v), level: LEVELS.find((l) => l === v?.level) ?? "normal", language: LANGUAGES.find((l) => l === v?.language) ?? "ne" }, persistent: true };
+    return { save: { version: 1, money: amount(v?.money) ? v.money : 0, best: Object.fromEntries(best), sound: readSound(v), level: LEVELS.find((l) => l === v?.level) ?? "normal", language: LANGUAGES.find((l) => l === v?.language) ?? native() }, persistent: true };
   } catch { return { save: blank(), persistent: false }; }
 }
 
@@ -68,5 +68,5 @@ export function settle(save: Save, s: RaceState): Save {
   };
 }
 
-export const rupees = (n: number) => `Rs ${n.toLocaleString("en-IN")}`;
-export const fineText = (change: number) => (change < 0 ? `Fine paid: ${rupees(-change)}` : "Nothing in your purse to fine. Lucky you.");
+export const rupees = (n: number, l: Language = "en") => `${TEXT[l].rs} ${digits(l, n.toLocaleString("en-IN"))}`;
+export const fineText = (change: number, l: Language = "en") => (change < 0 ? `${TEXT[l].finePaid}: ${rupees(-change, l)}` : TEXT[l].noFine);

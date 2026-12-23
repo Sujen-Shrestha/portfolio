@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { metres, readHud } from "./readHud";
+import { readHud } from "./readHud";
+import { metres } from "../text";
 import { createRace } from "../sim/race";
 import { BIKES } from "../data/bikes";
 import { POKHARA } from "../data/pokhara";
@@ -11,7 +12,7 @@ function scene() {
   s.riders.forEach((r, i) => { if (r.kind === "rival") r.z = 500 + i * 100; }); // 600 .. 1200
   return s;
 }
-test("distances read naturally", () => { expect([4.4, 340, 999, 1240].map(metres)).toEqual(["4 m", "340 m", "999 m", "1.2 km"]); });
+test("distances read naturally", () => { expect([4.4, 340, 999, 1240].map((m) => metres(m))).toEqual(["4 m", "340 m", "999 m", "1.2 km"]); });
 test("shows the nearest rider ahead and behind, by name", () => {
   const s = scene();
   s.riders[0].z = 830;

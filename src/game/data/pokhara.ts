@@ -2,6 +2,7 @@ import { PATROLS } from "../sim/police";
 import { buildSegments } from "../sim/track";
 import { next } from "../sim/rng";
 import type { MapDef, Site } from "../sim/types";
+import type { Words } from "../text";
 
 const LENGTH = 7000;
 const HALF = 7; // a proper highway; city maps will be narrower
@@ -51,6 +52,17 @@ const sites: Site[] = [
   { id: "temple", name: "Bindhyabasini Temple", nepali: "विन्ध्यवासिनी मन्दिर", z: 5170 },
   { id: "sarangkot", name: "Sarangkot Viewpoint", nepali: "सराङकोट", z: 6460 },
 ];
+const w = (ne: string, en: string): Words => ({ ne, en });
+const areas = [
+  { to: 860, names: [w("लेकसाइड", "Lakeside"), w("हल्लनचोक", "Hallan Chowk"), w("फेवा", "Phewa"), w("सेदी", "Sedi"), w("बैदाम", "Baidam")] },
+  { to: 1700, names: [w("बाराही", "Barahi"), w("खहरे", "Khahare"), w("ड्यामसाइड", "Damside")] },
+  { to: 2750, names: [w("छोरेपाटन", "Chhorepatan"), w("पाताले छाँगो", "Davis Falls"), w("बिरौटा", "Birauta")] },
+  { to: 3800, names: [w("शान्ति स्तूप", "Peace Stupa"), w("पुम्दीकोट", "Pumdikot"), w("कल्लेरी", "Kalleri")] },
+  { to: 4800, names: [w("संग्रहालय", "Museum"), w("रातोपैरो", "Ratopairo"), w("घारीपाटन", "Gharipatan")] },
+  { to: 5700, names: [w("विन्ध्यवासिनी", "Bindhyabasini"), w("बगर", "Bagar"), w("पुरानो बजार", "Old Bazaar"), w("भैरव टोल", "Bhairab Tol")] },
+  { to: Infinity, names: [w("सराङकोट", "Sarangkot"), w("मेथलाङ", "Methlang"), w("कास्कीकोट", "Kaskikot")] },
+];
+const routes = [w("पृथ्वीचोक", "Prithvi Chowk"), w("सराङकोट", "Sarangkot"), w("महेन्द्रपुल", "Mahendrapul"), w("पाताले छाँगो", "Davis Falls"), w("विन्ध्यवासिनी", "Bindhyabasini"), w("शान्ति स्तूप", "Peace Stupa"), w("चिप्लेढुङ्गा", "Chipledhunga"), w("बगर", "Bagar"), w("संग्रहालय", "Museum"), w("लेकसाइड", "Lakeside"), w("हेम्जा", "Hemja"), w("ताल बाराही", "Tal Barahi"), w("बिरौटा", "Birauta")];
 /** The landmark itself: sprite and distance right of the road. Negative stands out in the lake. */
 const LANDMARK: Record<string, [string, number]> = { barahi: ["barahi", -40], falls: ["falls", 34], stupa: ["stupa", 36], museum: ["museum", 35], temple: ["temple", 28], sarangkot: ["viewpoint", 21] };
 const KNOLL: Record<string, number> = { falls: 2.5, stupa: 7, museum: 2.6, temple: 4.5, sarangkot: 6 };
@@ -108,4 +120,4 @@ for (const p of sites) {
   }
 }
 
-export const POKHARA: MapDef = { id: "pokhara", course: "pokhara-tour", name: "Pokhara Lakeside", nepali: "पोखरा", segments, length: LENGTH, half: HALF, sites };
+export const POKHARA: MapDef = { id: "pokhara", course: "pokhara-tour", name: "Pokhara", nepali: "पोखरा", segments, length: LENGTH, half: HALF, sites, areas, routes };

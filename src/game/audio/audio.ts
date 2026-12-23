@@ -2,7 +2,8 @@ import enUrl from "../assets/voices-en.mp3";
 import enMarks from "../assets/voices-en.json";
 import neUrl from "../assets/voices-ne.mp3";
 import neMarks from "../assets/voices-ne.json";
-import type { Language, Sound } from "../save";
+import type { Sound } from "../save";
+import type { Language } from "../text";
 import { createCues, heard, type Line } from "./cues";
 import { heatLevel } from "../sim/police";
 import { signalLit, TUMBLE } from "../sim/riding";
@@ -22,7 +23,7 @@ export function createAudio() {
   let ctx: AudioContext | null = null, master: GainNode, voiceOut: GainNode, musicOut: GainNode, noise: AudioBuffer, on: Sound = { voice: true, effects: true, music: true };
   let engine: { a: OscillatorNode; b: OscillatorNode; g: GainNode; f: BiquadFilterNode }, wind: GainNode, siren: { o: OscillatorNode; g: GainNode };
   let nextNote = 0, count = 0, lastHorn = 0, lastPass = 0, lastSpeed = 0, wasBraking = false;
-  let language: Language = "ne", speaking = 0, bed: GainNode, tune: GainNode, water: GainNode, wasLit = false, lastGear = 0, lastMoo = 0, lastBell = 0;
+  let language: Language = "en", speaking = 0, bed: GainNode, tune: GainNode, water: GainNode, wasLit = false, lastGear = 0, lastMoo = 0, lastBell = 0;
   const cues = createCues(), voices: Partial<Record<Language, AudioBuffer>> = {}, fetching = new Set<Language>();
 
   /** Fetch the chosen language once. The race never waits for it; without voices the rest still plays. */

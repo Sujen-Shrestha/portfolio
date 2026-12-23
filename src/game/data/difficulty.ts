@@ -1,9 +1,9 @@
 import type { VehicleKind } from "../sim/types";
+import type { Words } from "../text";
 
 export type Difficulty = "easy" | "normal" | "hard";
 type Rules = {
-  name: string;
-  nepali: string;
+  name: Words;
   /** Officers on the whole route, and how many may chase the player at once. */
   officers: number;
   pursuers: number;
@@ -18,14 +18,16 @@ type Rules = {
   spread: number;
   /** Vehicles heavy enough to knock the player off; the rest only shove. */
   knocks: VehicleKind[];
+  /** How hard they must hit to do it: closing speed in m/s. Above 13 a passing vehicle cannot fell someone standing still. */
+  knockAt: number;
   /** Ticks after remounting in which no vehicle can touch the player. */
   mercy: number;
 };
 const HEAVY: VehicleKind[] = ["truck", "micro", "microbus"];
 
 export const RULES: Record<Difficulty, Rules> = {
-  easy: { name: "Easy", nepali: "सजिलो", officers: 1, pursuers: 1, roadblocks: false, aggression: 0.35, hunts: false, pace: -1.5, spread: 1.9, knocks: HEAVY, mercy: 360 },
-  normal: { name: "Normal", nepali: "ठिकै", officers: 5, pursuers: 2, roadblocks: true, aggression: 1, hunts: true, pace: 0, spread: 1, knocks: [...HEAVY, "bus", "coach"], mercy: 240 },
-  hard: { name: "Hard", nepali: "गाह्रो", officers: 5, pursuers: 3, roadblocks: true, aggression: 1.5, hunts: true, pace: 0.5, spread: 0.8, knocks: [...HEAVY, "bus", "coach", "jeep", "tractor", "taxi", "tempo", "cow"], mercy: 150 },
+  easy: { name: { en: "Easy", ne: "सजिलो" }, officers: 1, pursuers: 1, roadblocks: false, aggression: 0.35, hunts: false, pace: -1.5, spread: 1.9, knocks: HEAVY, knockAt: 18, mercy: 360 },
+  normal: { name: { en: "Normal", ne: "ठिकै" }, officers: 5, pursuers: 2, roadblocks: true, aggression: 1, hunts: true, pace: 0, spread: 1, knocks: [...HEAVY, "bus", "coach"], knockAt: 14, mercy: 240 },
+  hard: { name: { en: "Hard", ne: "गाह्रो" }, officers: 5, pursuers: 3, roadblocks: true, aggression: 1.5, hunts: true, pace: 0.5, spread: 0.8, knocks: [...HEAVY, "bus", "coach", "jeep", "tractor", "taxi", "tempo", "cow"], knockAt: 10, mercy: 150 },
 };
 export const LEVELS = Object.keys(RULES) as Difficulty[];

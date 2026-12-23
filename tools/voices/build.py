@@ -27,8 +27,10 @@ NEPALI = {
     "nostart": ("स्टार्ट भएन!", [11, 7, 3], 1.08, 1.05),
     "help": ("बचाऊ!", [16, 11, 9], 1.08, 1.15),
     "three": ("तीन", [14, 11, 9], 1.08, 1.0), "two": ("दुई", [14, 11, 3], 1.08, 1.0), "one": ("एक", [16, 14, 9], 1.08, 1.0), "go": ("जाऊँ!", [11, 7, 5], 1.08, 1.08),
-    "lakeside": ("लेकसाइड, लेकसाइड, लेकसाइड!", [7, 5, 11], 1.08, 1.06),
-    "chowk": ("पृथ्वीचोक, पृथ्वीचोक!", [3, 2, 16], 1.08, 1.04),
+    "lakeside": ("लेकसाइड, लेकसाइड!", [7, 5], 1.08, 1.06), "barahi": ("ताल बाराही, ताल बाराही!", [3, 16], 1.08, 1.04),
+    "falls": ("पाताले छाँगो, पाताले छाँगो!", [7, 11], 1.08, 1.06), "stupa": ("शान्ति स्तूप, शान्ति स्तूप!", [5, 3], 1.08, 1.04),
+    "museum": ("संग्रहालय, संग्रहालय!", [11, 7], 1.08, 1.06), "temple": ("विन्ध्यवासिनी, विन्ध्यवासिनी!", [16, 3], 1.08, 1.04),
+    "sarangkot": ("सराङकोट, सराङकोट!", [7, 5], 1.08, 1.06),
 }
 # Speakers 87, 92 and 26 have Indian accents, the nearest this voice has to Nepali English.
 ENGLISH = {
@@ -48,8 +50,10 @@ ENGLISH = {
     "nostart": ("Come on, start!", [26, 92, 87], 1.0, 1.05),
     "help": ("Help me!", [92, 26, 87], 1.0, 1.12),
     "three": ("Three!", [92, 26], 1.0, 1.0), "two": ("Two!", [92, 26], 1.0, 1.0), "one": ("One!", [92, 26], 1.0, 1.0), "go": ("Let's go!", [92, 26], 1.0, 1.06),
-    "lakeside": ("Lakeside, Lakeside, Lakeside!", [26, 92], 0.95, 1.05),
-    "chowk": ("Prithvi Chowk, Prithvi Chowk!", [92, 26], 0.95, 1.04),
+    "lakeside": ("Lakeside, Lakeside!", [26, 92], 0.95, 1.05), "barahi": ("Barahi Temple, Barahi Temple!", [92, 26], 0.95, 1.04),
+    "falls": ("Davis Falls, Davis Falls!", [26, 92], 0.95, 1.05), "stupa": ("Peace Stupa, Peace Stupa!", [92, 26], 0.95, 1.04),
+    "museum": ("Mountain Museum, Mountain Museum!", [26, 92], 0.95, 1.05), "temple": ("Old temple, old temple!", [92, 26], 0.95, 1.04),
+    "sarangkot": ("Sarangkot, Sarangkot!", [26, 92], 0.95, 1.05),
 }
 GAP = 0.12
 out = Path(__file__).resolve().parents[2] / "src/game/assets"
@@ -74,6 +78,6 @@ listing = tmp / "list.txt"
 silence = tmp / "gap.wav"
 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono", "-t", str(GAP), silence], check=True)
 listing.write_text("".join(f"file '{p}'\nfile '{silence}'\n" for p in parts))
-subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", listing, "-c:a", "libmp3lame", "-b:a", "48k", out / f"voices-{language}.mp3"], check=True)
+subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", listing, "-c:a", "libmp3lame", "-b:a", "40k", out / f"voices-{language}.mp3"], check=True)
 (out / f"voices-{language}.json").write_text(json.dumps(marks) + "\n")
 print(len(parts), "takes,", round(at, 1), "s")

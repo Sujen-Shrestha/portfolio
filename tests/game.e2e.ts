@@ -158,8 +158,7 @@ test("Play shows Pokhara's own painting for at least 1.2 s before the race", asy
   const t = Date.now();
   await game(page).getByRole("button", { name: /^Play/ }).click();
   await expect(game(page)).toHaveAttribute("data-state", "place");
-  await expect(game(page).getByText("पोखरा")).toBeVisible();
-  await expect(game(page).getByText("Pokhara Lakeside")).toBeVisible();
+  await expect(game(page).getByText("Pokhara", { exact: true })).toBeVisible();
   await expect(game(page)).toHaveAttribute("data-state", "racing", { timeout: 10_000 });
   expect(Date.now() - t).toBeGreaterThan(1200);
 });
@@ -171,10 +170,10 @@ test("the settings page switches sounds separately and remembers them, the diffi
   await expect(toggle(page, "Music")).toHaveCount(0); // settings have a page of their own
   await settings(page);
   await expect(game(page)).toHaveAttribute("data-state", "settings");
-  for (const name of ["Music", "Easy", "English"]) await toggle(page, name).click();
+  for (const name of ["Music", "Easy"]) await toggle(page, name).click();
   await open(page);
   await settings(page);
-  for (const [name, on] of [["Voices", "true"], ["Effects", "true"], ["Music", "false"], ["Easy", "true"], ["Normal", "false"], ["English", "true"], ["Nepali", "false"]]) await expect(toggle(page, name)).toHaveAttribute("aria-pressed", on);
+  for (const [name, on] of [["Voices", "true"], ["Effects", "true"], ["Music", "false"], ["Easy", "true"], ["Normal", "false"], ["English", "true"], ["नेपाली", "false"]]) await expect(toggle(page, name)).toHaveAttribute("aria-pressed", on);
   await page.keyboard.press("Escape");
   await expect(game(page)).toHaveAttribute("data-state", "menu");
 });
@@ -183,11 +182,11 @@ test("only the chosen language's voices are fetched, and changing it fetches the
   const got: string[] = [];
   page.on("request", (r) => { const m = r.url().match(/voices-(ne|en)[^/]*\.mp3$/); if (m) got.push(m[1]); });
   await race(page);
-  await expect.poll(() => got).toEqual(["ne"]);
+  await expect.poll(() => got).toEqual(["en"]);
   await page.keyboard.press("Escape");
   await settings(page);
-  await toggle(page, "English").click();
-  await expect.poll(() => got).toEqual(["ne", "en"]);
+  await toggle(page, "नेपाली").click();
+  await expect.poll(() => got).toEqual(["en", "ne"]);
 });
 
 test("each sound switch silences its own sounds", async ({ page }) => {
@@ -263,7 +262,7 @@ const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getIte
 
 test("finishing shows the result, pays the prize and can go again", async ({ page }) => {
   await edit(page, /data\/pokhara\.ts/, "const LENGTH = 7e3", "const LENGTH = 160");
-  await edit(page, /sim\/rivals\.ts/, "pace: 34.2", "pace: 4");
+  await edit(page, /sim\/rivals\.ts/, "pace: 33.4", "pace: 4");
   await race(page);
   await page.keyboard.down("ArrowUp");
   await expect(game(page)).toHaveAttribute("data-state", "over", { timeout: 25_000 });
@@ -292,7 +291,7 @@ test("being caught by the police ends the race with a fine", async ({ page }) =>
 
 test("the picture keeps moving after a landed hit and a restart", async ({ page }) => {
   await edit(page, /sim\/combat\.ts/, "REACH_X = 2.2", "REACH_X = 20");
-  await edit(page, /sim\/rivals\.ts/, "pace: 34.2", "pace: 5");
+  await edit(page, /sim\/rivals\.ts/, "pace: 33.4", "pace: 5");
   await ride(page);
   for (let i = 0; i < 6; i++) { await page.keyboard.press("Space"); await page.waitForTimeout(300); }
   await page.keyboard.press("Escape");
@@ -307,7 +306,7 @@ test("the picture keeps moving after a landed hit and a restart", async ({ page 
 
 test("a win is banked at the line, even if you leave straight away", async ({ page }) => {
   await edit(page, /data\/pokhara\.ts/, "const LENGTH = 7e3", "const LENGTH = 160");
-  await edit(page, /sim\/rivals\.ts/, "pace: 34.2", "pace: 4");
+  await edit(page, /sim\/rivals\.ts/, "pace: 33.4", "pace: 4");
   await race(page);
   await page.keyboard.down("ArrowUp");
   await expect.poll(async () => (await saved(page))?.money, { timeout: 20_000, intervals: [50] }).toBe(5000);
@@ -424,8 +423,17 @@ test("the indicator on the handlebar winks on the side you turn to", async ({ pa
   await race(page);
   await page.keyboard.down("d");
   await expect(page.locator('.sr-blink.on[data-side="right"]')).toBeVisible({ timeout: 8000 });
-  await expect(page.locator('.sr-blink.on[data-side="right"]')).toHaveCount(0, { timeout: 3000 });
-  await expect(page.locator('.sr-blink.on[data-side="left"]')).toHaveCount(0);
+  // Watch every frame: looking now and then can keep landing on the same half of the blink.
+  const seen = await page.evaluate(() => new Promise<{ off: boolean; left: boolean }>((done) => {
+    const out = { off: false, left: false }, end = performance.now() + 3000;
+    const look = () => {
+      if (document.querySelector('.sr-blink.on[data-side="left"]')) out.left = true;
+      if (!document.querySelector('.sr-blink.on[data-side="right"]')) out.off = true;
+      if (out.off || performance.now() > end) done(out); else requestAnimationFrame(look);
+    };
+    look();
+  }));
+  expect(seen).toEqual({ off: true, left: false });
   await page.keyboard.up("d");
 });
 
@@ -461,4 +469,62 @@ test("the brake light glows red on the bike while braking", async ({ page }) => 
     return { off: shot(0), on: shot(8) };
   });
   expect(red.on).toBeGreaterThan(red.off + 100);
+});
+
+test("in Nepali no English is left on any screen, and it is remembered", async ({ page }) => {
+  await edit(page, /data\/pokhara\.ts/, "const LENGTH = 7e3", "const LENGTH = 160");
+  await edit(page, /sim\/rivals\.ts/, "pace: 33.4", "pace: 4");
+  await open(page);
+  await game(page).getByRole("button", { name: "नेपाली" }).click();
+  // Everything readable, apart from the names of keys, licences and the way back to English.
+  const latin = () => game(page).evaluate((el) => {
+    const copy = el.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll("kbd, .sr-credit, [lang=en], defs").forEach((n) => n.remove());
+    return [...(copy.textContent ?? "").matchAll(/[A-Za-z0-9]+/g)].map((m) => m[0]);
+  });
+  expect(await latin()).toEqual([]);
+  await game(page).getByRole("button", { name: "सेटिङ" }).click();
+  expect(await latin()).toEqual([]);
+  await page.keyboard.press("Escape");
+  await open(page);
+  await game(page).getByRole("button", { name: /^सुरु/ }).click();
+  expect(await latin()).toEqual([]);
+  await expect(game(page)).toHaveAttribute("data-state", "racing", { timeout: 10_000 });
+  await page.keyboard.down("w");
+  await page.waitForTimeout(4500);
+  expect(await latin()).toEqual([]);
+  await page.screenshot({ path: "test-results/nepali.png" });
+  await page.keyboard.press("Escape");
+  if ((await game(page).getAttribute("data-state")) === "paused") { expect(await latin()).toEqual([]); await page.keyboard.press("Escape"); }
+  await page.keyboard.down("w");
+  await expect(game(page)).toHaveAttribute("data-state", "over", { timeout: 25_000 });
+  expect(await latin()).toEqual([]);
+});
+
+test("WASD keeps working when nothing on the page has the keyboard", async ({ page }) => {
+  await race(page);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  await expect(game(page)).toHaveAttribute("data-state", "racing");
+  await page.keyboard.down("w");
+  await expect.poll(() => speed(page), { timeout: 8_000 }).toBeGreaterThan(20);
+});
+
+test("a key held through a pause still drives after Resume", async ({ page }) => {
+  await race(page);
+  await page.keyboard.down("w");
+  await page.keyboard.press("Escape");
+  await expect(game(page)).toHaveAttribute("data-state", "paused");
+  await page.keyboard.press("Escape");
+  await expect(game(page)).toHaveAttribute("data-state", "racing");
+  await page.keyboard.down("w"); // a second down without an up is how a held key repeats
+  await expect.poll(() => speed(page), { timeout: 8_000 }).toBeGreaterThan(20);
+});
+
+test("menu buttons carry icons, and each language its flag", async ({ page }) => {
+  await open(page);
+  for (const [name, icon] of [[/^Play/, "play"], ["Settings", "settings"], ["नेपाली", "flag-ne"]] as const) await expect(game(page).getByRole("button", { name }).locator(`svg[data-icon="${icon}"]`)).toBeVisible();
+  await game(page).getByRole("button", { name: "Settings" }).click();
+  await expect(toggle(page, "नेपाली").locator('svg[data-icon="flag-ne"]')).toBeVisible();
+  await expect(toggle(page, "English").locator('svg[data-icon="flag-en"]')).toBeVisible();
 });

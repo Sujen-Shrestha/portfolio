@@ -18,6 +18,8 @@ import { Loading, PlaceLoading } from "./Loading";
 import { Menu } from "./Menu";
 import { Paused, Sheet } from "./Overlays";
 import { Settings } from "./Settings";
+import { Lang } from "./lang";
+import { TEXT } from "../text";
 import { readResult, Results, type Result } from "./Results";
 import { track } from "../../analytics";
 
@@ -50,7 +52,7 @@ export default function Game({ active }: { active: boolean }) {
 
   const load = useCallback(() => {
     setScreen("loading");
-    loadAssets(setProgress).then(() => setScreen("menu"), () => setScreen("failed"));
+    loadAssets(setProgress, saveRef.current.language).then(() => setScreen("menu"), () => setScreen("failed"));
   }, []);
   useEffect(load, [load]);
 
@@ -63,6 +65,7 @@ export default function Game({ active }: { active: boolean }) {
     const au = (audio.current = createAudio());
     au.setSound(saveRef.current.sound);
     au.setLanguage(saveRef.current.language);
+    sc.setLanguage(saveRef.current.language);
     alive.current = true;
     let quality = 1, after = 0, bars = 0;
 
@@ -75,7 +78,7 @@ export default function Game({ active }: { active: boolean }) {
         const s = race.current!;
         step(s, { player: kb.read(!!s.riders[0].weapon) });
         sc.notice(s);
-        if (s.tick % 6 === 0) setHud(readHud(s));
+        if (s.tick % 6 === 0) setHud(readHud(s, saveRef.current.language));
         after = s.phase === "over" ? after + 1 : 0;
         au.update(s);
         if (after === LINGER) setScreen("over");
@@ -146,12 +149,21 @@ export default function Game({ active }: { active: boolean }) {
       else if (now.current === "settings") setScreen(back.current);
       else setScreen(now.current === "paused" ? "racing" : "menu");
     };
+    // A click on bare desktop or title bar leaves the keyboard with nobody: take it back, first press included.
+    const stray = (e: KeyboardEvent) => {
+      if (e.target !== document.body || !focused.current || (now.current !== "racing" && now.current !== "place")) return;
+      takeFocus();
+      if (el.dispatchEvent(new KeyboardEvent("keydown", { key: e.key, code: e.code, repeat: e.repeat, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, shiftKey: e.shiftKey, bubbles: true, cancelable: true }))) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener("keydown", stray, true);
     el.addEventListener("focusout", out);
     el.addEventListener("keydown", key);
     window.addEventListener("blur", pause);
     document.addEventListener("visibilitychange", hide);
-    return () => { el.removeEventListener("focusout", out); el.removeEventListener("keydown", key); window.removeEventListener("blur", pause); document.removeEventListener("visibilitychange", hide); };
-  }, [pause, fullscreen]);
+    return () => { window.removeEventListener("keydown", stray, true); el.removeEventListener("focusout", out); el.removeEventListener("keydown", key); window.removeEventListener("blur", pause); document.removeEventListener("visibilitychange", hide); };
+  }, [pause, fullscreen, takeFocus]);
 
   useEffect(() => {
     let was = false;
@@ -186,7 +198,7 @@ export default function Game({ active }: { active: boolean }) {
   const begin = () => {
     race.current = createRace({ map: POKHARA, seed: Date.now() | 0, playerBike: BIKES.commuter, level: saveRef.current.level });
     scene.current?.reset();
-    setHud(readHud(race.current));
+    setHud(readHud(race.current, saveRef.current.language));
     track("game_race_started", { map: POKHARA.id, level: saveRef.current.level });
     setScreen(focused.current && document.hasFocus() ? "racing" : "paused");
   };
@@ -194,23 +206,28 @@ export default function Game({ active }: { active: boolean }) {
     const next = { ...save, ...part };
     audio.current?.setSound(next.sound);
     audio.current?.setLanguage(next.language);
+    scene.current?.setLanguage(next.language);
+    if (race.current) { scene.current?.draw(race.current, 1); setHud(readHud(race.current, next.language)); }
     keep(next);
   };
   const settings = (from: typeof back.current) => { back.current = from; setScreen("settings"); };
 
+  const t = TEXT[save.language];
   return (
-    <div className="sadak" ref={root} tabIndex={-1} data-state={screen}>
-      <canvas ref={canvas} aria-label="Race view" />
+    <Lang.Provider value={save.language}>
+    <div className="sadak" lang={save.language} ref={root} tabIndex={-1} data-state={screen}>
+      <canvas ref={canvas} aria-label={t.raceView} />
       {hud && (screen === "racing" || screen === "paused") && <Hud d={hud} />}
       
       {screen === "loading" && <Loading progress={progress} />}
-      {screen === "failed" && <Sheet title="Couldn't load the game art" nepali="ओहो!"><button className="sr-btn hot" onClick={load}>Retry</button></Sheet>}
-      {screen === "menu" && <Menu save={save} persistent={persistent} onPlay={play} onSettings={() => settings("menu")} />}
+      {screen === "failed" && <Sheet title={t.failed}><button className="sr-btn hot" onClick={load}>{t.retry}</button></Sheet>}
+      {screen === "menu" && <Menu save={save} persistent={persistent} onPlay={play} onSettings={() => settings("menu")} onLanguage={(language) => change({ language })} />}
       {screen === "settings" && <Settings save={save} persistent={persistent} midRace={back.current === "paused"} onChange={change} onBack={() => setScreen(back.current)} />}
       {screen === "place" && <PlaceLoading map={POKHARA} progress={progress} />}
       {screen === "paused" && <Paused onResume={() => setScreen("racing")} onRestart={begin} onSettings={() => settings("paused")} onQuit={() => setScreen("menu")} />}
       {screen === "over" && result && <Results r={result} save={save} persistent={persistent} onAgain={begin} onMenu={() => setScreen("menu")} />}
-      {document.fullscreenEnabled && <button className="sr-corner" onMouseDown={(e) => e.preventDefault()} onClick={fullscreen} aria-label={full ? "Exit full screen" : "Full screen"} title={full ? "Exit full screen (F)" : "Full screen (F)"}>{full ? "✕" : "⛶"}</button>}
+      {document.fullscreenEnabled && <button className="sr-corner" onMouseDown={(e) => e.preventDefault()} onClick={fullscreen} aria-label={full ? t.exitFullScreen : t.fullScreen} title={full ? t.exitFullScreen : t.fullScreen}>{full ? "✕" : "⛶"}</button>}
     </div>
+    </Lang.Provider>
   );
 }

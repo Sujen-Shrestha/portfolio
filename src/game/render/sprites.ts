@@ -3,9 +3,10 @@ import { RIVALS } from "../data/rivals";
 import { moveOf } from "../sim/combat";
 import { TUMBLE } from "../sim/riding";
 import type { Rider, Vehicle } from "../sim/types";
+import type { SignWord } from "./signs";
 
-/** x, y, width, height, anchor x, anchor y (from the frame's top-left), pixels per metre. */
-type Frame = [number, number, number, number, number, number, number];
+/** x, y, width, height, anchor x, anchor y (from the frame's top-left), pixels per metre, and any blank sign panels: centre x, centre y, width, height. */
+type Frame = [number, number, number, number, number, number, number, [number, number, number, number][]?];
 const ATLAS = frames as unknown as Record<string, Frame>;
 
 let sheet: CanvasImageSource | null = null;
@@ -70,8 +71,21 @@ export function vehicleFrame(v: Vehicle, tick: number, half = 5): string {
   return `${v.kind}-${v.speed < 0 ? "front" : "back"}`;
 }
 
+export const hasSigns = (name: string) => !!ATLAS[name]?.[7];
+/** Letter the blank panels of a sprite whose foot is at (x, y); k is screen pixels per sprite pixel. */
+function letter(ctx: CanvasRenderingContext2D, f: Frame, x: number, y: number, k: number, words: SignWord[]) {
+  f[7]?.forEach(([cx, cy, w, h], i) => {
+    const s = words[i], size = Math.round((s?.size ?? 0) * h * k * 2) / 2;
+    if (size < 4) return; // too far to read
+    ctx.font = `${size}px "Yatra One", sans-serif`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = s.color;
+    ctx.fillText(s.text, x + (cx - f[4]) * k, y + (cy - f[5]) * k, w * k * 0.93);
+    ctx.textBaseline = "alphabetic";
+  });
+}
+
 /** Draw a sprite standing at (x, y); scale is screen pixels per metre. */
-export function drawSprite(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, scale: number, flip = false, turn = 0): void {
+export function drawSprite(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, scale: number, flip = false, turn = 0, words?: SignWord[]): void {
   const f = ATLAS[name];
   if (!f || !sheet) return;
   const [sx, sy, w, h, ax, ay, ppm] = f;
@@ -85,11 +99,12 @@ export function drawSprite(ctx: CanvasRenderingContext2D, name: string, x: numbe
     ctx.drawImage(sheet, sx, sy, w, h, -ax * k, -ay * k, w * k, h * k);
     ctx.restore();
   } else ctx.drawImage(sheet, sx, sy, w, h, x - ax * k, y - ay * k, w * k, h * k);
+  if (words && !flip && !turn) letter(ctx, f, x, y, k, words);
 }
 
 /** A landmark settled into the evening: hazed by distance, its foot in the colour of the hill. One canvas each, repainted only as the haze changes. */
 const settled = new Map<string, { cv: HTMLCanvasElement; level: number }>();
-export function drawLandmark(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, scale: number, haze: number): void {
+export function drawLandmark(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, scale: number, haze: number, words?: SignWord[]): void {
   const f = ATLAS[name];
   if (!f || !sheet) return;
   const [sx, sy, w, h, ax, ay, ppm] = f, k = scale / ppm, level = Math.round(haze * 10);
@@ -108,4 +123,5 @@ export function drawLandmark(ctx: CanvasRenderingContext2D, name: string, x: num
     c.fillStyle = `rgba(196,112,140,${0.08 + level * 0.06})`; c.fillRect(0, 0, w, h);
   }
   ctx.drawImage(s.cv, x - ax * k, y - ay * k, w * k, h * k);
+  if (words) letter(ctx, f, x, y, k, words);
 }

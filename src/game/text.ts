@@ -1,0 +1,55 @@
+/** Everything the game says on screen, once per language. [Square brackets] mark keyboard keys. */
+export const LANGUAGES = ["ne", "en"] as const;
+export type Language = (typeof LANGUAGES)[number];
+export type Words = Record<Language, string>;
+
+const en = {
+  play: "Play", settings: "Settings", back: "Back", resume: "Resume", restart: "Restart", quit: "Quit race", again: "Race again", menu: "Menu", retry: "Retry",
+  paused: "Paused", failed: "Couldn't load the game art", loading: "Loading", loadingGame: "Loading the game", raceView: "Race view", routeMap: "Route map",
+  fullScreen: "Full screen", exitFullScreen: "Exit full screen", best: "Best", notSaved: "Progress won't be saved in this browser",
+  language: "Language", sound: "Sound", voices: "Voices", effects: "Effects", music: "Music", difficulty: "Difficulty", fromNext: "From your next race",
+  controls: [["[W] [S] or [↑] [↓]", "Go / brake"], ["[A] [D] or [←] [→]", "Steer"], ["[Space]", "Punch / weapon"], ["[Enter]", "Kick"], ["Off the bike", "hold [W] or [↑] to run"], ["[Esc]", "Pause"], ["[F]", "Full screen"]],
+  jokes: ["Go slowly, the tea is still hot.", "Honk all you like, the cow isn't listening.", "Don't overtake, there's a jam up there too.", "Wear the helmet, fix your hair later.", "“I'll be there in five minutes!”"],
+  m: "m", km: "km", kmh: "km/h", rpm: "RPM ×1000", neutral: "N", rs: "Rs",
+  stamina: "Stamina", bike: "Bike", you: "You", fists: "Fists", lathi: "Lathi", chain: "Chain", umbrella: "Umbrella",
+  first: "You're first!", ahead: "Rider ahead", behind: "Rider behind", next: "Next place", police: "Police", down: "down", beside: "Beside you!", away: "away",
+  count: ["3", "2", "1"], go: "GO!", lookOut: "Look out behind!", keepLeft: "Roadblock! Keep left", keepRight: "Roadblock! Keep right", lake: "The lake!", hurry: "Police! Hurry!",
+  ouch: "Ouch!", starting: "Kick-starting…", dying: "Come on, start!", run: "Run to your bike!", runHelp: "Hold [W] or [↑] to run faster, [A] [D] to dodge riders", lastCrash: "one more crash kills it",
+  time: "Time", newBest: "New best!", prize: "Prize", purse: "Purse", finePaid: "Fine paid", noFine: "Nothing in your purse to fine. Lucky you.",
+  won: "You won", places: ["2nd place", "3rd place", "4th place", "5th place", "6th place", "7th place", "8th place"],
+  busted: "Busted", drowned: "Lost in Phewa Lake", crushed: "Run over", wrecked: "Bike wrecked",
+  tryTop3: "Finish in the top 3 to win prize money.", drownedWhy: "The lake keeps the bike. Stay off the left bank.", crushedWhy: "Too many riders went over you on foot. Dodge them, and watch who you annoy.", wreckedWhy: "It wouldn't start again. Five hard crashes finish a bike.",
+  shouts: {
+    punch: ["WHACK!", "SMACK!", "BAM!"], kick: ["THUD!", "BOOT!"], weapon: ["CRACK!", "CLANG!"], crash: ["Ouch!", "Oh no!", "CRASH!"], steal: ["It's mine!"], jump: ["Woohoo!"], roadblock: ["STOP!"], alarm: ["COPS!"], heat: ["Hey, stop!"], splash: ["SPLASH!"],
+    bump: ["BUMP!", "Hey!"], cheer: ["Hooray!", "Oh yes!", "Ha ha ha!", "Got them!"], start: ["VROOM!"], stall: ["Won't start!"], lead: ["First!"], nearmiss: ["Phew!", "So close!", "Whoa!"], trample: ["Run over!", "Ouch!"],
+  } as Record<string, string[]>,
+};
+export type Text = typeof en;
+
+const ne: Text = {
+  play: "सुरु गर", settings: "सेटिङ", back: "फर्क", resume: "जारी राख", restart: "फेरि सुरु", quit: "दौड छाड", again: "फेरि दौड", menu: "मेनु", retry: "फेरि प्रयास",
+  paused: "एकछिन!", failed: "खेलका चित्र खुलेनन्", loading: "खुल्दैछ", loadingGame: "खेल खुल्दैछ", raceView: "दौडको दृश्य", routeMap: "बाटोको नक्सा",
+  fullScreen: "पूरा स्क्रिन", exitFullScreen: "पूरा स्क्रिनबाट निस्क", best: "उत्कृष्ट", notSaved: "यो ब्राउजरमा प्रगति बचत हुँदैन",
+  language: "भाषा", sound: "ध्वनि", voices: "आवाज", effects: "प्रभाव", music: "सङ्गीत", difficulty: "कठिनाइ", fromNext: "अर्को दौडदेखि",
+  controls: [["[W] [S] वा [↑] [↓]", "अगाडि / ब्रेक"], ["[A] [D] वा [←] [→]", "मोड्ने"], ["[Space]", "मुक्का / हतियार"], ["[Enter]", "लात"], ["बाइकबाट खसे", "दौडिन [W] वा [↑]"], ["[Esc]", "रोक्ने"], ["[F]", "पूरा स्क्रिन"]],
+  jokes: ["बिस्तारै जानुहोस्, चिया तातै छ।", "हर्न बजाउनुहोस्, गाईले सुन्दैन।", "ओभरटेक नगर्नुहोस्, अगाडि पनि जाम छ।", "हेलमेट लगाउनुहोस्, कपाल पछि मिलाउनुहोस्।", "पाँच मिनेटमा पुग्छु!"],
+  m: "मि", km: "किमि", kmh: "किमि/घण्टा", rpm: "आरपीएम ×१०००", neutral: "न", rs: "रु",
+  stamina: "तागत", bike: "बाइक", you: "तिमी", fists: "मुक्का", lathi: "लाठी", chain: "साङ्लो", umbrella: "छाता",
+  first: "तिमी पहिलो!", ahead: "अगाडिको सवार", behind: "पछाडिको सवार", next: "अर्को ठाउँ", police: "प्रहरी", down: "ढले", beside: "छेउमै!", away: "टाढा",
+  count: ["३", "२", "१"], go: "जाऊँ!", lookOut: "हट! पछाडि हेर!", keepLeft: "अवरोध! बायाँ लाग", keepRight: "अवरोध! दायाँ लाग", lake: "ताल! ताल!", hurry: "प्रहरी! छिटो!",
+  ouch: "ऐया!", starting: "स्टार्ट गर्दै…", dying: "ए, स्टार्ट हो न!", run: "बाइकतिर दौड!", runHelp: "छिटो दौडिन [W] वा [↑], सवार छल्न [A] [D]", lastCrash: "अब एक ठक्करमा सकिन्छ",
+  time: "समय", newBest: "नयाँ कीर्तिमान!", prize: "पुरस्कार", purse: "थैली", finePaid: "जरिवाना", noFine: "थैली खाली, जरिवाना लागेन। भाग्यमानी!",
+  won: "सडकको राजा!", places: ["दोस्रो स्थान", "तेस्रो स्थान", "चौथो स्थान", "पाँचौँ स्थान", "छैटौँ स्थान", "सातौँ स्थान", "आठौँ स्थान"],
+  busted: "पक्राउ!", drowned: "फेवामा डुब्यो!", crushed: "कुल्चियो!", wrecked: "बाइक सकियो!",
+  tryTop3: "पुरस्कार पाउन पहिलो तीनमा पर्नुपर्छ।", drownedWhy: "बाइक तालले लग्यो। बायाँ किनारबाट टाढै बस।", crushedWhy: "धेरै सवारले कुल्चे। छल्न सिक, र कसलाई रिस उठाउँछौ हेर।", wreckedWhy: "बाइक फेरि स्टार्ट भएन। पाँच ठूला ठक्करमा बाइक सकिन्छ।",
+  shouts: {
+    punch: ["ढ्याप!", "चटाक!", "भुस्स!"], kick: ["धड्याम!", "ढ्याङ!"], weapon: ["ठ्वाक!", "ढ्याङ!"], crash: ["ऐया!", "आम्मै!", "लौ मर्‍यो!"], steal: ["मेरो भयो!"], jump: ["हुर्रे!"], roadblock: ["रोक्!"], alarm: ["मामा आयो!"], heat: ["ए रोक!"], splash: ["छप्ल्याङ्!"],
+    bump: ["ठ्याक!", "ओइ!"], cheer: ["हुर्रे!", "यस्तो पो!", "हाहाहा!", "जित्यौँ!"], start: ["भ्रुम!"], stall: ["स्टार्ट भएन!"], lead: ["पहिलो!"], nearmiss: ["जोगियो!", "झन्डै!", "उफ्!"], trample: ["कुल्चियो!", "ऐया!"],
+  },
+};
+export const TEXT: Record<Language, Text> = { ne, en };
+
+export const digits = (l: Language, v: string | number) => (l === "ne" ? String(v).replace(/\d/g, (d) => "०१२३४५६७८९"[Number(d)]) : String(v));
+export const metres = (m: number, l: Language = "en") => digits(l, m < 1000 ? `${Math.round(m)} ${TEXT[l].m}` : `${(m / 1000).toFixed(1)} ${TEXT[l].km}`);
+/** The name of a rider, place or map. */
+export const nameIn = (l: Language, x: { name: string; nepali: string }) => (l === "ne" ? x.nepali : x.name);

@@ -16,3 +16,14 @@ Original hand-painted 1990s video game box-art caricature, airbrushed gouache lo
 **busted**: Night, red and blue police light from both sides. A stern Nepali traffic officer with a thick moustache, white helmet and light blue shirt grips a grinning, sweating young racer in a red helmet by the collar, wagging a finger. The racer holds up empty wrists. Striped road barriers behind them, a second officer writing a ticket, a curious cow looking on.
 
 **wreck**: A young racer in a dented red helmet, plasters on the face, clutches their head and wails beside a smoking heap of a red motorbike with a wheel rolling away and springs popping out. Behind, three rival racers laugh and point from a tea stall while a goat chews the seat. Mountain highway at dusk.
+
+## Finish screens (not in the game yet)
+
+Save as `first.png`, `middle.png` and `last.png`. `paint.py` does not install these until the results screen uses them.
+The hero is always the same young racer: red helmet pushed up, blue jacket with an orange sun on the chest, red motorbike.
+
+**first** (1st place): The young racer in a blue jacket with an orange sun on the chest, red helmet pushed up on the head, stands on the seat of a dusty red motorbike, roaring with joy, holding a huge dented brass trophy overhead. Marigold garlands pile up to the chin, red tika smeared on the forehead, banknotes and flower petals raining down. A cheering crowd in Dhaka topis beats madal drums; the bandana bruiser with the curled moustache sulks with folded arms and the white yeti claps. Golden sunset behind Machhapuchhre, prayer flags, low heroic camera.
+
+**middle** (2nd to 5th place): The same young racer in the blue jacket and pushed-up red helmet sits sideways on the scratched red motorbike at a roadside tea stall, shrugging with a crooked, half-proud grin, one plaster on the cheek, holding a steaming glass of chiya in one hand and a tiny, bent tin cup trophy in the other. The wiry grandfather in a Dhaka topi pats the racer's shoulder, the cheeky tea-seller with two braids holds out the bill, and the winner is carried away by a crowd in the far background. Warm dusk light, mountains behind.
+
+**last** (6th to 8th place): Night has fallen. The same young racer in the torn blue jacket and dented red helmet, covered in dust and leaves, pushes a wheezing, smoking red motorbike with a flat tyre up to a deserted finish line. A bored stray dog yawns, an old man sweeps up marigold petals, a cow chews the fallen finish ribbon, and a grandmother with a walking stick strolls past the racer, laughing. The seven rivals snore around an empty carrom board at a closed tea stall. One flickering street lamp, cold purple light, a lonely moon over the mountains.

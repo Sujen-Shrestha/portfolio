@@ -34,3 +34,41 @@ test("WASD steers by key position, whatever language the keyboard types", () => 
   key("keyup", "ध", "KeyW");
   expect(kb.read(false).throttle).toBe(false);
 });
+
+function keys() {
+  const on: Record<string, (e: unknown) => void> = {};
+  const target = { addEventListener: (t: string, f: (e: unknown) => void) => { on[t] = f; }, removeEventListener() {} };
+  vi.stubGlobal("window", target);
+  const kb = createKeyboard(target as unknown as HTMLElement, () => true);
+  const send = (type: string) => (key: string, repeat = false) => on[type]({ key, code: key.length === 1 ? `Key${key.toUpperCase()}` : key, repeat, preventDefault() {}, stopPropagation() {} });
+  return { kb, down: send("keydown"), up: send("keyup") };
+}
+test("a key still held after a pause works again without letting go", () => {
+  const { kb, down } = keys();
+  down("w");
+  kb.clear(); // paused, then resumed
+  expect(kb.read(false).throttle).toBe(false);
+  down("w", true); // the keyboard repeating a held key
+  expect(kb.read(false).throttle).toBe(true);
+});
+test("holding Enter or Space does not keep attacking", () => {
+  const { kb, down } = keys();
+  down("Enter", true);
+  expect(kb.read(false).attack).toBeNull();
+});
+test("rolling from one steering key to the other turns at once, and back again on release", () => {
+  const { kb, down, up } = keys();
+  down("a");
+  expect(kb.read(false).steer).toBeLessThan(0);
+  down("d");
+  expect(kb.read(false).steer).toBeGreaterThan(0);
+  down("a", true); // a repeat is not a fresh press
+  expect(kb.read(false).steer).toBeGreaterThan(0);
+  up("d");
+  expect(kb.read(false).steer).toBeLessThan(0);
+});
+test("letting go of W while the up arrow is held keeps the throttle on", () => {
+  const { kb, down, up } = keys();
+  down("w"); down("ArrowUp"); up("w");
+  expect(kb.read(false).throttle).toBe(true);
+});

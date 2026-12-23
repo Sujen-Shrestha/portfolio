@@ -1,22 +1,19 @@
 import type { RaceState, SimEvent } from "../sim/types";
+import { TEXT, type Language } from "../text";
 
 type Particle = { x: number; y: number; vx: number; vy: number; life: number; max: number; size: number; color: string; star: boolean; float?: boolean };
 type Shout = { text: string; x: number; y: number; life: number; color: string; tilt: number };
 
-const SHOUTS: Record<string, string[]> = {
-  punch: ["ढ्याप!", "चटाक!", "भुस्स!"], kick: ["धड्याम!", "ढ्याङ!"], weapon: ["ठ्वाक!", "ढ्याङ!"],
-  crash: ["ऐया!", "आम्मै!", "लौ मर्‍यो!"], steal: ["मेरो भयो!"], jump: ["हुर्रे!"], roadblock: ["रोक्!"], alarm: ["मामा आयो!"], heat: ["ए रोक!"], splash: ["छप्ल्याङ्!"],
-  bump: ["ठ्याक!", "ओइ!"], cheer: ["हुर्रे!", "यस्तो पो!", "हाहाहा!", "जित्यौँ!"], start: ["भ्रुम!"], stall: ["स्टार्ट भएन!"], lead: ["पहिलो!"], nearmiss: ["जोगियो!", "झन्डै!", "उफ्!"], trample: ["कुल्चियो!", "ऐया!"],
-};
 const HOLD: Record<string, number> = { punch: 3, kick: 5, weapon: 5 };
 
 /** Screen-space feedback. Positions are fractions of the view, so resizing is harmless. */
 export function createEffects(reducedMotion: boolean) {
   let parts: Particle[] = [], shouts: Shout[] = [];
+  let language: Language = "en";
   let miss = 0; // seconds of near-miss streaks left
   let police = 0; // seconds of lights left
   let shake = 0, flash = 0, flashColor = "255,255,255", holdUntil = -1, seq = 0;
-  const pick = (k: string) => { const l = SHOUTS[k]; return l[seq++ % l.length]; };
+  const pick = (k: string) => { const l = TEXT[language].shouts[k]; return l[seq++ % l.length]; };
 
   const burst = (x: number, y: number, n: number, colors: string[], speed: number, star = false) => {
     for (let i = 0; i < n; i++) {
@@ -27,6 +24,7 @@ export function createEffects(reducedMotion: boolean) {
   const shout = (text: string, x: number, y: number, color: string) => { shouts = [...shouts.filter((s) => Math.abs(s.x - x) > 0.22 || Math.abs(s.y - y) > 0.12).slice(-1), { text, x, y, life: 0, color, tilt: (seq++ % 2 ? 1 : -1) * 0.1 }]; };
 
   return {
+    setLanguage(l: Language) { language = l; shouts = []; },
     get holdUntil() { return holdUntil; },
     /** Ticks restart at 0 with each race, so nothing timed may carry over. */
     reset() { parts = []; shouts = []; shake = flash = police = miss = 0; holdUntil = -1; },

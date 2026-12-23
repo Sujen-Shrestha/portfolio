@@ -1,6 +1,7 @@
 import type { HudData } from "./readHud";
 import { MiniMap } from "./MiniMap";
 import { ART } from "../load";
+import { useText } from "./lang";
 
 const polar = (cx: number, cy: number, r: number, deg: number) => { const a = ((deg - 90) * Math.PI) / 180; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; };
 const arc = (cx: number, cy: number, r: number, from: number, to: number) => { const [x1, y1] = polar(cx, cy, r, from), [x2, y2] = polar(cx, cy, r, to); return `M${x1} ${y1}A${r} ${r} 0 ${to - from > 180 ? 1 : 0} 1 ${x2} ${y2}`; };
@@ -8,6 +9,7 @@ const SWEEP = 125;
 
 /** One round clock with ticks, numbers, a red zone and a needle. */
 function Dial({ cx, cy, r, max, step, value, red, label, children }: { cx: number; cy: number; r: number; max: number; step: number; value: number; red: number; label: string; children?: React.ReactNode }) {
+  const { n: num } = useText();
   const angle = (v: number) => -SWEEP + (Math.max(0, Math.min(v, max)) / max) * SWEEP * 2;
   const n = Math.round(max / step);
   return (
@@ -17,7 +19,7 @@ function Dial({ cx, cy, r, max, step, value, red, label, children }: { cx: numbe
       <circle cx={cx} cy={cy} r={r - 2} fill="url(#sr-face)" />
       <path d={arc(cx, cy, r - 7, angle(red), SWEEP)} stroke="#ff3b3b" strokeWidth="5" fill="none" />
       {Array.from({ length: n * 2 + 1 }, (_, i) => { const a = angle((i * step) / 2), [x1, y1] = polar(cx, cy, r - 5, a), [x2, y2] = polar(cx, cy, r - (i % 2 ? 11 : 17), a); return <path key={i} d={`M${x1} ${y1}L${x2} ${y2}`} stroke="#fff4e2" strokeWidth={i % 2 ? 1.6 : 3} />; })}
-      {Array.from({ length: n + 1 }, (_, i) => { const [x, y] = polar(cx, cy, r - 28, angle(i * step)); return <text key={i} x={x} y={y + 5} textAnchor="middle" fontSize="13.5" fill="#fff4e2">{i * step}</text>; })}
+      {Array.from({ length: n + 1 }, (_, i) => { const [x, y] = polar(cx, cy, r - 28, angle(i * step)); return <text key={i} x={x} y={y + 5} textAnchor="middle" fontSize="13.5" fill="#fff4e2">{num(i * step)}</text>; })}
       <text x={cx} y={cy - r * 0.27} textAnchor="middle" fontSize="10" fill="#c9b6e8">{label}</text>
       {children}
       <g className="needle" style={{ transform: `rotate(${angle(value)}deg)`, transformOrigin: `${cx}px ${cy}px` }}>
@@ -73,6 +75,7 @@ const Mirror = ({ x, d }: { x: number; d: HudData }) => (
 );
 
 export function Dash({ d }: { d: HudData }) {
+  const { t, n } = useText();
   const gears = 5, g = Math.min(gears - 0.01, (d.kmh / 140) * gears), rpm = d.onFoot ? 0 : 1.2 + (d.kmh ? (g % 1) * 6 + Math.floor(g) * 0.4 : 0);
   return (
     <div className={`sr-dash ${d.off ? "off" : ""}`}>
@@ -92,20 +95,20 @@ export function Dash({ d }: { d: HudData }) {
         <path d="M352 64Q356 20 402 16H798Q844 20 848 64L838 196Q834 226 800 228H400Q366 226 362 196Z" fill="url(#sr-shell)" stroke="#120a1f" strokeWidth="5" />
         {[[374, 40], [826, 40], [382, 208], [818, 208]].map(([x, y]) => <g key={`${x}${y}`}><circle cx={x} cy={y} r="6" fill="#8d95ac" stroke="#120a1f" strokeWidth="1.5" /><path d={`M${x - 3.5} ${y}h7`} stroke="#120a1f" strokeWidth="1.8" /></g>)}
 
-        <Dial cx={458} cy={122} r={78} max={160} step={20} value={d.kmh} red={130} label="km/h">
-          <rect x={426} y={156} width="64" height="24" rx="4" fill="#0c0716" stroke="#5e6580" /><text x={458} y={174} textAnchor="middle" fontSize="19" fill="#ffc21f" data-testid="speed">{d.kmh}</text>
+        <Dial cx={458} cy={122} r={78} max={160} step={20} value={d.kmh} red={130} label={t.kmh}>
+          <rect x={426} y={156} width="64" height="24" rx="4" fill="#0c0716" stroke="#5e6580" /><text x={458} y={174} textAnchor="middle" fontSize="19" fill="#ffc21f" data-testid="speed">{n(d.kmh)}</text>
         </Dial>
-        <Dial cx={742} cy={122} r={78} max={10} step={2} value={rpm} red={8} label="RPM ×1000">
-          <rect x={724} y={154} width="36" height="28" rx="4" fill="#0c0716" stroke="#5e6580" /><text x={742} y={175} textAnchor="middle" fontSize="21" fill="#7dff9a">{d.kmh < 3 ? "N" : Math.floor(g) + 1}</text>
+        <Dial cx={742} cy={122} r={78} max={10} step={2} value={rpm} red={8} label={t.rpm}>
+          <rect x={724} y={154} width="36" height="28" rx="4" fill="#0c0716" stroke="#5e6580" /><text x={742} y={175} textAnchor="middle" fontSize="21" fill="#7dff9a">{d.kmh < 3 ? t.neutral : n(Math.floor(g) + 1)}</text>
         </Dial>
 
         {/* LCD between the clocks */}
         <rect x="546" y="60" width="108" height="0" /><rect x="544" y="58" width="112" height="118" rx="8" fill="#120a1f" /><rect x="549" y="63" width="102" height="108" rx="5" fill="#b9c98a" />
         <g transform="translate(555 78) scale(.62)">
-          <Gauge x={0} y={0} label="Stamina" value={d.stamina} color="#24592c" />
-          <Gauge x={0} y={38} label="Bike" value={d.frame} color="#1c3f78" />
-          <text x="0" y="92" fontSize="21" fill="#1f2a1c" data-testid="distance">{(d.gone / 1000).toFixed(1)} / {(d.total / 1000).toFixed(1)} km</text>
-          <text x="0" y="123" fontSize="17" fill="#1f2a1c">{d.weapon ?? "Fists · मुक्का"}</text>
+          <Gauge x={0} y={0} label={t.stamina} value={d.stamina} color="#24592c" />
+          <Gauge x={0} y={38} label={t.bike} value={d.frame} color="#1c3f78" />
+          <text x="0" y="92" fontSize="21" fill="#1f2a1c" data-testid="distance">{n((d.gone / 1000).toFixed(1))} / {n((d.total / 1000).toFixed(1))} {t.km}</text>
+          <text x="0" y="123" fontSize="17" fill="#1f2a1c">{d.weapon}</text>
         </g>
         <Lamp x={556} y={40} on={d.signal === -1} color="#4ade6a"><path d="M549 40l7-6v4h6v4h-6v4Z" /></Lamp>
         <Lamp x={585} y={40} on={d.frame <= 40} color="#ff8a1f"><path d="M578 36h4v-3h6v3h4v9h-14Z" /></Lamp>

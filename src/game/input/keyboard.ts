@@ -13,7 +13,7 @@ const SWALLOW = new Set(["/", "b"]);
 const BUFFER = 9; // ticks an early press waits for the current move to end
 
 export function createKeyboard(el: HTMLElement, racing: () => boolean) {
-  const held = new Set<string>();
+  const held = new Set<string>(); // the keys themselves, oldest press first
   const bars = createSteering();
   let attack: "strike" | "kick" | null = null, wait = 0;
 
@@ -23,19 +23,22 @@ export function createKeyboard(el: HTMLElement, racing: () => boolean) {
     if (!HOLD[k] && !HIT[k] && !SWALLOW.has(k)) return;
     e.preventDefault();
     e.stopPropagation();
-    if (e.repeat) return;
-    if (HOLD[k]) held.add(HOLD[k]);
-    if (HIT[k]) { attack = HIT[k]; wait = BUFFER; }
+    // A repeat counts for riding: the key may have been held since before a pause.
+    if (HOLD[k]) held.add(k);
+    if (HIT[k] && !e.repeat) { attack = HIT[k]; wait = BUFFER; }
   };
-  const up = (e: KeyboardEvent) => { held.delete(HOLD[keyOf(e)]); };
+  const up = (e: KeyboardEvent) => { held.delete(keyOf(e)); };
   const clear = () => { held.clear(); bars.reset(); attack = null; };
+  const on = (way: string) => [...held].some((k) => HOLD[k] === way);
+  /** The latest steering key wins, so rolling from one to the other never goes dead. */
+  const steer = () => { const last = [...held].reverse().find((k) => HOLD[k] === "left" || HOLD[k] === "right"); return !last ? 0 : HOLD[last] === "left" ? -1 : 1; };
   el.addEventListener("keydown", down);
   window.addEventListener("keyup", up);
 
   return {
     read(armed: boolean): Input {
       if (attack && wait-- <= 0) attack = null;
-      return { throttle: held.has("up"), brake: held.has("down"), steer: bars.read((held.has("right") ? 1 : 0) - (held.has("left") ? 1 : 0)), attack: attack === "strike" ? (armed ? "weapon" : "punch") : attack };
+      return { throttle: on("up"), brake: on("down"), steer: bars.read(steer()), attack: attack === "strike" ? (armed ? "weapon" : "punch") : attack };
     },
     clear,
     dispose() { clear(); el.removeEventListener("keydown", down); window.removeEventListener("keyup", up); },

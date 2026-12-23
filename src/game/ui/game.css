@@ -4,6 +4,7 @@
 
 /* Buttons and cards borrow from painted trucks: thick ink, marigold, red. */
 .sr-btn { font: 400 clamp(14px, 3.4cqh, 21px)/1.1 "Yatra One", sans-serif; color: #fff4e2; background: #5a2f86; border: 2.5px solid var(--ink); border-radius: 10px; padding: .5em 1.1em .45em; box-shadow: 0 4px 0 var(--ink); cursor: pointer; }
+.sr-icon { height: 1.15em; width: auto; vertical-align: -.24em; margin-right: .2em; overflow: visible; } .sr-icon[data-icon="flag-en"] { height: .9em; vertical-align: -.1em; border-radius: 2px; overflow: hidden; } .sr-card .sr-btn { padding-inline: .8em; } .sr-card .sr-actions { gap: 8px; }
 .sr-btn:hover { filter: brightness(1.12); }
 .sr-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
 .sr-btn:focus-visible { outline: 3px solid #7fe3ff; outline-offset: 2px; }
@@ -28,7 +29,7 @@
 .sr-hud > * { position: absolute; }
 .sr-place { top: 10px; left: 16px; } .sr-place b { font-size: clamp(30px, 10cqh, 66px); line-height: 1; color: var(--hot); font-weight: 400; } .sr-place span { font-size: clamp(14px, 3.6cqh, 24px); }
 .sr-place.first b { color: #7dffb0; } .sr-place em { display: block; font-style: normal; color: #7dffb0; font-size: clamp(14px, 3.4cqh, 22px); animation: sr-pop .35s ease-out; }
-.sr-place p { margin: 2px 0 0; font-size: clamp(14px, 3.3cqh, 21px); line-height: 1.2; white-space: nowrap; } .sr-place p i { font-style: normal; font-size: .7em; color: var(--hot); } .sr-place p small { font: 500 .66em/1 "IBM Plex Sans Variable", system-ui, sans-serif; opacity: .92; } .sr-down { color: #7dffb0; }
+.sr-place p { margin: 2px 0 0; font-size: clamp(14px, 3.3cqh, 21px); line-height: 1.2; white-space: nowrap; } .sr-place p i { font-style: normal; font-size: .7em; color: var(--hot); } .sr-place p small { font: 500 .66em/1 "IBM Plex Sans Variable", system-ui, sans-serif; opacity: .92; } .sr-down { color: #7dffb0; } .sr-place .next { color: #ffe6b0; }
 .sr-site { top: 11%; left: 50%; translate: -50% 0; text-align: center; padding: 4px 20px 5px; border: 3px solid var(--ink); border-radius: 10px; background: #7a3f1c; box-shadow: inset 0 0 0 3px #fff4e2; font-size: clamp(16px, 3.9cqh, 27px); line-height: 1.15; color: var(--hot); white-space: nowrap; text-shadow: 0 2px 0 var(--ink); animation: sr-pop .35s ease-out; } .sr-site small { display: block; font-size: .52em; color: #fff4e2; }
 .sr-heat { top: 14px; right: 56px; display: flex; gap: 6px; align-items: center; font-size: clamp(13px, 2.8cqh, 18px); }
 .sr-heat i { width: 16px; height: 16px; border-radius: 50%; background: rgba(26, 15, 43, .6); border: 2px solid var(--ink); }

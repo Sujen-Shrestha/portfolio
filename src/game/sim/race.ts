@@ -66,6 +66,7 @@ export function step(state: RaceState, inputs: Record<RiderId, Input>): void {
   if (p.mode === "finished" || p.mode === "busted" || p.mode === "wrecked") state.phase = "over";
 }
 
+const SLAM = 12; // sideways closing speed, m/s, that throws a rider off outright
 /** Riders jostle, swerve into each other, and pile into anyone much slower. */
 function bump(state: RaceState) {
   const rs = state.riders;
@@ -89,16 +90,24 @@ function bump(state: RaceState) {
         if (closing > 18) crash(state, front, rear.id);
         continue;
       }
+      if (closing > 5 && Math.abs(dx) < 0.7 && state.tick - Math.max(a.lastBump, b.lastBump) >= 40) { // not hard enough to fall
+        a.lastBump = b.lastBump = state.tick;
+        rear.speed -= closing * 0.5;
+        front.speed += closing * 0.35;
+        state.events.push({ type: "bump", rider: rear.id, other: front.id });
+        continue;
+      }
       const la = lateral(a) * side, lb = lateral(b) * side; // both measured toward b
       if (la - lb < 5 || state.tick - Math.max(a.lastBump, b.lastBump) < 40) continue;
       const from = Math.abs(la) > Math.abs(lb) ? a : b, hit = from === a ? b : a;
       a.lastBump = b.lastBump = state.tick;
-      hit.stamina = Math.max(0, hit.stamina - 10);
+      const force = la - lb;
+      hit.stamina = Math.max(0, hit.stamina - Math.round(force * 1.6));
       hit.vx += (hit === b ? side : -side) * 3.2;
       Object.assign(hit, { lastHitTick: state.tick, lastHitBy: from.id });
       hit.grudges[from.id] = (hit.grudges[from.id] ?? 0) + 0.5;
       state.events.push({ type: "bump", rider: from.id, other: hit.id });
-      if (hit.stamina === 0) crash(state, hit, from.id);
+      if (hit.stamina === 0 || force >= SLAM) crash(state, hit, from.id);
     }
   }
   // Bikes lying in the road are obstacles too. Officers are trained to miss them.

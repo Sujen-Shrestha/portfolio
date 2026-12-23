@@ -7,13 +7,15 @@ import { createEffects } from "./effects";
 import { project, type Camera } from "./project";
 import { DRAW, drawStrip, layRoad, type Slice } from "./road";
 import { groundAt, waterLevel } from "./terrain";
-import { bikeFrame, drawLandmark, drawSprite, LEAN_STEP, lampHeight, riderFlip, riderFrame, riderTilt, swingOf, vehicleFrame } from "./sprites";
+import { signText, type SignWord } from "./signs";
+import type { Language } from "../text";
+import { bikeFrame, drawLandmark, drawSprite, hasSigns, LEAN_STEP, lampHeight, riderFlip, riderFrame, riderTilt, swingOf, vehicleFrame } from "./sprites";
 
 const BEHIND = 4.7; // metres from camera to player
 const NO_MIRROR = new Set(["shop", "sign", "checkpost"]);
 const BIG = new Set(["stupa", "barahi", "falls", "museum", "temple", "viewpoint"]);
 
-type Item = { z: number; x: number; y: number; name: string; flip: boolean; shadow: number; turn?: number; lamps?: { side: number; brake: number; lean: number }; swing?: { side: number; power: number; arc: boolean } };
+type Item = { z: number; x: number; y: number; name: string; flip: boolean; shadow: number; /** Tells one sign from the next. */ seed?: number; turn?: number; lamps?: { side: number; brake: number; lean: number }; swing?: { side: number; power: number; arc: boolean } };
 
 export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: boolean }) {
   const c = canvas.getContext("2d", { alpha: false })!;
@@ -97,10 +99,10 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
     };
     for (let n = 0; n < DRAW; n++) {
       const i = first + n;
-      for (const pr of state.map.segments[i]?.props ?? []) add(null, { z: i * SEG + 1, x: pr.x, y: 0, name: pr.kind, flip: pr.x < 0 && !NO_MIRROR.has(pr.kind), shadow: BIG.has(pr.kind) ? 0 : 1.2 });
+      for (const pr of state.map.segments[i]?.props ?? []) add(null, { z: i * SEG + 1, x: pr.x, y: 0, name: pr.kind, flip: pr.x < 0 && !NO_MIRROR.has(pr.kind), shadow: BIG.has(pr.kind) ? 0 : 1.2, seed: i });
     }
     add(null, { z: state.map.length, x: 0, y: 0, name: "gate", flip: false, shadow: 0 });
-    for (const v of state.vehicles) add(null, { z: ahead(v.z, v.speed) - v.l / 2, x: v.x, y: 0, name: vehicleFrame(v, state.tick, halfOf(state.map)), flip: false, shadow: v.w * 0.62 });
+    for (const v of state.vehicles) add(null, { z: ahead(v.z, v.speed) - v.l / 2, x: v.x, y: 0, name: vehicleFrame(v, state.tick, halfOf(state.map)), flip: false, shadow: v.w * 0.62, seed: v.id });
     for (const r of state.riders) {
       if (r.fallen && !r.starting) add(r.id + ":bike", { z: ahead(r.fallen.z, r.fallen.speed), x: r.fallen.x, y: r.fallen.y, name: bikeFrame(r), flip: false, shadow: 0.9 });
       if (r.mode === "wrecked" && r.x < -(state.map.segments[Math.floor(r.z / SEG)]?.lake ?? 99)) continue; // under water
@@ -112,6 +114,16 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
     if (b) for (const x of barriers(b.gapX, halfOf(state.map)).xs) add(null, { z: b.z, x, y: 0, name: "barrier", flip: false, shadow: 0.7 });
     return out;
   }
+
+  let language: Language = "en";
+  const lettered = new Map<string, SignWord[]>();
+  const wordsOn = (it: Item) => {
+    if (!hasSigns(it.name)) return undefined;
+    const key = `${it.name}:${it.seed ?? 0}`;
+    let s = lettered.get(key);
+    if (!s) lettered.set(key, (s = signText(it.name, it.seed ?? 0, it.z, map!, language)));
+    return s;
+  };
 
   function place(it: Item & { id?: string }, road: Slice[], n: number, cam: Camera) {
     const a = road[n], b = road[n + 1];
@@ -131,8 +143,8 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
       c.ellipse(q.sx, q.sy, it.shadow * q.scale, it.shadow * q.scale * 0.2, 0, 0, 7);
       c.fill();
     }
-    if (BIG.has(it.name)) drawLandmark(c, it.name, q.sx, q.sy + (it.name === "barahi" ? 0 : 0.9 * q.scale), q.scale * 1.5, Math.min(1, n / 110));
-    else drawSprite(c, it.name, q.sx, q.sy - it.y * q.scale, q.scale, it.flip, it.turn);
+    if (BIG.has(it.name)) drawLandmark(c, it.name, q.sx, q.sy + (it.name === "barahi" ? 0 : 0.9 * q.scale), q.scale * 1.5, Math.min(1, n / 110), wordsOn(it));
+    else drawSprite(c, it.name, q.sx, q.sy - it.y * q.scale, q.scale, it.flip, it.turn, wordsOn(it));
     if (it.lamps) { // the winking indicator and the brake light, swung with the bike
       const a = it.lamps.lean * 2 * LEAN_STEP;
       const glow = (lx: number, ly: number, r: number, core: string, mid: string, edge: string, wide = 1) => {
@@ -164,7 +176,9 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
   let playerX = 0;
 
   return {
-    draw(state: RaceState, alpha: number) { map = state.map; draw(state, alpha); },
+    /** Signs and shouts from here on. */
+    setLanguage(l: Language) { language = l; lettered.clear(); fx.setLanguage(l); },
+    draw(state: RaceState, alpha: number) { if (map !== state.map) lettered.clear(); map = state.map; draw(state, alpha); },
     /** Call before drawing a new race. */
     reset() { fx.reset(); seen.clear(); camX = rush = tilt = 0; camY = null; },
     /** Call after every simulation step so no event is missed. */

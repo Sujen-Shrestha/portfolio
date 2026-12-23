@@ -9,7 +9,7 @@ import { halfOf, SEG, type AttackKind, type Input, type RaceState, type Rider } 
 /** Lines a rider may choose between, about a metre apart. */
 const lanes = (half: number) => { const n = Math.round((half - 0.8) / 1.05); return Array.from({ length: 2 * n + 1 }, (_, i) => ((i - n) / n) * (half - 0.8)); };
 /** Average rival cruising speed, m/s. The main difficulty dial. */
-export const TUNING = { pace: 34.2 };
+export const TUNING = { pace: 33.4 };
 /** How often a rider in reach swings, per tick, and how far off hostile riders spot the player. */
 export const FIGHT = { rate: 0.012, hostile: 0.02, sight: 60, turn: 360 };
 /** Hostile riders take turns coming for the player, with quiet spells between. */

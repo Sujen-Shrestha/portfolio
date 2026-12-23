@@ -1,4 +1,4 @@
-// Renders the logo to src/game/assets/logo.webp. Run: npm run art
+// Renders the logos to src/game/assets/logo{,-ne}.webp. Run: npm run art
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";

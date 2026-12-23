@@ -1,29 +1,24 @@
 import type { ReactNode } from "react";
+import { Keys, useText } from "./lang";
 
-export const Controls = () => (
-  <dl className="sr-keys">
-    <div><dt><kbd>W</kbd> <kbd>S</kbd> or <kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Go / brake</dd></div>
-    <div><dt><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd></dt><dd>Steer</dd></div>
-    <div><dt><kbd>Space</kbd></dt><dd>Punch / weapon</dd></div>
-    <div><dt><kbd>Enter</kbd></dt><dd>Kick</dd></div>
-    <div><dt>Off the bike</dt><dd>hold <kbd>W</kbd> or <kbd>↑</kbd> to run</dd></div>
-    <div><dt><kbd>Esc</kbd></dt><dd>Pause</dd></div>
-    <div><dt><kbd>F</kbd></dt><dd>Full screen</dd></div>
-  </dl>
-);
+export function Controls() {
+  const { t } = useText();
+  return <dl className="sr-keys">{t.controls.map(([keys, what]) => <div key={keys}><dt><Keys of={keys} /></dt><dd><Keys of={what} /></dd></div>)}</dl>;
+}
 
-export function Sheet({ title, nepali, children }: { title: string; nepali: string; children: ReactNode }) {
-  return <div className="sr-sheet"><div className="sr-card"><h2><span lang="ne">{nepali}</span><small>{title}</small></h2>{children}</div></div>;
+export function Sheet({ title, children }: { title: string; children: ReactNode }) {
+  return <div className="sr-sheet"><div className="sr-card"><h2>{title}</h2>{children}</div></div>;
 }
 
 export function Paused({ onResume, onRestart, onSettings, onQuit }: { onResume: () => void; onRestart: () => void; onSettings: () => void; onQuit: () => void }) {
+  const { t } = useText();
   return (
-    <Sheet title="Paused" nepali="एकछिन!">
+    <Sheet title={t.paused}>
       <div className="sr-actions">
-        <button className="sr-btn hot" onClick={onResume}>Resume</button>
-        <button className="sr-btn" onClick={onRestart}>Restart</button>
-        <button className="sr-btn" onClick={onSettings}>Settings</button>
-        <button className="sr-btn" onClick={onQuit}>Quit race</button>
+        <button className="sr-btn hot" onClick={onResume}>{t.resume}</button>
+        <button className="sr-btn" onClick={onRestart}>{t.restart}</button>
+        <button className="sr-btn" onClick={onSettings}>{t.settings}</button>
+        <button className="sr-btn" onClick={onQuit}>{t.quit}</button>
       </div>
       <Controls />
     </Sheet>

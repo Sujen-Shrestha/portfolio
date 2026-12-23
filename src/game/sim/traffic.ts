@@ -62,24 +62,29 @@ function dodge(state: RaceState, v: Vehicle) {
 const SHOVE = 0.11; // metres per tick a rider slides clear of a vehicle's side
 const touching = (r: Rider, o: Vehicle) => o.kind !== "pedestrian" && Math.abs(o.x - r.x) < o.w / 2 + 0.35 && Math.abs(o.z - r.z) < o.l / 2 + 0.9;
 
-/** Riders who run into something solid crash; the vehicle carries on. */
+const KNOCK = 14; // closing speed, m/s, at which a rival comes off
+/** At speed, riders who run into something solid crash; slower, they scrape along it. The vehicle carries on. */
 export function hitVehicles(state: RaceState) {
   for (const r of state.riders) {
     if (r.mode !== "riding" || r.safeTicks > 0 || r.y > 1.6) continue;
     if (r.kind === "player") { meetTraffic(state, r); continue; }
     const v = state.vehicles.find((o) => touching(r, o));
-    if (v) crash(state, r, `vehicle-${v.id}`);
+    if (!v) continue;
+    if (Math.abs(r.speed - v.speed) >= KNOCK) { crash(state, r, `vehicle-${v.id}`); continue; }
+    r.x += r.x >= v.x ? SHOVE : -SHOVE;
+    if (v.speed >= 0) r.speed = Math.min(r.speed, v.speed + 3);
   }
 }
 
-/** The player falls to heavy vehicles, once each. Anything else costs speed and a scrape. */
+/** The player falls to heavy vehicles hit hard enough, once each. Anything else costs speed and a scrape. */
 function meetTraffic(state: RaceState, p: Rider) {
   const last = state.vehicles.find((v) => v.id === state.shoving);
   if (!last || Math.abs(last.z - p.z) > last.l / 2 + 2) state.shoving = null;
   if (state.tick < state.mercyUntil) return;
   const v = state.vehicles.find((o) => touching(p, o));
   if (!v) return;
-  if (v.id !== state.shoving && RULES[state.level].knocks.includes(v.kind) && !state.knocked.includes(v.id)) {
+  const impact = Math.abs(p.speed - v.speed), rules = RULES[state.level];
+  if (v.id !== state.shoving && impact >= rules.knockAt && rules.knocks.includes(v.kind) && !state.knocked.includes(v.id)) {
     state.knocked.push(v.id);
     crash(state, p, `vehicle-${v.id}`);
     return;
@@ -87,7 +92,7 @@ function meetTraffic(state: RaceState, p: Rider) {
   p.x += p.x >= v.x ? SHOVE : -SHOVE;
   if (v.id === state.shoving) return;
   state.shoving = v.id;
-  p.speed *= 0.6;
+  p.speed *= 1 - Math.min(0.4, impact * 0.025);
   state.events.push({ type: "bump", rider: p.id, other: `vehicle-${v.id}` });
 }
 

@@ -1,7 +1,7 @@
 import "@fontsource/yatra-one/devanagari.css";
 import "@fontsource/yatra-one/latin.css";
 import * as THREE from "three";
-import { Kit } from "./kit";
+import { Kit, signs } from "./kit";
 import { LOOK_NAMES, riderPoses } from "./riders";
 import { COW, pedestrian, PROPS, VEHICLES } from "./things";
 
@@ -28,7 +28,7 @@ async function run() {
   light(0xffd9a0, 2.3, -3, 5, 4); light(0xff5a6a, 0.9, 5, 2, -1);
   scene.add(new THREE.HemisphereLight(0x9a8cff, 0x5a2f7a, 1.7));
 
-  const out: { name: string; cv: HTMLCanvasElement; w: number; h: number; ax: number; ay: number; ppm: number }[] = [];
+  const out: { name: string; cv: HTMLCanvasElement; w: number; h: number; ax: number; ay: number; ppm: number; panels: number[][] }[] = [];
   for (const s of shots) {
     const [vw, vh, FLOOR] = s.view ?? (s.name === "gate" ? [24, 7, 1.4] : [7, 7, 1.4]);
     const W = Math.round(s.ppm * vw), H = Math.round(s.ppm * vh);
@@ -40,8 +40,12 @@ async function run() {
     cam.lookAt(0, 0, 0);
     const root = new THREE.Group();
     scene.add(root);
+    signs.length = 0;
     s.build(new Kit(root, s.line ?? 0.022));
     gl.render(scene, cam);
+    // Where each blank panel lands in the picture.
+    const spot = (at: THREE.Object3D, x: number, y: number) => { const v = at.localToWorld(new THREE.Vector3(x, y, 0)).project(cam); return [((v.x + 1) / 2) * W, ((1 - v.y) / 2) * H]; };
+    const panels = signs.map(({ at, w, h }) => { const [cx, cy] = spot(at, 0, 0), [rx] = spot(at, w / 2, 0), [, ty] = spot(at, 0, h / 2); return [cx, cy, 2 * (rx - cx), 2 * (cy - ty)]; });
     scene.remove(root);
     const cv = document.createElement("canvas");
     cv.width = W; cv.height = H;
@@ -55,7 +59,7 @@ async function run() {
     const crop = document.createElement("canvas");
     crop.width = w; crop.height = h;
     crop.getContext("2d")!.drawImage(cv, -x0, -y0);
-    out.push({ name: s.name, cv: crop, w, h, ax: W / 2 - x0, ay: Math.min(h, H - FLOOR * s.ppm - y0 + 4), ppm: s.ppm });
+    out.push({ name: s.name, cv: crop, w, h, ax: W / 2 - x0, ay: Math.min(h, H - FLOOR * s.ppm - y0 + 4), ppm: s.ppm, panels: panels.map(([cx, cy, w, h]) => [cx - x0, cy - y0, w, h].map(Math.round)) });
   }
 
   // Shelf packing, tallest first.
@@ -67,7 +71,7 @@ async function run() {
   atlas.width = AW; atlas.height = y + row;
   const c = atlas.getContext("2d")!;
   out.forEach((o, i) => c.drawImage(o.cv, at[i][0], at[i][1]));
-  const json = Object.fromEntries(out.map((o, i) => [o.name, [at[i][0], at[i][1], o.w, o.h, Math.round(o.ax), Math.round(o.ay), o.ppm]]).sort((a, b) => (a[0] as string).localeCompare(b[0] as string)));
+  const json = Object.fromEntries(out.map((o, i) => [o.name, [at[i][0], at[i][1], o.w, o.h, Math.round(o.ax), Math.round(o.ay), o.ppm, ...(o.panels.length ? [o.panels] : [])]]).sort((a, b) => (a[0] as string).localeCompare(b[0] as string)));
   document.body.append(atlas);
   return { image: atlas.toDataURL("image/webp", 0.82), json, size: [atlas.width, atlas.height] };
 }

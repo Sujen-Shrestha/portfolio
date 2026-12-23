@@ -1,7 +1,7 @@
 import { COUNTDOWN, type RaceState, type SimEvent } from "../sim/types";
 
 /** Spoken lines, recorded in assets/voices-<language>.mp3 by tools/voices/build.py. */
-export const LINES = ["mama", "mamarun", "stop", "caught", "ouch", "ammai", "phew", "hurray", "yes", "taunt", "taunt2", "mine", "first", "nostart", "help", "three", "two", "one", "go", "lakeside", "chowk"] as const;
+export const LINES = ["mama", "mamarun", "stop", "caught", "ouch", "ammai", "phew", "hurray", "yes", "taunt", "taunt2", "mine", "first", "nostart", "help", "three", "two", "one", "go", "lakeside", "barahi", "falls", "stupa", "museum", "temple", "sarangkot"] as const;
 export type Line = (typeof LINES)[number];
 export type Cue = { line: Line; vol: number };
 
@@ -45,9 +45,10 @@ export function createCues() {
     }
     if (s.phase !== "racing" || p.mode !== "riding") return out;
     if (s.riders.some((r) => s.pursuers.includes(r.id) && r.mode === "riding" && Math.abs(r.z - p.z) < 10)) say("stop", 0.9, 480);
-    // A conductor leaning out of the door, calling for passengers.
+    // A conductor leaning out of the door, calling the next famous place.
+    const next = s.map.sites?.find((q) => q.z > p.z)?.id as Line | undefined;
     const van = s.vehicles.find((v) => (v.kind === "micro" || v.kind === "microbus" || v.kind === "bus") && v.speed > 0 && v.z - p.z > 0 && v.z - p.z < 22);
-    if (van) say(van.id % 2 ? "lakeside" : "chowk", 0.6, 900, "conductor");
+    if (van && next && LINES.includes(next)) say(next, 0.6, 900, "conductor");
     return out;
   };
 }

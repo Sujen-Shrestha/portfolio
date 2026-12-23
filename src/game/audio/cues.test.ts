@@ -39,10 +39,9 @@ test("counts the race down aloud", () => {
   for (s.tick = 1; s.tick <= 180; s.tick++) { if (s.tick === 180) s.phase = "racing"; said.push(...lines(s, cues)); }
   expect(said).toEqual(["three", "two", "one", "go"]);
 });
-test("a micro's conductor calls out as you pass", () => {
-  const s = scene();
-  s.vehicles = [{ id: 1, kind: "micro", z: 2810, x: -3, speed: 13, w: 2, l: 5 }];
-  expect(["lakeside", "chowk"]).toContain(lines(s)[0]);
+test("a micro's conductor calls out the next place on the road", () => {
+  const near = (z: number) => { const s = scene(); s.riders[0].z = z; s.vehicles = [{ id: 1, kind: "micro", z: z + 10, x: -3, speed: 13, w: 2, l: 5 }]; return lines(s)[0]; };
+  expect([100, 500, 1500, 2800, 4000, 5000, 6000].map(near)).toEqual(["lakeside", "barahi", "falls", "stupa", "museum", "temple", "sarangkot"]);
 });
 
 test("other people's fights, falls and cheers are silent; only yours are heard", () => {

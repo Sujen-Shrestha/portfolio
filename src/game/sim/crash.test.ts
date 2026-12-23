@@ -140,3 +140,49 @@ test("traffic stops for a rider on foot", () => {
   run(s, 90);
   expect(s.vehicles[0].z).toBeGreaterThan(p.z + 2);
 });
+
+/** The player and one vehicle meeting at the given speeds; true if the player goes down. */
+function meet(mine: number, theirs: number, kind: "truck" | "micro" = "truck") {
+  const s = scene(7), p = s.riders[0];
+  Object.assign(p, { speed: mine, x: 0 });
+  s.vehicles = [{ id: 1, kind, z: p.z + (theirs < mine ? 4.2 : -4.2), x: 0.2, speed: theirs, w: 2.4, l: 7 }];
+  const seen = run(s, 20);
+  return { down: p.mode === "crashed", bumped: seen.some((e) => e.type === "bump"), speed: p.speed };
+}
+test("speed decides whether a truck knocks you off", () => {
+  expect(meet(34, 13).down).toBe(true); // flat out into its back
+  expect(meet(20, -13).down).toBe(true); // head-on
+  const slow = meet(18, 13); // catching it up gently
+  expect(slow.down).toBe(false);
+  expect(slow.bumped).toBe(true);
+  expect(meet(0, -13).down).toBe(false); // standing still, brushed by a passing one
+});
+test("a gentle scrape costs less speed than a hard one", () => {
+  expect(18 - meet(18, 13).speed).toBeLessThan(5);
+});
+test("rivals too only fall to traffic at speed", () => {
+  const hit = (speed: number) => { const s = scene(7), r = s.riders[1]; Object.assign(r, { z: 6000, x: 0, speed }); s.vehicles = [{ id: 1, kind: "truck", z: 6004.2, x: 0.2, speed: 13, w: 2.4, l: 7 }]; run(s, 20); return r.mode; };
+  expect(hit(34)).toBe("crashed");
+  expect(hit(17)).toBe("riding");
+});
+test("a harder swerve hurts more, and a full-speed slam throws a rider off", () => {
+  const swerve = (speed: number, shove = 0) => {
+    const s = scene(), [p, r] = s.riders;
+    Object.assign(p, { speed, lean: 1, vx: shove });
+    Object.assign(r, { z: 5000, x: 0.7, speed });
+    step(s, { player: { ...gas, steer: 1 }, "rival-0": gas, "rival-1": IDLE });
+    return r;
+  };
+  expect(swerve(10).stamina).toBeGreaterThan(swerve(25).stamina);
+  expect(swerve(25).mode).toBe("riding");
+  expect(swerve(30, 5).mode).toBe("crashed");
+});
+test("running into someone a little slower nudges them on and costs you speed", () => {
+  const s = scene(), [p, r] = s.riders;
+  Object.assign(p, { speed: 24 });
+  Object.assign(r, { z: 5001.5, x: 0.1, speed: 17 });
+  step(s, { player: gas, "rival-0": IDLE, "rival-1": IDLE });
+  expect(p.speed).toBeLessThan(22);
+  expect(r.speed).toBeGreaterThan(18);
+  expect([p.mode, r.mode]).toEqual(["riding", "riding"]);
+});
