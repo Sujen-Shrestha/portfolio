@@ -2,8 +2,8 @@ import { sample } from "./track";
 import { DT, ROAD_HALF, SEG, type Input, type RaceState, type Rider } from "./types";
 
 const GRAVITY = 12;
-const STEER_SPEED = 7.5; // m/s sideways at full lean
-const BEND_PUSH = 0.62;
+export const STEER_SPEED = 7.5; // m/s sideways at full lean
+export const BEND_PUSH = 0.62;
 const BRAKE = 22;
 const OFFROAD = 0.4;
 export const CRASH_TICKS = 150;

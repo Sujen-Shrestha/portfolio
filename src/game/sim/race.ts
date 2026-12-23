@@ -1,7 +1,9 @@
 import { BIKES } from "../data/bikes";
+import { RIVALS } from "../data/rivals";
+import { rivalInput } from "./rivals";
 import { stepCombat } from "./combat";
 import { stepRider } from "./riding";
-import { hitVehicles } from "./traffic";
+import { hitVehicles, placeTraffic, stepTraffic } from "./traffic";
 import { COUNTDOWN, type Bike, type Input, type MapDef, type RaceState, type Rider, type RiderId } from "./types";
 
 export const IDLE: Input = { throttle: false, brake: false, steer: 0, attack: null };
@@ -16,12 +18,16 @@ export function makeRider(id: RiderId, kind: Rider["kind"], bike: Bike, z: numbe
 export function createRace(opts: { map: MapDef; seed: number; playerBike: Bike; rivals?: number }): RaceState {
   const riders = [makeRider("player", "player", opts.playerBike, 10, -1.5)];
   for (let i = 0; i < (opts.rivals ?? 7); i++) {
-    riders.push(makeRider(`rival-${i}`, "rival", BIKES.commuter, 14 + Math.floor(i / 2) * 5, i % 2 ? -1.8 : 1.8));
+    const r = makeRider(`rival-${i}`, "rival", { ...BIKES[RIVALS[i].bike], topSpeed: 40, accel: 9 }, 14 + Math.floor(i / 2) * 5, i % 2 ? -1.8 : 1.8);
+    r.weapon = RIVALS[i].weapon;
+    riders.push(r);
   }
-  return {
+  const state: RaceState = {
     tick: 0, rng: opts.seed | 0, map: opts.map, riders, vehicles: [],
     heat: 0, unseenTicks: 0, roadblock: null, phase: "countdown", events: [],
   };
+  placeTraffic(state);
+  return state;
 }
 
 /** Advance the race by one tick (1/60 s). */
@@ -32,8 +38,11 @@ export function step(state: RaceState, inputs: Record<RiderId, Input>): void {
     if (state.tick >= COUNTDOWN) state.phase = "racing";
     return;
   }
-  stepCombat(state, inputs);
-  for (const r of state.riders) stepRider(state, r, inputs[r.id] ?? IDLE);
+  const all: Record<RiderId, Input> = { ...inputs };
+  for (const r of state.riders) if (r.kind === "rival" && !all[r.id]) all[r.id] = r.mode === "riding" ? rivalInput(state, r) : IDLE;
+  stepTraffic(state);
+  stepCombat(state, all);
+  for (const r of state.riders) stepRider(state, r, all[r.id] ?? IDLE);
   bump(state);
   hitVehicles(state);
   const p = state.riders[0];

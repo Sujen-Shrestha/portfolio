@@ -1,5 +1,49 @@
 import { crash } from "./riding";
-import type { RaceState } from "./types";
+import { next } from "./rng";
+import { DT, type RaceState, type Vehicle, type VehicleKind } from "./types";
+
+const SIZE: Record<VehicleKind, { w: number; l: number }> = {
+  microbus: { w: 2, l: 4.8 }, truck: { w: 2.4, l: 7 }, tempo: { w: 1.5, l: 3 }, taxi: { w: 1.7, l: 3.8 },
+  tractor: { w: 1.9, l: 4 }, cow: { w: 1.1, l: 2.2 }, pedestrian: { w: 0.6, l: 0.6 },
+};
+const MIX: VehicleKind[] = ["microbus", "taxi", "truck", "tempo", "taxi", "microbus", "tractor", "truck"];
+const CLEAR = 85; // metres around the player where nothing may appear
+const LANE = 2.7;
+
+/** Fill the whole route at the start; vehicles then circulate, so none pop into view. */
+export function placeTraffic(state: RaceState) {
+  const end = state.map.length + 300;
+  let id = 1;
+  const add = (kind: VehicleKind, z: number, x: number, speed: number) => state.vehicles.push({ id: id++, kind, z, x, speed, ...SIZE[kind] });
+  const pick = () => MIX[Math.floor(next(state) * MIX.length)];
+  // Traffic keeps left, so the right-hand lane is oncoming.
+  for (let z = 190; z < end; z += 130 + next(state) * 120) add(pick(), z, -LANE, 13);
+  for (let z = 260; z < end; z += 150 + next(state) * 140) add(pick(), z, LANE, -13);
+  for (let z = 700; z < end; z += 500 + next(state) * 500) add("cow", z, next(state) < 0.5 ? 0 : 4.6, 0);
+  for (let z = 150; z < end; z += 90 + next(state) * 160) add("pedestrian", z, (next(state) < 0.5 ? -1 : 1) * (5 + next(state)), 0);
+}
+
+export function stepTraffic(state: RaceState) {
+  const end = state.map.length + 300;
+  const pz = state.riders[0].z;
+  for (const v of state.vehicles) {
+    if (v.kind === "pedestrian") { dodge(state, v); continue; }
+    v.z += v.speed * DT;
+    if (v.speed > 0 && v.z > end && Math.abs(pz) > CLEAR) v.z = 0;
+    else if (v.speed < 0 && v.z < 0 && Math.abs(end - pz) > CLEAR) v.z = end;
+  }
+}
+
+/** Pedestrians leap outward, away from any rider bearing down on them. */
+function dodge(state: RaceState, v: Vehicle) {
+  const out = v.x >= 0 ? 1 : -1;
+  for (const r of state.riders) {
+    const dz = v.z - r.z;
+    if (dz < -2 || dz > 4 + r.speed * 0.9 || Math.abs(v.x - r.x) > 2.2) continue;
+    v.x += out * 5 * DT;
+    if (dz < 4 && Math.abs(v.x - r.x) < 1) v.x = r.x + out;
+  }
+}
 
 /** Riders who run into something solid crash; the vehicle carries on. */
 export function hitVehicles(state: RaceState) {
