@@ -67,6 +67,7 @@ function strike(state: RaceState, a: Rider, m: Move) {
   }
   b.attack = null;
   b.stamina = Math.max(0, b.stamina - m.damage);
+  b.speed = Math.max(0, b.speed - m.damage * 0.22); // a blow knocks you off your stride
   b.lastHitTick = state.tick;
   b.lastHitBy = a.id;
   b.vx += side * m.shove;

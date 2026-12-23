@@ -8,15 +8,15 @@ import { halfOf, SEG, type AttackKind, type Input, type RaceState, type Rider } 
 /** Lines a rider may choose between, about a metre apart. */
 const lanes = (half: number) => { const n = Math.round((half - 0.8) / 1.05); return Array.from({ length: 2 * n + 1 }, (_, i) => ((i - n) / n) * (half - 0.8)); };
 /** Average rival cruising speed, m/s. The main difficulty dial. */
-export const TUNING = { pace: 34.5 };
+export const TUNING = { pace: 34.2 };
 /** How often a rider in reach swings, per tick, and how far off hostile riders spot the player. */
-export const FIGHT = { rate: 0.012, hostile: 0.03, sight: 60, turn: 360 };
+export const FIGHT = { rate: 0.012, hostile: 0.02, sight: 60, turn: 360 };
 /** Hostile riders take turns coming for the player, with quiet spells between. */
 const theirTurn = (tick: number, index: number) => Math.floor(tick / FIGHT.turn) % RIVALS.length === index - 1;
 const LOOKAHEAD = 3; // seconds
 
 /** Steer round obstacles and through bends at up to `speed`, drifting toward `wantX` when it is safe. */
-export function drive(state: RaceState, r: Rider, speed: number, wantX: number | null): Input {
+export function drive(state: RaceState, r: Rider, speed: number, wantX: number | null, ram?: Rider): Input {
   const LANES = lanes(halfOf(state.map));
   // What is in the way, how soon, and how wide.
   const hazards: { t: number; x: number; half: number }[] = [];
@@ -27,8 +27,8 @@ export function drive(state: RaceState, r: Rider, speed: number, wantX: number |
     if (r.speed - v > 0.5 && t < LOOKAHEAD) hazards.push({ t, x, half });
   };
   for (const v of state.vehicles) if (v.z > r.z - 10 && v.z < r.z + 170 && v.kind !== "pedestrian") add(v.z, v.x, v.speed, v.w / 2 + 0.75, v.l / 2 + 1);
-  for (const o of state.riders) if (o !== r && o.mode === "crashed") add(o.z, o.x, o.speed, 0.9, 1);
-  for (const o of state.riders) if (o !== r && o.fallen) add(o.fallen.z, o.fallen.x, o.fallen.speed, 1, 1);
+  for (const o of state.riders) if (o !== r && o !== ram && o.mode === "crashed") add(o.z, o.x, o.speed, 0.9, 1);
+  for (const o of state.riders) if (o !== r && o.fallen && !(o === ram && o.fallen.z - o.z > 6)) add(o.fallen.z, o.fallen.x, o.fallen.speed, 1, 1);
   // Someone much slower dead ahead.
   for (const o of state.riders) if (o !== r && o.mode === "riding" && r.speed - o.speed > 7) add(o.z, o.x, o.speed, 0.95, 1);
   if (state.roadblock) {
@@ -83,6 +83,8 @@ export function rivalInput(state: RaceState, r: Rider): Input {
   const p = state.riders[0], gap = p.z - r.z;
   const prowling = me.hostile && p.mode === "riding" && p.safeTicks === 0 && p.speed > 20 && Math.abs(gap) < FIGHT.sight && theirTurn(state.tick, index);
   if (prowling && Math.abs(gap) < 14) foe = p;
+  // Anyone you have wronged, and whoever is hunting you, will ride you down on foot.
+  if (p.mode === "crashed" && gap > 0 && gap < 60 && ((r.grudges.player ?? 0) >= 1 || (me.hostile && theirTurn(state.tick, index)))) return drive(state, r, pace, p.x, p);
   const cruise = prowling ? Math.max(pace - 9, Math.min(pace + 3, p.speed + Math.max(-7, Math.min(5, gap * 0.6)))) : pace;
   const input = drive(state, r, Math.min(r.bike.topSpeed, cruise), angry || (prowling && foe) ? foe!.x - side * 1.3 : null);
 

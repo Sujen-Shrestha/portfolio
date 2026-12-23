@@ -3,8 +3,8 @@ import { RIVALS } from "../data/rivals";
 import { rivalInput } from "./rivals";
 import { stepCombat } from "./combat";
 import { PATROLS, POLICE_BIKE, policeInput, stepPolice } from "./police";
-import { crash, STEER_SPEED, stepRider } from "./riding";
-import { hitVehicles, placeTraffic, stepTraffic } from "./traffic";
+import { crash, STEER_SPEED, stepRider, TUMBLE } from "./riding";
+import { hitVehicles, nearMiss, placeTraffic, stepTraffic } from "./traffic";
 import { COUNTDOWN, halfOf, type Bike, type Input, type MapDef, type RaceState, type Rider, type RiderId } from "./types";
 
 export const IDLE: Input = { throttle: false, brake: false, steer: 0, attack: null };
@@ -12,7 +12,7 @@ export const IDLE: Input = { throttle: false, brake: false, steer: 0, attack: nu
 export function makeRider(id: RiderId, kind: Rider["kind"], bike: Bike, z: number, x: number): Rider {
   return {
     id, kind, bike, z, x, y: 0, speed: 0, vx: 0, vy: 0, lean: 0, signal: 0, signalAge: 0, signalHold: 0, mode: "riding", modeTicks: 0, safeTicks: 0,
-    stamina: 100, frame: 100, weapon: null, attack: null, lastHitTick: -9999, lastHitBy: null, lastBump: -9999, fallen: null, starting: 0, cheerTicks: 0, target: null, huntTicks: 0, grudges: {}, finishTick: null,
+    stamina: 100, frame: 100, weapon: null, attack: null, lastHitTick: -9999, lastHitBy: null, lastBump: -9999, fallen: null, starting: 0, cheerTicks: 0, cheerFor: null, target: null, huntTicks: 0, grudges: {}, finishTick: null,
   };
 }
 
@@ -30,7 +30,7 @@ export function createRace(opts: { map: MapDef; seed: number; playerBike: Bike; 
   });
   const state: RaceState = {
     tick: 0, rng: opts.seed | 0, map: opts.map, riders, vehicles: [],
-    heat: 0, unseenTicks: 0, lastOffence: 0, pursuers: [], busts: {}, leading: false, lastAlarm: -9999, roadblock: null, phase: "countdown", events: [],
+    heat: 0, unseenTicks: 0, lastOffence: 0, pursuers: [], busts: {}, leading: false, lastAlarm: -9999, brush: null, roadblock: null, phase: "countdown", events: [],
   };
   placeTraffic(state);
   return state;
@@ -54,6 +54,8 @@ export function step(state: RaceState, inputs: Record<RiderId, Input>): void {
   for (const r of state.riders) stepRider(state, r, all[r.id] ?? IDLE);
   bump(state);
   hitVehicles(state);
+  nearMiss(state);
+  trample(state);
   stepPolice(state);
   const p = state.riders[0], first = position(state, "player") === 1;
   if (first !== state.leading && state.riders.some((r) => r.kind === "rival")) state.events.push({ type: first ? "lead" : "lostlead", rider: p.id });
@@ -101,6 +103,20 @@ function bump(state: RaceState) {
     if (r.mode !== "riding" || r.kind === "police" || r.safeTicks > 0 || r.y > 0.8 || r.speed < 8) continue;
     if (rs.some((o) => o !== r && o.fallen && o.fallen.y < 1 && Math.abs(o.fallen.z - r.z) < 1.1 && Math.abs(o.fallen.x - r.x) < 0.75)) crash(state, r, "wreck");
   }
+}
+
+const TRAMPLE = 35; // stamina lost under someone's wheels: two or three times is the end of the race
+/** Off the bike, the player can be run down by any rival who does not swerve in time. */
+function trample(state: RaceState) {
+  const p = state.riders[0];
+  if (p.mode !== "crashed" || p.modeTicks < TUMBLE) return; // no kicking someone already down
+  const r = state.riders.find((o) => o.kind === "rival" && o.mode === "riding" && o.speed > 10 && o.y < 1 && Math.abs(o.z - p.z) < 1.2 && Math.abs(o.x - p.x) < 0.75);
+  if (!r) return;
+  p.stamina = Math.max(0, p.stamina - TRAMPLE);
+  Object.assign(p, { modeTicks: 0, starting: 0, y: 0.31, vy: 3.5, speed: r.speed * 0.45, vx: (p.x >= r.x ? 1 : -1) * 3, lastHitTick: state.tick, lastHitBy: r.id });
+  r.speed *= 0.8;
+  state.events.push({ type: "trample", rider: r.id, other: p.id });
+  if (p.stamina === 0) p.mode = "wrecked";
 }
 
 /** 1 for the leader. Police do not count. */

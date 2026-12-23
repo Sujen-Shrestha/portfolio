@@ -5,7 +5,7 @@ import { BIKES } from "../data/bikes";
 import { POKHARA } from "../data/pokhara";
 import { createRace } from "../sim/race";
 import type { RaceState, SimEvent } from "../sim/types";
-import { createCues, LINES } from "./cues";
+import { createCues, heard, LINES } from "./cues";
 
 function scene(events: SimEvent[] = []) {
   const s = createRace({ map: POKHARA, seed: 1, playerBike: BIKES.commuter });
@@ -43,4 +43,18 @@ test("a micro's conductor calls out as you pass", () => {
   const s = scene();
   s.vehicles = [{ id: 1, kind: "micro", z: 2810, x: -3, speed: 13, w: 2, l: 5 }];
   expect(["lakeside", "chowk"]).toContain(lines(s)[0]);
+});
+
+test("other people's fights, falls and cheers are silent; only yours are heard", () => {
+  const near = (e: SimEvent) => { const s = scene([e]); s.riders[2].z = s.riders[3].z = 2805; return lines(s); };
+  for (const type of ["hit", "crash", "cheer", "bump", "splash", "trample"] as const) expect(near({ type, rider: "rival-1", other: "rival-2", kind: "punch" }), type).toEqual([]);
+  expect(near({ type: "crash", rider: "rival-1", other: "player" })).toContain("ammai");
+  expect(near({ type: "cheer", rider: "rival-1", other: "player" }).length).toBe(1);
+  expect(heard({ type: "crash", rider: "rival-1", other: "rival-2" })).toBe(false);
+  expect(heard({ type: "crash", rider: "rival-1" })).toBe(false);
+  expect(heard({ type: "hit", rider: "rival-1", other: "player" })).toBe(true);
+});
+test("a near miss gets a gasp, and being run over a cry", () => {
+  expect(lines(scene([{ type: "nearmiss", rider: "player", other: "vehicle-3" }]))).toEqual(["phew"]);
+  expect(lines(scene([{ type: "trample", rider: "rival-1", other: "player" }]))).toEqual(["ammai"]);
 });

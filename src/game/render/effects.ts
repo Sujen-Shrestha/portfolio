@@ -6,13 +6,14 @@ type Shout = { text: string; x: number; y: number; life: number; color: string; 
 const SHOUTS: Record<string, string[]> = {
   punch: ["ढ्याप!", "चटाक!", "भुस्स!"], kick: ["धड्याम!", "ढ्याङ!"], weapon: ["ठ्वाक!", "ढ्याङ!"],
   crash: ["ऐया!", "आम्मै!", "लौ मर्‍यो!"], steal: ["मेरो भयो!"], jump: ["हुर्रे!"], roadblock: ["रोक्!"], alarm: ["मामा आयो!"], heat: ["ए रोक!"], splash: ["छप्ल्याङ्!"],
-  bump: ["ठ्याक!", "ओइ!"], cheer: ["हुर्रे!", "यस्तो पो!", "हाहाहा!", "जित्यौँ!"], start: ["भ्रुम!"], stall: ["स्टार्ट भएन!"], lead: ["पहिलो!"],
+  bump: ["ठ्याक!", "ओइ!"], cheer: ["हुर्रे!", "यस्तो पो!", "हाहाहा!", "जित्यौँ!"], start: ["भ्रुम!"], stall: ["स्टार्ट भएन!"], lead: ["पहिलो!"], nearmiss: ["जोगियो!", "झन्डै!", "उफ्!"], trample: ["कुल्चियो!", "ऐया!"],
 };
 const HOLD: Record<string, number> = { punch: 3, kick: 5, weapon: 5 };
 
 /** Screen-space feedback. Positions are fractions of the view, so resizing is harmless. */
 export function createEffects(reducedMotion: boolean) {
   let parts: Particle[] = [], shouts: Shout[] = [];
+  let miss = 0; // seconds of near-miss streaks left
   let police = 0; // seconds of lights left
   let shake = 0, flash = 0, flashColor = "255,255,255", holdUntil = -1, seq = 0;
   const pick = (k: string) => { const l = SHOUTS[k]; return l[seq++ % l.length]; };
@@ -28,7 +29,7 @@ export function createEffects(reducedMotion: boolean) {
   return {
     get holdUntil() { return holdUntil; },
     /** Ticks restart at 0 with each race, so nothing timed may carry over. */
-    reset() { parts = []; shouts = []; shake = flash = police = 0; holdUntil = -1; },
+    reset() { parts = []; shouts = []; shake = flash = police = miss = 0; holdUntil = -1; },
     /** `at` finds a rider on screen as view fractions, or null if out of sight. */
     notice(state: RaceState, at: (id: string) => { x: number; y: number } | null) {
       for (const e of state.events) {
@@ -44,7 +45,7 @@ export function createEffects(reducedMotion: boolean) {
           }
         }
         if (e.type === "bump" && p) { burst(p.x, p.y - 0.06, mine ? 7 : 4, ["#fff6c4", "#ffb52e"], 0.4, true); if (mine) { shout(pick("bump"), p.x, p.y - 0.2, "#ffd23d"); shake = Math.max(shake, 0.45); } }
-        if (e.type === "cheer" && p) shout(pick("cheer"), p.x, p.y - 0.3, e.rider === "player" ? "#6dffb8" : "#ff9ad5");
+        if (e.type === "cheer" && p && mine) shout(pick("cheer"), p.x, p.y - 0.3, e.rider === "player" ? "#6dffb8" : "#ff9ad5");
         if (e.type === "crash" && p) {
           burst(p.x, p.y, 16, ["#d9b48a", "#a87a58", "#f3e2c4"], 0.55);
           if (mine) { shout(pick("crash"), p.x, p.y - 0.22, "#ff7a3d"); shake = Math.max(shake, e.rider === "player" ? 1.4 : 0.5); if (e.rider === "player") { flash = 0.35; flashColor = "255,120,60"; } }
@@ -54,7 +55,9 @@ export function createEffects(reducedMotion: boolean) {
           if (e.rider === "player") { shake = Math.max(shake, 1); shout(pick("splash"), p.x, p.y - 0.15, "#8fd6ff"); }
         }
         if (e.type === "alarm") { shout(pick("alarm"), 0.5, 0.34, "#ffd23d"); police = 2.6; }
+        if (e.type === "trample") { const q = at("player"); if (q) { burst(q.x, q.y, 14, ["#d9b48a", "#fff6c4", "#ff5a2a"], 0.6, true); shout(pick("trample"), q.x, q.y - 0.2, "#ff4a4a"); } shake = Math.max(shake, 1.3); flash = 0.35; flashColor = "255,60,60"; }
         if (e.rider !== "player") continue;
+        if (e.type === "nearmiss") { shout(pick("nearmiss"), 0.5, 0.44, "#7fe3ff"); miss = 0.6; shake = Math.max(shake, 0.3); }
         if (e.type === "start") shout(pick("start"), 0.5, 0.5, "#6dffb8");
         if (e.type === "lead") shout(pick("lead"), 0.5, 0.5, "#7dffb0");
         if (e.type === "stall") shout(pick("stall"), 0.5, 0.45, "#ff7a3d");
@@ -84,8 +87,10 @@ export function createEffects(reducedMotion: boolean) {
         c.fill();
       }
       c.globalAlpha = 1;
+      miss = Math.max(0, miss - dt);
+      rush = Math.max(rush, miss * 3.5);
       if (rush > 0 && !reducedMotion) {
-        c.strokeStyle = `rgba(255,235,255,${rush * 0.32})`;
+        c.strokeStyle = miss > 0 ? `rgba(150,232,255,${Math.min(0.85, rush * 0.42)})` : `rgba(255,235,255,${rush * 0.32})`;
         c.lineWidth = Math.max(1, h / 420);
         c.beginPath();
         for (let i = 0; i < 26; i++) {

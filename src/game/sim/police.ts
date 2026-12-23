@@ -59,10 +59,10 @@ export function stepPolice(state: RaceState) {
   for (const c of officers) if (c.mode !== "crashed") c.frame = 100;
 }
 
-/** Someone shouts a warning when officers set off after the player or ride up close. */
+/** Someone shouts a warning when officers come after the player. */
 function alarm(state: RaceState, officers: Rider[], p: Rider, wanted: boolean) {
   if (p.mode !== "riding" || state.tick - state.lastAlarm < ALARM_REST) return;
-  const c = officers.find((o) => o.mode === "riding" && o.speed > 8 && Math.abs(o.z - p.z) < 60);
+  const c = officers.find((o) => o.mode === "riding" && state.pursuers.includes(o.id) && o.speed > 8 && Math.abs(o.z - p.z) < 60);
   if (!c && !wanted) return;
   state.lastAlarm = state.tick;
   state.events.push({ type: "alarm", rider: c?.id ?? officers[0].id });

@@ -33,6 +33,8 @@ export function readHud(s: RaceState): HudData {
     const r = rivals.filter((o) => o.mode !== "wrecked" && (o.z - p.z) * dir > 0).sort((a, b) => (a.z - b.z) * dir)[0];
     return r ? { name: nameOf(r), gap: Math.round(Math.abs(r.z - p.z)) } : null;
   };
+  // Someone is about to ride over you.
+  const danger = p.mode === "crashed" && rivals.some((r) => r.mode === "riding" && r.speed > 10 && p.z - r.z > 0 && p.z - r.z < 45 && Math.abs(r.x - p.x) < 1.6);
   const lake = s.map.segments[Math.floor(p.z / SEG)]?.lake ?? 99;
   return {
     map: s.map, place: position(s, "player"), of: rivals.length + 1, kmh: Math.round(p.speed * 3.6), lean: p.lean,
@@ -42,7 +44,7 @@ export function readHud(s: RaceState): HudData {
     foe: near ? { name: nameOf(near), stamina: near.stamina } : null,
     rivals: rivals.filter((r) => r.mode !== "wrecked").map((r) => r.z),
     count: s.phase === "countdown" ? COUNT[Math.floor((s.tick / COUNTDOWN) * 3)] ?? "१" : s.tick < COUNTDOWN + TICKS ? "जाऊँ!" : null,
-    warn: s.roadblock && s.roadblock.z > p.z ? (s.roadblock.gapX < 0 ? "Roadblock! Keep left" : "Roadblock! Keep right") : p.mode === "riding" && p.x < -halfOf(s.map) - 0.5 && lake < 20 ? "ताल! The lake!" : p.mode === "crashed" && chasing.length && Math.min(...chasing) < 40 ? "प्रहरी! Hurry!" : null,
+    warn: danger ? "हट! Look out behind!" : s.roadblock && s.roadblock.z > p.z ? (s.roadblock.gapX < 0 ? "Roadblock! Keep left" : "Roadblock! Keep right") : p.mode === "riding" && p.x < -halfOf(s.map) - 0.5 && lake < 20 ? "ताल! The lake!" : p.mode === "crashed" && chasing.length && Math.min(...chasing) < 40 ? "प्रहरी! Hurry!" : null,
     ahead: gapTo(1), behind: gapTo(-1),
     site: s.map.sites?.find((q) => p.z > q.z - 75 && p.z < q.z + 70) ?? null,
     copsDown: s.riders.filter((r) => r.kind === "police" && r.mode === "wrecked").length,

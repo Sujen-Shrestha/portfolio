@@ -65,3 +65,18 @@ export function hitVehicles(state: RaceState) {
     if (v) crash(state, r, `vehicle-${v.id}`);
   }
 }
+
+/** Tells of a vehicle passed at speed with barely a hand's width to spare, once it is safely behind. */
+export function nearMiss(state: RaceState) {
+  const p = state.riders[0];
+  if (p.mode !== "riding" || p.safeTicks > 0) { state.brush = null; return; }
+  const beside = (v: Vehicle) => Math.abs(v.z - p.z) < v.l / 2 + 0.9;
+  const last = state.vehicles.find((v) => v.id === state.brush);
+  if (last) {
+    if (beside(last)) return;
+    state.brush = null;
+    state.events.push({ type: "nearmiss", rider: p.id, other: `vehicle-${last.id}` });
+  }
+  const v = state.vehicles.find((o) => o.kind !== "pedestrian" && p.y < 1 && beside(o) && Math.abs(o.x - p.x) < o.w / 2 + 1.1 && Math.abs(p.speed - o.speed) > 12);
+  state.brush = v?.id ?? null;
+}

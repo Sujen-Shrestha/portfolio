@@ -1,6 +1,6 @@
 import voicesUrl from "../assets/voices.mp3";
 import marks from "../assets/voices.json";
-import { createCues, type Line } from "./cues";
+import { createCues, heard, type Line } from "./cues";
 import { heatLevel } from "../sim/police";
 import { signalLit, TUMBLE } from "../sim/riding";
 import { COUNTDOWN, halfOf, type RaceState } from "../sim/types";
@@ -181,12 +181,14 @@ export function createAudio() {
       music(t);
 
       for (const e of s.events) {
-        const mine = e.rider === "player" || e.other === "player";
-        if (e.type === "hit") { const v = mine ? 1 : 0.25; hiss(e.kind === "punch" ? 1800 : 1100, 0.12, 0.5 * v); tone("sine", e.kind === "punch" ? 190 : 120, 45, 0.16, 0.6 * v); if (e.kind === "weapon") tone("square", 900, 300, 0.07, 0.1 * v); }
-        if (e.type === "crash") { const v = e.rider === "player" ? 1 : 0.3; hiss(3200, 0.7, 0.7 * v); if (e.rider === "player") { screech(t, 0.35, 0.07); for (const [d, f] of [[0.18, 900], [0.38, 1250], [0.55, 700]]) tone("triangle", f, f * 0.6, 0.14, 0.2, t + d); } tone("sine", 100, 32, 0.4, 0.7 * v); tone("square", 1400, 500, 0.12, 0.08 * v, t + 0.1); }
-        if (e.type === "splash") { const v = e.rider === "player" ? 1 : 0.35; hiss(1400, 1.1, 0.8 * v); tone("sine", 240, 50, 0.5, 0.4 * v); }
-        if (e.type === "bump") { const v = mine ? 1 : 0.25; tone("triangle", 480, 130, 0.12, 0.45 * v); tone("square", 1700, 700, 0.05, 0.09 * v); hiss(2200, 0.09, 0.35 * v); }
-        if (e.type === "cheer") cheer(t, e.rider === "player" ? 0.18 : far < 30 ? 0.1 : 0);
+        if (!heard(e)) continue;
+        if (e.type === "hit") { hiss(e.kind === "punch" ? 1800 : 1100, 0.12, 0.5); tone("sine", e.kind === "punch" ? 190 : 120, 45, 0.16, 0.6); if (e.kind === "weapon") tone("square", 900, 300, 0.07, 0.1); }
+        if (e.type === "crash") { const v = e.rider === "player" ? 1 : 0.6; hiss(3200, 0.7, 0.7 * v); if (e.rider === "player") { screech(t, 0.35, 0.07); for (const [d, f] of [[0.18, 900], [0.38, 1250], [0.55, 700]]) tone("triangle", f, f * 0.6, 0.14, 0.2, t + d); } tone("sine", 100, 32, 0.4, 0.7 * v); tone("square", 1400, 500, 0.12, 0.08 * v, t + 0.1); }
+        if (e.type === "splash") { hiss(1400, 1.1, 0.8); tone("sine", 240, 50, 0.5, 0.4); }
+        if (e.type === "bump") { tone("triangle", 480, 130, 0.12, 0.45); tone("square", 1700, 700, 0.05, 0.09); hiss(2200, 0.09, 0.35); }
+        if (e.type === "cheer") cheer(t, e.rider === "player" ? 0.18 : 0.1);
+        if (e.type === "trample") { hiss(900, 0.3, 0.8); tone("sine", 150, 38, 0.3, 0.8); tone("sine", 110, 34, 0.25, 0.6, t + 0.12); }
+        if (e.type === "nearmiss") { hiss(5200, 0.45, 0.6); tone("sawtooth", 620, 210, 0.4, 0.07); tone("triangle", 880, 1320, 0.18, 0.12, t + 0.22); }
         if (e.type === "steal") { tone("triangle", 660, 990, 0.1, 0.25); tone("triangle", 990, 1320, 0.16, 0.25, t + 0.1); }
         if (e.rider !== "player") continue;
         if (e.type === "lead") [0, 4, 7].forEach((n, i) => flute(n + 5, t + i * 0.09, 0.22));

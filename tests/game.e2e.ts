@@ -189,7 +189,7 @@ const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getIte
 
 test("finishing shows the result, pays the prize and can go again", async ({ page }) => {
   await edit(page, /data\/pokhara\.ts/, "const LENGTH = 7e3", "const LENGTH = 160");
-  await edit(page, /sim\/rivals\.ts/, "pace: 34.5", "pace: 4");
+  await edit(page, /sim\/rivals\.ts/, "pace: 34.2", "pace: 4");
   await race(page);
   await page.keyboard.down("ArrowUp");
   await expect(game(page)).toHaveAttribute("data-state", "over", { timeout: 25_000 });
@@ -218,7 +218,7 @@ test("being caught by the police ends the race with a fine", async ({ page }) =>
 
 test("the picture keeps moving after a landed hit and a restart", async ({ page }) => {
   await edit(page, /sim\/combat\.ts/, "REACH_X = 2.2", "REACH_X = 20");
-  await edit(page, /sim\/rivals\.ts/, "pace: 34.5", "pace: 5");
+  await edit(page, /sim\/rivals\.ts/, "pace: 34.2", "pace: 5");
   await ride(page);
   for (let i = 0; i < 6; i++) { await page.keyboard.press("Space"); await page.waitForTimeout(300); }
   await page.keyboard.press("Escape");
@@ -233,7 +233,7 @@ test("the picture keeps moving after a landed hit and a restart", async ({ page 
 
 test("a win is banked at the line, even if you leave straight away", async ({ page }) => {
   await edit(page, /data\/pokhara\.ts/, "const LENGTH = 7e3", "const LENGTH = 160");
-  await edit(page, /sim\/rivals\.ts/, "pace: 34.5", "pace: 4");
+  await edit(page, /sim\/rivals\.ts/, "pace: 34.2", "pace: 4");
   await race(page);
   await page.keyboard.down("ArrowUp");
   await expect.poll(async () => (await saved(page))?.money, { timeout: 20_000, intervals: [50] }).toBe(5000);
@@ -304,6 +304,7 @@ test("crashing throws you off, and you run back and ride on", async ({ page }) =
   await page.keyboard.down("ArrowUp");
   await page.keyboard.down("ArrowRight");
   await expect(game(page).getByText(/Run to your bike/)).toBeVisible({ timeout: 25_000 });
+  await expect(game(page).getByText("to dodge riders")).toBeVisible();
   await page.screenshot({ path: "test-results/onfoot.png" });
   await page.keyboard.up("ArrowRight");
   await expect(game(page).locator(".sr-foot-help")).toHaveCount(0, { timeout: 15_000 });
@@ -322,7 +323,7 @@ test("every sound effect plays without an error", async ({ page }) => {
     await new Promise((r) => setTimeout(r, 200));
     const s = ride(3, scripted, 6);
     let n = 0;
-    for (const type of ["hit", "crash", "splash", "bump", "cheer", "steal", "start", "stall", "lead", "jump", "finish", "busted", "heat", "alarm"]) { step(s, { player: scripted(s) }); s.events = [{ type, rider: "player", other: "rival-0", kind: "punch" }]; a.update(s); n++; }
+    for (const type of ["hit", "crash", "splash", "bump", "cheer", "steal", "start", "stall", "lead", "jump", "finish", "busted", "heat", "alarm", "nearmiss", "trample"]) { step(s, { player: scripted(s) }); s.events = [{ type, rider: "player", other: "rival-0", kind: "punch" }]; a.update(s); n++; }
     for (const starting of [0, 1]) { Object.assign(s.riders[0], { mode: "crashed", modeTicks: 84, starting, fallen: { z: 0, x: 0, y: 0, speed: 9, vx: 0, vy: 0 } }); s.events = []; a.update(s); n++; }
     // Bells, waterfall, cows, conductors and air horns along the route.
     Object.assign(s.riders[0], { mode: "riding", starting: 0, fallen: null, speed: 30, signal: 1 });
@@ -330,7 +331,7 @@ test("every sound effect plays without an error", async ({ page }) => {
     a.dispose();
     return n;
   });
-  expect(peak).toBe(23);
+  expect(peak).toBe(25);
   expect(errors).toEqual([]);
 });
 

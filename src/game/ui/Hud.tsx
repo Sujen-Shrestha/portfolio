@@ -14,8 +14,8 @@ function OnFoot({ d }: { d: HudData }) {
     <div className="sr-foot-help" role="status">
       {f.starting !== null
         ? <><b>{d.frame === 0 ? "Come on, start!" : "Kick-starting…"}</b><i><span style={{ width: `${f.starting * 100}%` }} /></i></>
-        : f.down ? <b>ऐया!</b> : <><b>Run to your bike! {f.dist} m <span style={{ display: "inline-block", transform: `rotate(${f.turn}deg)` }}>↑</span></b><small>Hold <kbd>W</kbd> or <kbd>↑</kbd> to run faster</small></>}
-      <em>Bike {Math.round(d.frame)}%{d.frame > 0 && d.frame <= 20 && " · one more crash kills it"}</em>
+        : f.down ? <b>ऐया!</b> : <><b>Run to your bike! {f.dist} m <span style={{ display: "inline-block", transform: `rotate(${f.turn}deg)` }}>↑</span></b><small>Hold <kbd>W</kbd> or <kbd>↑</kbd> to run faster, <kbd>A</kbd> <kbd>D</kbd> to dodge riders</small></>}
+      <em>You {Math.round(d.stamina)}% · Bike {Math.round(d.frame)}%{d.frame > 0 && d.frame <= 20 && " · one more crash kills it"}</em>
     </div>
   );
 }

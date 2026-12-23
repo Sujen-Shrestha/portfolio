@@ -29,6 +29,7 @@ export function crash(state: RaceState, r: Rider, other?: string) {
   r.mode = "crashed";
   r.modeTicks = r.starting = r.cheerTicks = 0;
   r.attack = null;
+  r.stamina = Math.max(60, r.stamina); // back on your feet with something left
   r.signal = 0;
   r.signalHold = 0;
   r.frame = Math.max(0, Math.round((r.frame - 20 / r.bike.toughness) * 100) / 100);
@@ -38,7 +39,7 @@ export function crash(state: RaceState, r: Rider, other?: string) {
   state.events.push({ type: "crash", rider: r.id, other });
 
   const by = state.riders.find((o) => o.id === other) ?? (state.tick - r.lastHitTick < 120 ? state.riders.find((o) => o.id === r.lastHitBy) : undefined);
-  if (by && by !== r && by.mode === "riding") by.cheerTicks = CHEER;
+  if (by && by !== r && by.mode === "riding") Object.assign(by, { cheerTicks: CHEER, cheerFor: r.id });
 }
 
 /** The loose bike bounces and scrapes to a stop, always somewhere it can be reached. */
@@ -66,7 +67,9 @@ function recover(state: RaceState, r: Rider, input: Input) {
     if (d > 0.9) {
       const pace = r.kind !== "player" ? 6.5 : input.throttle ? 7.8 : 5;
       r.speed = (dz / d) * pace;
-      r.x += (dx / d) * pace * DT;
+      // Left and right dodge on the way; close to the bike, go straight for it.
+      const edge = halfOf(state.map) + 1.5;
+      r.x = input.steer && Math.abs(dz) > 3 ? Math.max(-edge, Math.min(edge, r.x + input.steer * 6 * DT)) : r.x + (dx / d) * pace * DT;
       return;
     }
   }
@@ -93,7 +96,7 @@ function slipstream(state: RaceState, r: Rider): number {
 export function stepRider(state: RaceState, r: Rider, input: Input) {
   r.modeTicks++;
   if (r.safeTicks > 0) r.safeTicks--;
-  if (r.cheerTicks > 0 && --r.cheerTicks === CHEER_AT && r.mode === "riding") state.events.push({ type: "cheer", rider: r.id });
+  if (r.cheerTicks > 0 && --r.cheerTicks === CHEER_AT && r.mode === "riding") state.events.push({ type: "cheer", rider: r.id, other: r.cheerFor ?? undefined });
   const riding = r.mode === "riding";
   const oldZ = r.z;
 

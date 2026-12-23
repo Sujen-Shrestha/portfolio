@@ -1,9 +1,12 @@
-import { COUNTDOWN, type RaceState } from "../sim/types";
+import { COUNTDOWN, type RaceState, type SimEvent } from "../sim/types";
 
 /** Spoken lines, recorded in assets/voices.mp3 by tools/voices/build.py. */
-export const LINES = ["mama", "mamarun", "stop", "caught", "ouch", "ammai", "hurray", "yes", "taunt", "taunt2", "mine", "first", "nostart", "help", "three", "two", "one", "go", "lakeside", "chowk"] as const;
+export const LINES = ["mama", "mamarun", "stop", "caught", "ouch", "ammai", "phew", "hurray", "yes", "taunt", "taunt2", "mine", "first", "nostart", "help", "three", "two", "one", "go", "lakeside", "chowk"] as const;
 export type Line = (typeof LINES)[number];
 export type Cue = { line: Line; vol: number };
+
+/** Only what happens to the player, or because of them, makes a sound. */
+export const heard = (e: SimEvent) => e.rider === "player" || e.other === "player" || e.type === "alarm";
 
 /** Decides who says what, from the race alone. Each kind of line has its own rest. */
 export function createCues() {
@@ -20,16 +23,18 @@ export function createCues() {
     if (s.phase === "countdown" && s.tick % (COUNTDOWN / 3) === 1) say((["three", "two", "one"] as const)[Math.floor(s.tick / (COUNTDOWN / 3))]);
     if (s.phase === "racing" && s.tick === COUNTDOWN) say("go");
 
-    const near = (id?: string) => { const r = s.riders.find((o) => o.id === id); return !!r && Math.abs(r.z - p.z) < 30; };
     const alarm = s.events.some((e) => e.type === "alarm");
     for (const e of s.events) {
+      if (!heard(e)) continue;
       const me = e.rider === "player";
       if (e.type === "alarm") say("mama");
       if (e.type === "heat" && !alarm) say("stop", 0.9, 240);
       if (e.type === "hit" && e.other === "player") { say("ouch", 0.9, 50); if (e.rider.startsWith("rival")) say(s.tick % 2 ? "taunt" : "taunt2", 0.7, 260, "taunt"); }
       if (e.type === "hit" && me) say("ouch", 0.55, 50, "theirs");
-      if (e.type === "crash") { if (me) say("ammai"); else if (near(e.rider)) say("ammai", 0.45, 120, "far"); }
-      if (e.type === "cheer" && (me || near(e.rider))) say(s.tick % 2 ? "yes" : "hurray", me ? 0.9 : 0.6, 90, "cheer");
+      if (e.type === "crash") { if (me) say("ammai"); else say("ammai", 0.5, 120, "far"); }
+      if (e.type === "trample") say("ammai");
+      if (e.type === "nearmiss") say("phew", 0.9, 150);
+      if (e.type === "cheer") say(s.tick % 2 ? "yes" : "hurray", me ? 0.9 : 0.6, 90, "cheer");
       if (!me) continue;
       if (e.type === "busted") say("caught");
       if (e.type === "steal") say("mine");

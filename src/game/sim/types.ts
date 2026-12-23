@@ -44,6 +44,8 @@ export type Rider = {
   starting: number;
   /** Ticks of celebration left. */
   cheerTicks: number;
+  /** Whose fall is being celebrated. */
+  cheerFor: RiderId | null;
   /** The rival an officer is after, and how long the hunt has left; negative while catching breath. */
   target: RiderId | null;
   huntTicks: number;
@@ -55,7 +57,7 @@ export type VehicleKind = "microbus" | "micro" | "bus" | "coach" | "jeep" | "tru
 export type Vehicle = { id: number; kind: VehicleKind; z: number; x: number; speed: number; w: number; l: number };
 
 export type SimEvent = {
-  type: "hit" | "steal" | "crash" | "jump" | "heat" | "busted" | "roadblock" | "finish" | "splash" | "bump" | "cheer" | "start" | "stall" | "lead" | "lostlead" | "alarm";
+  type: "hit" | "steal" | "crash" | "jump" | "heat" | "busted" | "roadblock" | "finish" | "splash" | "bump" | "cheer" | "start" | "stall" | "lead" | "lostlead" | "alarm" | "trample" | "nearmiss";
   rider: RiderId;
   other?: RiderId;
   kind?: AttackKind;
@@ -81,6 +83,8 @@ export type RaceState = {
   busts: Record<RiderId, number>;
   /** Tick someone last shouted that the police are coming. */
   lastAlarm: number;
+  /** The vehicle the player is squeezing past right now. */
+  brush: number | null;
   /** Whether the player was in front last tick. */
   leading: boolean;
   roadblock: { z: number; gapX: number } | null;
