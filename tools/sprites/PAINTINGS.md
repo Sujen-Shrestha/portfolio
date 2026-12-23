@@ -3,6 +3,7 @@
 Paste each prompt into Gemini or ChatGPT, one at a time and in the same chat so the characters stay alike.
 Save the pictures in one folder as `menu.png`, `pokhara.png`, `busted.png` and `wreck.png`, then run
 `python3 tools/sprites/paint.py <that folder>`. It crops, shrinks and installs whichever ones it finds.
+The small portraits on the results screen are cut from `menu` and `busted`; if you repaint those, adjust `FACES` in `paint.py`.
 Titles are drawn by the game, so keep the pictures free of writing, and keep the bottom fifth calm.
 
 **Style (start every prompt with this)**

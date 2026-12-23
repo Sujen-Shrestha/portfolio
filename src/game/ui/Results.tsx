@@ -35,7 +35,7 @@ export function Results({ r, save, persistent, onAgain, onMenu }: { r: Result; s
   return (
     <div className="sr-scene">
       <img className="sr-art" src={SCENES[r.outcome]} alt="" />
-      <div className={`sr-sheet clear ${r.outcome === "wrecked" || r.outcome === "crushed" ? "low aside" : r.outcome === "finished" ? "" : "low"}`}>
+      <div className={`sr-sheet clear ${r.outcome === "wrecked" || r.outcome === "crushed" || r.outcome === "busted" ? "low aside" : r.outcome === "finished" ? "" : "low"}`}>
         <div className="sr-card">
           <h2><span lang="ne">{nepali}</span><small>{title}</small></h2>
           {r.outcome === "finished" && <ol className="sr-top">{r.top.map((t, i) => <li key={t.look} className={t.look === "player" ? "me" : ""}><Portrait look={t.look} /><b>{i + 1}</b> {t.name}</li>)}</ol>}

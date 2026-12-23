@@ -20,3 +20,16 @@ for src, name in found:
             break
         quality -= 6
     print(f"{src.name} -> {name}.webp, {size // 1000} KB")
+
+# Portraits are cut from the menu and busted pictures: which one, centre x and y, half-size, as shares of its width.
+FACES = [("busted", .365, .235, .072), ("busted", .57, .195, .08), ("menu", .528, .258, .058), ("menu", .354, .178, .062), ("menu", .43, .283, .058), ("menu", .678, .208, .056), ("menu", .787, .24, .07), ("menu", .69, .307, .058), ("menu", .222, .315, .066)]
+paths = {p.stem.lower(): p for p, _ in found}
+if {"menu", "busted"} <= paths.keys():
+    S = 176
+    strip = Image.new("RGB", (S * len(FACES), S))
+    for i, (pic, x, y, r) in enumerate(FACES):  # in the order Results.tsx expects
+        img = Image.open(paths[pic]).convert("RGB")
+        w = img.width
+        strip.paste(img.crop((int((x - r) * w), int((y - r) * w), int((x + r) * w), int((y + r) * w))).resize((S, S), Image.LANCZOS), (i * S, 0))
+    strip.save(OUT / "portraits.webp", quality=82, method=6)
+    print("portraits.webp", (OUT / "portraits.webp").stat().st_size // 1000, "KB")
