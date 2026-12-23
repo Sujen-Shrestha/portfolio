@@ -47,6 +47,7 @@ function stepFallen(state: RaceState, r: Rider) {
 function recover(state: RaceState, r: Rider, input: Input) {
   stepFallen(state, r);
   if (r.modeTicks < TUMBLE) { r.speed = Math.max(0, r.speed - 26 * DT); return; }
+  if (r.kind === "police") { Object.assign(r, { mode: "wrecked", modeTicks: TUMBLE, speed: 0 }); return; } // a beaten officer stays beaten
   const b = r.fallen ?? r;
   if (!r.starting) {
     const dz = b.z - r.z, dx = b.x - r.x, d = Math.hypot(dz, dx);
@@ -58,14 +59,14 @@ function recover(state: RaceState, r: Rider, input: Input) {
     }
   }
   r.speed = 0;
+  r.x += (b.x - r.x) * 0.2;
   r.starting++;
   if (r.frame === 0) {
     if (r.starting < startTicks(0)) return;
     Object.assign(r, { mode: "wrecked", modeTicks: 0 });
     state.events.push({ type: "stall", rider: r.id });
   } else if (r.starting > startTicks(r.frame)) {
-    const edge = halfOf(state.map) - 1;
-    Object.assign(r, { mode: "riding", modeTicks: 0, safeTicks: SAFE_TICKS, starting: 0, fallen: null, stamina: Math.max(60, r.stamina), lean: 0, vx: 0, z: b.z, x: Math.max(-edge, Math.min(edge, b.x)) });
+    Object.assign(r, { mode: "riding", modeTicks: 0, safeTicks: SAFE_TICKS, starting: 0, fallen: null, stamina: Math.max(60, r.stamina), lean: 0, vx: 0, z: b.z, x: b.x });
     state.events.push({ type: "start", rider: r.id });
   }
 }
@@ -88,7 +89,7 @@ export function stepRider(state: RaceState, r: Rider, input: Input) {
     const steer = Math.max(-1, Math.min(1, input.steer));
     r.lean += (steer - r.lean) * 0.16;
     if (r.y < 0.1) {
-      const offroad = Math.abs(r.x) > halfOf(state.map);
+      const offroad = Math.abs(r.x) > halfOf(state.map) && r.kind !== "police"; // officers know the verge
       const here = sample(state.map, r.z);
       const gravel = here.surface === "gravel" ? 0.92 : 1;
       const top = r.bike.topSpeed * (offroad ? OFFROAD : slipstream(state, r) * gravel);

@@ -21,10 +21,14 @@ export function moveOf(r: Rider): Move | null {
 const inReach = (a: Rider, b: Rider) =>
   b !== a && b.mode === "riding" && b.safeTicks === 0 && Math.abs(b.x - a.x) <= REACH_X && Math.abs(b.z - a.z) <= REACH_Z && Math.abs(b.y - a.y) < 1.2;
 
+/** Officers only strike whoever they are after, or whoever they are fighting off. */
+const isMark = (state: RaceState, a: Rider, b: Rider) =>
+  a.kind !== "police" || (b.kind !== "police" && (b.kind === "player" ? state.pursuers.includes(a.id) : b.id === a.target));
+
 /** Closest rider in reach, optionally only on one side. */
 function target(state: RaceState, a: Rider, side?: number): Rider | undefined {
   return state.riders
-    .filter((b) => inReach(a, b) && (side === undefined || (b.x - a.x) * side > -0.2))
+    .filter((b) => inReach(a, b) && isMark(state, a, b) && (side === undefined || (b.x - a.x) * side > -0.2))
     .sort((b, c) => Math.abs(b.x - a.x) - Math.abs(c.x - a.x))[0];
 }
 

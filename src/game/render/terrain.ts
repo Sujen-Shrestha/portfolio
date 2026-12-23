@@ -21,7 +21,7 @@ function build(map: MapDef) {
     for (let k = 0; k < STEPS; k++) {
       const x = EDGE + 4.4 + k * 4.2 + k * k * 1.9 + wave(i, k) * 1.5;
       right.push([x, s.y + h + 0.15]);
-      h += (0.7 + k * 1.05) * (1.15 + wave(i, k * 0.4) * 0.8);
+      h += (0.7 + k * 1.05) * (1.15 + wave(i, k * 0.4) * 0.8) * (s.rise ?? 1);
       right.push([x + 1 + k * 0.5, s.y + h]);
     }
     right.push([190, s.y + h * 1.25]);

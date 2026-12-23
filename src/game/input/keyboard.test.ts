@@ -22,3 +22,15 @@ test("Enter and Space still work buttons outside a race", () => {
   expect(press(" ").preventDefault).not.toHaveBeenCalled();
   expect(kb.read(false).attack).toBeNull();
 });
+
+test("WASD steers by key position, whatever language the keyboard types", () => {
+  const on: Record<string, (e: unknown) => void> = {};
+  vi.stubGlobal("window", { addEventListener: (t: string, f: (e: unknown) => void) => { on[t] = f; }, removeEventListener() {} });
+  const kb = createKeyboard({ addEventListener: (t: string, f: (e: unknown) => void) => { on[t] = f; }, removeEventListener() {} } as unknown as HTMLElement, () => true);
+  const key = (type: string, key: string, code: string) => on[type]({ key, code, preventDefault() {}, stopPropagation() {} });
+  key("keydown", "ध", "KeyW"); // a Nepali layout
+  key("keydown", "म", "KeyD");
+  expect(kb.read(false)).toMatchObject({ throttle: true, steer: 1 });
+  key("keyup", "ध", "KeyW");
+  expect(kb.read(false).throttle).toBe(false);
+});

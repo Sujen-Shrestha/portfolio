@@ -6,7 +6,7 @@ import { Controls, MuteButton } from "./Overlays";
 export const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
 
 export function Menu({ save, persistent, onPlay, onMute }: { save: Save; persistent: boolean; onPlay: () => void; onMute: () => void }) {
-  const best = save.best[POKHARA.id];
+  const best = save.best[POKHARA.course];
   return (
     <div className="sr-scene sr-menu">
       <img className="sr-art" src={ART.gang} alt="" />

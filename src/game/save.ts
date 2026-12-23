@@ -46,11 +46,11 @@ export function settle(save: Save, s: RaceState): Save {
   const mode = s.riders[0].mode, time = raceSeconds(s);
   if (mode === "busted") return { ...save, money: Math.max(0, save.money - FINE) };
   if (mode !== "finished" || time === null) return save;
-  const old = save.best[s.map.id];
+  const old = save.best[s.map.course];
   return {
     ...save,
     money: save.money + (PRIZES[position(s, "player") - 1] ?? 0),
-    best: old !== undefined && old <= time ? save.best : { ...save.best, [s.map.id]: time },
+    best: old !== undefined && old <= time ? save.best : { ...save.best, [s.map.course]: time },
   };
 }
 

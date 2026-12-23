@@ -11,6 +11,7 @@ import { bikeFrame, drawSprite, riderFlip, riderFrame, swingOf, vehicleFrame } f
 
 const BEHIND = 4.7; // metres from camera to player
 const NO_MIRROR = new Set(["shop", "sign", "checkpost"]);
+const BIG = new Set(["stupa", "barahi", "falls", "museum", "temple", "viewpoint"]);
 
 type Item = { z: number; x: number; y: number; name: string; flip: boolean; shadow: number; swing?: { side: number; power: number; arc: boolean } };
 
@@ -96,7 +97,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
     };
     for (let n = 0; n < DRAW; n++) {
       const i = first + n;
-      for (const pr of state.map.segments[i]?.props ?? []) add(null, { z: i * SEG + 1, x: pr.x, y: 0, name: pr.kind, flip: pr.x < 0 && !NO_MIRROR.has(pr.kind), shadow: 1.2 });
+      for (const pr of state.map.segments[i]?.props ?? []) add(null, { z: i * SEG + 1, x: pr.x, y: 0, name: pr.kind, flip: pr.x < 0 && !NO_MIRROR.has(pr.kind), shadow: BIG.has(pr.kind) ? 0 : 1.2 });
     }
     add(null, { z: state.map.length, x: 0, y: 0, name: "gate", flip: false, shadow: 0 });
     for (const v of state.vehicles) add(null, { z: ahead(v.z, v.speed) - v.l / 2, x: v.x, y: 0, name: vehicleFrame(v, state.tick, halfOf(state.map)), flip: false, shadow: v.w * 0.62 });
@@ -115,11 +116,11 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
   function place(it: Item & { id?: string }, road: Slice[], n: number, cam: Camera) {
     const a = road[n], b = road[n + 1];
     const t = Math.max(0, Math.min(1, it.z / SEG - a.i));
-    const y = it.name === "boat" ? waterLevel(map!) : groundAt(map!, a.i, it.x) * (1 - t) + groundAt(map!, b.i, it.x) * t;
+    const y = it.name === "boat" || it.name === "barahi" ? waterLevel(map!) : groundAt(map!, a.i, it.x) * (1 - t) + groundAt(map!, b.i, it.x) * t;
     // Attackers throw their weight into the blow.
     const lunge = it.swing ? it.swing.side * 0.4 * it.swing.power : 0;
     const q = project(cam, a.bend + (b.bend - a.bend) * t + it.x + lunge, y, it.z, W, H);
-    if (!q || q.sx < -W * 0.12 - q.scale * 12 || q.sx > W * 1.12 + q.scale * 12) return;
+    if (!q || q.sx < -W * 0.12 - q.scale * 20 || q.sx > W * 1.12 + q.scale * 20) return;
     // Fade only what would hide the player; a rider alongside stays solid.
     const d = it.z - cam.z, solid = it.id === "player" ? 1 : Math.min(it.z < cam.z + BEHIND - 0.6 && Math.abs(it.x - playerX) < 0.9 ? 0.5 : 1, (d - 1.6) / 1.2);
     if (solid <= 0) return;
@@ -130,7 +131,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
       c.ellipse(q.sx, q.sy, it.shadow * q.scale, it.shadow * q.scale * 0.2, 0, 0, 7);
       c.fill();
     }
-    drawSprite(c, it.name, q.sx, q.sy - it.y * q.scale, q.scale, it.flip);
+    drawSprite(c, it.name, q.sx, q.sy - it.y * q.scale, BIG.has(it.name) ? q.scale * 1.5 : q.scale, it.flip);
     if (it.swing?.arc) { // the blur of the blow
       const r = q.scale * 1.25, cx = q.sx + it.swing.side * q.scale * 0.25, cy = q.sy - (it.y + 1.5) * q.scale;
       const from = it.swing.side > 0 ? -1.5 : Math.PI + 1.5, to = it.swing.side > 0 ? 0.35 : Math.PI - 0.35;

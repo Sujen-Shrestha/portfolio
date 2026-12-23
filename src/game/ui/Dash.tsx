@@ -1,4 +1,4 @@
-import type { HudData } from "./Hud";
+import type { HudData } from "./readHud";
 import { MiniMap } from "./MiniMap";
 import { ART } from "../load";
 

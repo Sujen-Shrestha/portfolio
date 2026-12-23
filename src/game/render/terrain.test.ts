@@ -3,7 +3,7 @@ import { POKHARA } from "../data/pokhara";
 import { groundAt, section, waterLevel } from "./terrain";
 
 test("the hillside climbs well above the road, in terraces", () => {
-  const tops = POKHARA.segments.slice(0, 1040).map((s, i) => Math.max(...section(POKHARA, i).right.map((p) => p[1])) - s.y);
+  const tops = POKHARA.segments.slice(0, 1040).flatMap((s, i) => (s.rise === 1 ? [Math.max(...section(POKHARA, i).right.map((p) => p[1])) - s.y] : []));
   expect(Math.min(...tops)).toBeGreaterThan(8);
   expect(Math.max(...tops)).toBeGreaterThan(30);
 });

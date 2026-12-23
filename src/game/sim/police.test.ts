@@ -20,9 +20,9 @@ function scene(): RaceState {
 const cops = (s: RaceState) => s.riders.filter((r) => r.kind === "police");
 const tick = (s: RaceState, n = 1, player: Input = IDLE) => { for (let i = 0; i < n; i++) step(s, { player, "rival-0": IDLE }); };
 
-test("four patrol bikes wait along the road, the first within 20 seconds", () => {
+test("five patrol bikes wait along the road, the first within 20 seconds", () => {
   const s = createRace({ map, seed: 1, playerBike: BIKES.commuter });
-  expect(cops(s).map((c) => c.z)).toEqual([600, 1700, 2900, 4000]);
+  expect(cops(s).map((c) => c.z)).toEqual([600, 1900, 3050, 4650, 5850]);
   expect(cops(s).every((c) => c.speed === 0)).toBe(true);
 });
 
@@ -207,13 +207,13 @@ test("no bust during the countdown or after finishing", () => {
   expect(f.riders[0].mode).toBe("finished");
 });
 
-test("rivals can be busted too", () => {
+test("rivals are never arrested", () => {
   const s = scene();
   const r = s.riders[1];
   Object.assign(r, { mode: "crashed", modeTicks: 0, speed: 0 });
   Object.assign(cops(s)[0], { z: r.z, x: r.x + 1 });
   tick(s, 60);
-  expect(r.mode).toBe("busted");
+  expect(r.mode).not.toBe("busted");
   expect(s.phase).toBe("racing");
 });
 

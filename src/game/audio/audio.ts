@@ -141,6 +141,7 @@ export function createAudio() {
         if (e.type === "cheer") cheer(t, e.rider === "player" ? 0.4 : far < 30 ? 0.22 : 0);
         if (e.type === "steal") { tone("triangle", 660, 990, 0.1, 0.25); tone("triangle", 990, 1320, 0.16, 0.25, t + 0.1); }
         if (e.rider !== "player") continue;
+        if (e.type === "lead") [0, 4, 7].forEach((n, i) => flute(n + 5, t + i * 0.09, 0.22));
         if (e.type === "start") { tone("sawtooth", 60, 210, 0.5, 0.3); hiss(900, 0.4, 0.2); }
         if (e.type === "stall") for (let i = 0; i < 3; i++) tone("sawtooth", 80 - i * 12, 40, 0.16, 0.25, t + i * 0.2);
         if (e.type === "jump") hiss(1300, 0.35, 0.18);

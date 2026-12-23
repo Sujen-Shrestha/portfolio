@@ -40,6 +40,9 @@ export type Rider = {
   starting: number;
   /** Ticks of celebration left. */
   cheerTicks: number;
+  /** The rival an officer is after, and how long the hunt has left; negative while catching breath. */
+  target: RiderId | null;
+  huntTicks: number;
   grudges: Record<RiderId, number>;
   finishTick: number | null;
 };
@@ -48,14 +51,15 @@ export type VehicleKind = "microbus" | "truck" | "tempo" | "taxi" | "tractor" | 
 export type Vehicle = { id: number; kind: VehicleKind; z: number; x: number; speed: number; w: number; l: number };
 
 export type SimEvent = {
-  type: "hit" | "steal" | "crash" | "jump" | "heat" | "busted" | "roadblock" | "finish" | "splash" | "bump" | "cheer" | "start" | "stall";
+  type: "hit" | "steal" | "crash" | "jump" | "heat" | "busted" | "roadblock" | "finish" | "splash" | "bump" | "cheer" | "start" | "stall" | "lead" | "lostlead";
   rider: RiderId;
   other?: RiderId;
   kind?: AttackKind;
 };
 
-export type Segment = { curve: number; y: number; surface: "tar" | "gravel"; props: { kind: string; x: number }[]; /** Distance from the road centre to deep water on the left. */ lake?: number };
-export type MapDef = { id: string; name: string; nepali: string; segments: Segment[]; length: number; /** Half the width of the tarmac: about 4.5 in a city, 7 on a highway. */ half?: number };
+export type Segment = { curve: number; y: number; surface: "tar" | "gravel"; props: { kind: string; x: number }[]; /** Distance from the road centre to deep water on the left. */ lake?: number; /** 1 on open hillside, near 0 where a landmark needs level ground. */ rise?: number };
+export type Site = { id: string; name: string; nepali: string; z: number };
+export type MapDef = { id: string; /** Key for best times; change it when the route changes. */ course: string; name: string; nepali: string; segments: Segment[]; length: number; /** Half the width of the tarmac: about 4.5 in a city, 7 on a highway. */ half?: number; /** Famous places along the way. */ sites?: Site[] };
 
 export type RaceState = {
   tick: number;
@@ -71,6 +75,8 @@ export type RaceState = {
   pursuers: RiderId[];
   /** Ticks each rider has been within an officer's grasp. */
   busts: Record<RiderId, number>;
+  /** Whether the player was in front last tick. */
+  leading: boolean;
   roadblock: { z: number; gapX: number } | null;
   phase: "countdown" | "racing" | "over";
   /** What happened this tick; cleared at the start of each step. */

@@ -32,12 +32,12 @@ test("a bust costs Rs 1000 but never more than you have", () => {
 });
 test("best time improves only when faster, and only on a finish", () => {
   const one = settle(fresh, result(5, 150));
-  expect(one.best.pokhara).toBe(150);
-  expect(settle(one, result(5, 160)).best.pokhara).toBe(150);
-  expect(settle(one, result(5, 140)).best.pokhara).toBe(140);
+  expect(one.best["pokhara-tour"]).toBe(150);
+  expect(settle(one, result(5, 160)).best["pokhara-tour"]).toBe(150);
+  expect(settle(one, result(5, 140)).best["pokhara-tour"]).toBe(140);
   const s = result(5, 100);
   Object.assign(s.riders[0], { mode: "wrecked", finishTick: null });
-  expect(settle(one, s).best.pokhara).toBe(150);
+  expect(settle(one, s).best["pokhara-tour"]).toBe(150);
 });
 test("a save survives a round trip", () => {
   const st = memory();

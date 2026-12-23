@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import { Kit, text } from "./kit";
 
 const glass = "#5fb4e6", tyre = "#241c33";
@@ -137,7 +138,7 @@ const leaf = (k: Kit, colors: string[], n: number, r: number, spread: number, y:
   for (let i = 0; i < n; i++) { const a = i * 2.4; const d = spread * Math.sqrt((i + 0.5) / n); k.ball(colors[i % colors.length], r * (0.8 + ((i * 7) % 5) * 0.1), [Math.cos(a) * d, y + ((i * 5) % 7) / 7 * h, Math.sin(a) * d * 0.6]); }
 };
 
-export const PROPS: Record<string, { ppm: number; build: (k: Kit) => void }> = {
+export const PROPS: Record<string, { ppm: number; view?: [number, number, number]; build: (k: Kit) => void }> = {
   tree: { ppm: 42, build: (k) => { // chautari: a pipal on a stone resting platform
     k.box("#9a8fa8", [3.4, 0.5, 1.8], [0, 0.25, 0], [0, 0, 0], 0.08); k.box("#b7adc0", [2.6, 0.34, 1.4], [0, 0.62, 0], [0, 0, 0], 0.08);
     k.limb("#6b4630", [0, 0.7, 0], [0.1, 3, 0], 0.26); k.limb("#6b4630", [0, 2.1, 0], [1, 3.3, 0], 0.13); k.limb("#6b4630", [0, 2.2, 0], [-0.9, 3.4, 0], 0.13);
@@ -187,8 +188,80 @@ export const PROPS: Record<string, { ppm: number; build: (k: Kit) => void }> = {
     k.box("#2a2340", [1.1, 0.6, 0.08], [0, 1.45, 0.76]); k.ball("#ff2338", 0.14, [-0.35, 2.5, 0.3]); k.ball("#2f7bff", 0.14, [0.35, 2.5, 0.3]);
     k.panel(1.6, 0.42, [0, 2.02, 0.98], (c, w, h) => { c.fillStyle = "#1f55d6"; c.fillRect(0, 0, w, h); text(c, "प्रहरी चौकी", w / 2, h * 0.55, 80, "#fff"); });
   } },
-  stupa: { ppm: 11, build: (k) => { // the hilltop peace pagoda above the lake
-    k.cyl("#f6eee6", 9, 9.6, 2, [0, 1, 0]); k.cyl("#ffffff", 7, 7.4, 2.4, [0, 3, 0]); k.ball("#ffffff", 5.2, [0, 5.4, 0], [1, 0.95, 1]);
-    k.box("#ffd34d", [2, 1.6, 2], [0, 10.6, 0]); for (let i = 0; i < 5; i++) k.cyl("#ffc21f", 1 - i * 0.16, 1.15 - i * 0.16, 0.8, [0, 11.8 + i * 0.85, 0]); k.box("#ffb52e", [1.6, 2.6, 0.5], [0, 5.6, 5]);
+  stupa: { ppm: 19, view: [26, 24, 4], build: (k) => { // World Peace Pagoda: two white terraces, dome, golden Buddha, gilt spire
+    k.cyl("#e9e2f2", 10.4, 10.8, 1.2, [0, 0.6, 0]); k.cyl("#ffffff", 9.2, 9.5, 1.6, [0, 2, 0]); k.cyl("#e9e2f2", 9.4, 9.4, 0.25, [0, 2.9, 0]);
+    k.cyl("#ffffff", 7.0, 7.3, 1.7, [0, 3.8, 0]); k.cyl("#e9e2f2", 7.25, 7.25, 0.25, [0, 4.75, 0]);
+    for (let i = 0; i < 17; i++) { const a = (i / 16) * Math.PI; k.cyl("#ffffff", 0.13, 0.13, 0.7, [Math.cos(a) * 9.2, 3.3, Math.sin(a) * 9.2]); if (i % 2) k.cyl("#ffffff", 0.12, 0.12, 0.6, [Math.cos(a) * 7, 5.1, Math.sin(a) * 7]); }
+    k.ball("#ffffff", 5.3, [0, 7, 0], [1, 0.98, 1]); k.cyl("#e9e2f2", 5.4, 5.4, 0.3, [0, 6.6, 0]);
+    // Niche with a seated golden Buddha.
+    k.box("#ffffff", [3.4, 4.4, 1], [0, 6.9, 4.9], [0, 0, 0], 0.3); k.cone("#ffc21f", 1.9, 1.2, [0, 9.6, 4.9]); k.box("#8a2f4a", [2.5, 3.5, 0.3], [0, 6.7, 5.3], [0, 0, 0], 0.15);
+    k.ball("#ffd76a", 0.85, [0, 5.5, 5.7], [1.35, 0.5, 0.8]); k.ball("#ffc83d", 0.62, [0, 6.4, 5.7], [1, 1.25, 0.8]); k.ball("#ffd76a", 0.42, [0, 7.45, 5.7]); k.ball("#ffc83d", 0.18, [0, 7.88, 5.7]); k.torus("#fff1b8", 0.75, 0.07, [0, 7.45, 5.5]);
+    for (const x of [-1, 1]) k.limb("#ffc83d", [x * 0.6, 6.7, 5.8], [x * 0.35, 5.75, 6.2], 0.16);
+    k.box("#ffd34d", [2.1, 1.5, 2.1], [0, 12.7, 0], [0, 0, 0], 0.1); for (let i = 0; i < 7; i++) k.cyl(i % 2 ? "#ffe28a" : "#ffc21f", 1.15 - i * 0.15, 1.28 - i * 0.15, 0.55, [0, 13.7 + i * 0.58, 0]); k.ball("#ffe28a", 0.3, [0, 17.9, 0]);
+    for (let i = 0; i < 6; i++) k.box("#d8cfe4", [3.2 - i * 0.15, 0.25, 0.6], [0, 0.15 + i * 0.45, 11.6 - i * 0.45], [0, 0, 0], 0.03); // steps
+  } },
+  barahi: { ppm: 24, view: [24, 14, 3], build: (k) => { // two-tier pagoda on its island
+    k.cyl("#4f9a4a", 7.4, 8, 0.9, [0, 0.1, 0]); k.cyl("#9a8fa8", 5.4, 5.6, 0.4, [0, 0.7, 0]);
+    leaf(k.group([-5.4, 0, 0]), ["#2f8f4a", "#3fae58", "#1f6f48"], 14, 0.8, 1.5, 1.6, 2.4); leaf(k.group([5.6, 0, -0.5]), ["#3fae58", "#2f8f4a", "#1f6f48"], 14, 0.85, 1.6, 1.8, 3);
+    k.box("#a63a2e", [3.4, 2, 3], [0, 1.9, 0]); for (const x of [-1.2, 0, 1.2]) k.box("#ffc83d", [0.6, 1.2, 0.1], [x, 1.7, 1.52]);
+    const roof = (w: number, h: number, y: number) => { const m = k.add(new THREE.ConeGeometry(w, h, 4), "#b5502c", [0, y, 0], [0, Math.PI / 4, 0]); void m; k.box("#ffd34d", [w * 1.42, 0.14, w * 1.42], [0, y - h / 2, 0], [0, 0, 0], 0.03); };
+    roof(3.7, 1.7, 3.8); k.box("#a63a2e", [1.9, 1.1, 1.9], [0, 4.6, 0]); roof(2.3, 1.7, 5.9); k.cone("#ffd34d", 0.28, 1.1, [0, 7.2, 0]);
+    for (let i = 0; i < 12; i++) k.box(["#2f6fe0", "#ffffff", "#e2333a", "#23a35c", "#ffc21f"][i % 5], [0.36, 0.42, 0.04], [-4.6 + i * 0.84, 3.4 - Math.sin((i / 11) * Math.PI) * 0.9, 3], [0, 0, 0], 0.01);
+  } },
+  falls: { ppm: 22, view: [22, 16, 4], build: (k) => { // Patale Chhango: a torrent into a gorge
+    const C = ["#6d6480", "#83799a", "#5b536e", "#968aa8"];
+    for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1, y = Math.floor(i / 4) * 1.25; k.ball(C[i % 4], 1.5 + ((i * 7) % 5) * 0.16, [s * (2.9 + ((i * 5) % 7) * 0.62), y + 0.6, ((i * 3) % 4) * -0.5], [1.25, 0.8, 0.8], [0, 0, s * 0.2]); }
+    k.box("#4a4260", [6, 8.4, 0.6], [0, 4.2, -1.2], [0, 0, 0], 0.3);
+    for (let i = 0; i < 11; i++) k.limb(["#dff4ff", "#9fd8ff", "#ffffff"][i % 3], [-1.7 + i * 0.34, 8.4 - Math.abs(i - 5) * 0.08, 0.1], [-2.1 + i * 0.42, 0.7, 1.2], 0.24);
+    for (let i = 0; i < 14; i++) k.ball(i % 2 ? "#ffffff" : "#d3efff", 0.55 + (i % 3) * 0.14, [-2.9 + i * 0.44, 0.5 + (i % 3) * 0.25, 1.7]);
+    leaf(k.group([-4.4, 7.4, 0]), ["#2f8f4a", "#3fae58"], 9, 0.75, 1.8, 0, 1); leaf(k.group([4.6, 7.4, 0]), ["#3fae58", "#1f6f48"], 9, 0.75, 1.8, 0, 1);
+    for (let i = 0; i < 11; i++) k.limb("#e2333a", [-5 + i, 0, 3], [-5 + i, 1, 3], 0.06); k.limb("#ffffff", [-5, 1, 3], [5, 1, 3], 0.07);
+  } },
+  museum: { ppm: 20, view: [28, 14, 3], build: (k) => { // International Mountain Museum, peaked like the range behind it
+    k.box("#efe4d4", [19, 3.2, 5], [0, 1.6, -1], [0, 0, 0], 0.05); k.box("#a8452e", [19.2, 0.6, 5.1], [0, 0.3, -1]);
+    for (const [x, h, w] of [[-6, 5, 4.2], [0, 7.6, 5.4], [6.1, 5.6, 4.4]]) { k.add(new THREE.ConeGeometry(w, h, 4), "#8b8fb0", [x, 3.2 + h / 2, -1], [0, Math.PI / 4, 0]); k.add(new THREE.ConeGeometry(w * 0.42, h * 0.42, 4), "#ffffff", [x, 3.25 + h * 0.8, -0.98], [0, Math.PI / 4, 0]); }
+    for (let i = 0; i < 9; i++) if (i !== 4) k.box("#7fd0ff", [1.3, 1.3, 0.1], [-8 + i * 2, 1.8, 1.55]);
+    k.box("#3a2234", [2, 2.3, 0.12], [0, 1.15, 1.56]);
+    k.panel(9, 1.05, [0, 3.5, 1.75], (c, w, h) => { c.fillStyle = "#23305f"; c.fillRect(0, 0, w, h); text(c, "पर्वतीय संग्रहालय", w / 2, h * 0.55, h * 0.7, "#ffc21f"); });
+  } },
+  temple: { ppm: 24, view: [20, 15, 3], build: (k) => { // Bindhyabasini: white shikhara on a stepped plinth
+    for (let i = 0; i < 4; i++) k.box(i % 2 ? "#cfc3dc" : "#b3a6c4", [13 - i * 1.6, 0.4, 7 - i], [0, 0.2 + i * 0.4, 0], [0, 0, 0], 0.03);
+    k.box("#ffffff", [4, 2.6, 3], [0, 2.9, 0]); k.box("#8a2f2a", [1.2, 1.8, 0.1], [0, 2.5, 1.55]); k.torus("#ffc21f", 0.7, 0.1, [0, 3.45, 1.55]);
+    for (let i = 0; i < 6; i++) k.box(i % 2 ? "#f4ecf8" : "#ffffff", [3.5 - i * 0.42, 0.9, 2.7 - i * 0.32], [0, 4.6 + i * 0.85, 0], [0, 0, 0], 0.18);
+    k.ball("#ffd34d", 0.5, [0, 9.75, 0], [1.2, 0.7, 1.2]); k.cone("#ffc21f", 0.25, 1, [0, 10.4, 0]); k.limb("#7a4a24", [0.9, 9, 0], [0.9, 12, 0], 0.05); k.box("#e2333a", [1.3, 0.7, 0.04], [1.6, 11.6, 0]);
+    for (const x of [-4.4, 4.4]) { k.box("#ffffff", [1.7, 1.6, 1.7], [x, 2, 0.6]); k.add(new THREE.ConeGeometry(1.5, 1.4, 4), "#b5502c", [x, 3.5, 0.6], [0, Math.PI / 4, 0]); k.cone("#ffd34d", 0.15, 0.6, [x, 4.4, 0.6]); }
+    for (let i = 0; i < 15; i++) k.ball(i % 2 ? "#ff8a1f" : "#ffd34d", 0.16, [-2.1 + i * 0.3, 4.15 - Math.sin((i / 14) * Math.PI) * 0.45, 1.7]);
+  } },
+  viewpoint: { ppm: 26, view: [16, 15, 3], build: (k) => { // Sarangkot tower, with a glider ready to go
+    for (const x of [-1.5, 1.5]) for (const z of [-1, 1]) k.limb("#8a5a34", [x * 1.15, 0, z], [x, 6, z], 0.14);
+    for (const y of [1.6, 3.6]) { k.limb("#b77a3a", [-1.6, y, 1], [1.6, y + 1.6, 1], 0.07); k.limb("#b77a3a", [1.6, y, 1], [-1.6, y + 1.6, 1], 0.07); }
+    k.box("#b77a3a", [4.2, 0.3, 3], [0, 6, 0]); for (let i = 0; i < 8; i++) k.limb("#ffffff", [-2 + i * 0.57, 6.1, 1.45], [-2 + i * 0.57, 7, 1.45], 0.05); k.limb("#e2333a", [-2, 7, 1.45], [2, 7, 1.45], 0.07);
+    for (const x of [-1.8, 1.8]) k.limb("#8a5a34", [x, 6, 0], [x, 8.4, 0], 0.09); k.add(new THREE.ConeGeometry(3.4, 1.6, 4), "#c2562f", [0, 9.1, 0], [0, Math.PI / 4, 0]);
+    for (let i = 0; i < 9; i++) { const a = Math.PI * (0.18 + (i / 8) * 0.64); k.ball(["#e2333a", "#ffc21f"][i % 2], 0.62, [4.6 + Math.cos(a) * 3, 8.6 + Math.sin(a) * 2.2, 0.5], [1, 0.45, 0.8], [0, 0, a - Math.PI / 2]); k.limb("#fff4e2", [4.6 + Math.cos(a) * 3, 8.6 + Math.sin(a) * 2.2, 0.5], [4.6, 6.4, 0.5], 0.012); }
+    k.ball("#e02435", 0.26, [4.6, 6.4, 0.5]); k.box("#2456c9", [0.5, 0.7, 0.4], [4.6, 5.85, 0.5], [0, 0, 0], 0.15); for (const x of [-1, 1]) k.limb("#2b2f4a", [4.6 + x * 0.14, 5.5, 0.5], [4.6 + x * 0.2, 4.9, 0.9], 0.1);
+  } },
+  cafe: { ppm: 40, build: (k) => { // Lakeside café
+    k.box("#1f8f9a", [3.8, 3, 2], [0, 1.5, -0.5]); k.box("#ffd98a", [2.5, 1.5, 0.1], [-0.4, 1.1, 0.52]); k.box("#5a3320", [0.8, 1.9, 0.1], [1.35, 0.95, 0.54]);
+    for (let i = 0; i < 9; i++) k.box(i % 2 ? "#fff4e2" : "#ff8a3d", [0.45, 0.1, 1], [-1.8 + i * 0.45, 2.15, 1], [0.4, 0, 0], 0.02);
+    k.panel(3.4, 0.62, [0, 2.75, 0.56], (c, w, h) => { c.fillStyle = "#2a1540"; c.fillRect(0, 0, w, h); text(c, "Phewa Café", w / 2, h * 0.55, 74, "#ffe27a"); });
+    for (const x of [-1.2, 0.3]) { k.cyl("#ffffff", 0.36, 0.36, 0.06, [x, 0.75, 1.7]); k.limb("#5a3320", [x, 0, 1.7], [x, 0.75, 1.7], 0.05); k.cone(x < 0 ? "#e2333a" : "#ffc21f", 0.85, 0.45, [x, 2, 1.7]); k.limb("#fff4e2", [x, 0.8, 1.7], [x, 1.9, 1.7], 0.03); }
+    for (let i = 0; i < 12; i++) k.ball(["#ffe27a", "#ff7ab8", "#7fe3ff"][i % 3], 0.07, [-1.9 + i * 0.345, 3.1 - (i % 3) * 0.06, 0.6]);
+  } },
+  hotel: { ppm: 36, view: [7, 9, 1.4], build: (k) => {
+    k.box("#f2c3a0", [4.2, 6, 2.4], [0, 3, -0.6]); k.box("#b5553a", [4.4, 0.35, 2.6], [0, 6.1, -0.6]);
+    for (const y of [2.6, 4.5]) { for (const x of [-1.3, 0, 1.3]) { k.box("#5a3320", [0.85, 1.05, 0.08], [x, y, 0.62]); k.box("#ffe08a", [0.62, 0.82, 0.06], [x, y, 0.67]); } k.box("#ffffff", [4.1, 0.12, 0.5], [0, y - 0.68, 0.8]); for (let i = 0; i < 11; i++) k.limb("#ffffff", [-1.95 + i * 0.39, y - 0.65, 1], [-1.95 + i * 0.39, y - 0.3, 1], 0.025); }
+    k.box("#3a2234", [1.4, 1.4, 0.1], [0, 0.7, 0.62]);
+    k.panel(3.3, 0.6, [0, 5.65, 0.66], (c, w, h) => { c.fillStyle = "#1f55a8"; c.fillRect(0, 0, w, h); text(c, "होटल माछापुच्छ्रे", w / 2, h * 0.55, 66, "#fff"); });
   } },
 };
+
+/** Brown tourist signs announcing each famous place. */
+const BOARDS: Record<string, [string, string]> = {
+  lakeside: ["लेकसाइड", "Lakeside"], barahi: ["ताल बाराही", "Tal Barahi Temple"], falls: ["पाताले छाँगो", "Davis Falls"], stupa: ["विश्व शान्ति स्तूप", "World Peace Stupa"],
+  museum: ["पर्वतीय संग्रहालय", "Mountain Museum"], temple: ["विन्ध्यवासिनी", "Bindhyabasini Temple"], sarangkot: ["सराङकोट", "Sarangkot"],
+};
+for (const [id, [ne, en]] of Object.entries(BOARDS)) PROPS[`board-${id}`] = { ppm: 46, build: (k) => {
+  for (const x of [-1.1, 1.1]) k.limb("#c4ccdf", [x, 0, 0], [x, 3, 0], 0.07);
+  k.box("#1a0f2b", [3.5, 1.5, 0.08], [0, 3.1, 0], [0, 0, 0], 0.08);
+  k.panel(3.36, 1.36, [0, 3.1, 0.07], (c, w, h) => { c.fillStyle = "#7a3f1c"; c.fillRect(0, 0, w, h); c.strokeStyle = "#fff4e2"; c.lineWidth = 8; c.strokeRect(12, 12, w - 24, h - 24); text(c, ne, w / 2, h * 0.37, 74, "#ffd34d", w - 50); text(c, en, w / 2, h * 0.73, 46, "#fff", w - 50); });
+} };

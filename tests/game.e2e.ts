@@ -188,7 +188,7 @@ async function edit(page: Page, file: RegExp, from: string, to: string) {
 const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("sadak-raja:save") ?? "null"));
 
 test("finishing shows the result, pays the prize and can go again", async ({ page }) => {
-  await edit(page, /data\/pokhara\.ts/, "const LENGTH = 5200", "const LENGTH = 160");
+  await edit(page, /data\/pokhara\.ts/, "const LENGTH = 7e3", "const LENGTH = 160");
   await edit(page, /sim\/rivals\.ts/, "pace: 34.5", "pace: 4");
   await race(page);
   await page.keyboard.down("ArrowUp");
@@ -196,7 +196,7 @@ test("finishing shows the result, pays the prize and can go again", async ({ pag
   await expect(game(page).getByText("You won")).toBeVisible();
   const s = await saved(page);
   expect(s.money).toBe(5000);
-  expect(s.best.pokhara).toBeGreaterThan(3);
+  expect(s.best["pokhara-tour"]).toBeGreaterThan(3);
   await page.screenshot({ path: "test-results/won.png" });
   await page.keyboard.press("Enter");
   await expect(game(page)).toHaveAttribute("data-state", "racing");
@@ -204,7 +204,7 @@ test("finishing shows the result, pays the prize and can go again", async ({ pag
 
 test("being caught by the police ends the race with a fine", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("sadak-raja:save", '{"version":1,"money":2500,"best":{},"muted":true}'));
-  await edit(page, /sim\/police\.ts/, "[600, 1700", "[10, 1700");
+  await edit(page, /sim\/police\.ts/, "[600, 1900", "[10, 1900");
   await page.route(/sim\/race\.ts/, async (r) => {
     const res = await r.fetch();
     await r.fulfill({ response: res, body: (await res.text()).replace("-(halfOf(opts.map) + 0.6)", "-3").replace("heat: 0", "heat: 50") });
@@ -232,7 +232,7 @@ test("the picture keeps moving after a landed hit and a restart", async ({ page 
 });
 
 test("a win is banked at the line, even if you leave straight away", async ({ page }) => {
-  await edit(page, /data\/pokhara\.ts/, "const LENGTH = 5200", "const LENGTH = 160");
+  await edit(page, /data\/pokhara\.ts/, "const LENGTH = 7e3", "const LENGTH = 160");
   await edit(page, /sim\/rivals\.ts/, "pace: 34.5", "pace: 4");
   await race(page);
   await page.keyboard.down("ArrowUp");
@@ -271,7 +271,7 @@ test("sound can be muted from the pause screen", async ({ page }) => {
 });
 
 test("riding into the lake ends the race in the water", async ({ page }) => {
-  await edit(page, /data\/pokhara\.ts/, "[[0, 180], ", "[");
+  await edit(page, /data\/pokhara\.ts/, "[[0, 150], ", "[");
   await race(page);
   await page.keyboard.down("ArrowUp");
   await page.keyboard.down("ArrowLeft");
@@ -322,11 +322,18 @@ test("every sound effect plays without an error", async ({ page }) => {
     await new Promise((r) => setTimeout(r, 200));
     const s = ride(3, scripted, 6);
     let n = 0;
-    for (const type of ["hit", "crash", "splash", "bump", "cheer", "steal", "start", "stall", "jump", "finish", "busted"]) { step(s, { player: scripted(s) }); s.events = [{ type, rider: "player", other: "rival-0", kind: "punch" }]; a.update(s); n++; }
+    for (const type of ["hit", "crash", "splash", "bump", "cheer", "steal", "start", "stall", "lead", "jump", "finish", "busted"]) { step(s, { player: scripted(s) }); s.events = [{ type, rider: "player", other: "rival-0", kind: "punch" }]; a.update(s); n++; }
     for (const starting of [0, 1]) { Object.assign(s.riders[0], { mode: "crashed", modeTicks: 84, starting, fallen: { z: 0, x: 0, y: 0, speed: 9, vx: 0, vy: 0 } }); s.events = []; a.update(s); n++; }
     a.dispose();
     return n;
   });
-  expect(peak).toBe(13);
+  expect(peak).toBe(14);
   expect(errors).toEqual([]);
+});
+
+test("WASD rides the bike, and gaps to other riders are shown", async ({ page }) => {
+  await race(page);
+  await page.keyboard.down("w");
+  await expect.poll(() => speed(page), { timeout: 10_000 }).toBeGreaterThan(20);
+  await expect(game(page).getByLabel(/Rider (ahead|behind)/).first()).toContainText(/\d+ m|km/);
 });

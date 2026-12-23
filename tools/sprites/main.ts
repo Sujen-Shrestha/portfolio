@@ -5,7 +5,7 @@ import { Kit } from "./kit";
 import { LOOK_NAMES, riderPoses } from "./riders";
 import { COW, pedestrian, PROPS, VEHICLES } from "./things";
 
-type Shot = { name: string; ppm: number; line?: number; build: (k: Kit) => void };
+type Shot = { name: string; ppm: number; line?: number; view?: [number, number, number]; build: (k: Kit) => void };
 const SS = 2; // render big, shrink for clean edges
 
 const shots: Shot[] = [];
@@ -13,7 +13,7 @@ for (const look of LOOK_NAMES) for (const [pose, build] of Object.entries(riderP
 for (const [name, v] of Object.entries(VEHICLES)) for (const front of [false, true]) shots.push({ name: `${name}-${front ? "front" : "back"}`, ppm: v.ppm, line: 0.03, build: (k) => v.build(k, front) });
 shots.push({ name: "cow", ppm: 76, line: 0.026, build: COW });
 for (const n of [0, 1, 2]) for (const j of [false, true]) shots.push({ name: `pedestrian-${n}${j ? "-jump" : ""}`, ppm: 64, build: (k) => pedestrian(k, n, j) });
-for (const [name, p] of Object.entries(PROPS)) shots.push({ name, ppm: p.ppm, line: name === "stupa" ? 0.12 : name === "gate" ? 0.05 : 0.034, build: p.build });
+for (const [name, p] of Object.entries(PROPS)) shots.push({ name, ppm: p.ppm, line: p.view && p.ppm < 30 ? 0.075 : name === "gate" ? 0.05 : 0.034, view: p.view, build: p.build });
 
 // ?only=text renders just the matching sprites, for quick looks.
 const only = new URLSearchParams(location.search).get("only");
@@ -30,8 +30,8 @@ async function run() {
 
   const out: { name: string; cv: HTMLCanvasElement; w: number; h: number; ax: number; ay: number; ppm: number }[] = [];
   for (const s of shots) {
-    const wide = s.name === "gate" || s.name === "stupa";
-    const W = Math.round(s.ppm * (wide ? 24 : 7)), H = Math.round(s.ppm * (s.name === "stupa" ? 22 : 7)), FLOOR = s.name === "stupa" ? 3 : 1.4;
+    const [vw, vh, FLOOR] = s.view ?? (s.name === "gate" ? [24, 7, 1.4] : [7, 7, 1.4]);
+    const W = Math.round(s.ppm * vw), H = Math.round(s.ppm * vh);
     gl.setSize(W * SS, H * SS, false);
     // Slightly raised view from behind; orthographic so ppm is exact.
     const cam = new THREE.OrthographicCamera(-W / 2 / s.ppm, W / 2 / s.ppm, H / s.ppm - FLOOR, -FLOOR, 0.1, 60);

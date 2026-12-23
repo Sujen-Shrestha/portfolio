@@ -14,7 +14,7 @@ export function readResult(s: RaceState, before: Save, after: Save): Result {
   const top = s.riders.filter((r) => r.kind !== "police").sort((a, b) => position(s, a.id) - position(s, b.id)).slice(0, 3);
   return {
     outcome: s.riders[0].mode === "wrecked" && s.riders[0].x < -(s.map.segments[Math.floor(s.riders[0].z / SEG)]?.lake ?? 99) ? "drowned" : (s.riders[0].mode as Result["outcome"]), place: position(s, "player"), seconds: raceSeconds(s), change: after.money - before.money,
-    record: before.best[s.map.id] !== undefined && after.best[s.map.id] < before.best[s.map.id],
+    record: before.best[s.map.course] !== undefined && after.best[s.map.course] < before.best[s.map.course],
     top: top.map((r) => ({ look: lookOf(r.id), name: nameOf(r) })),
   };
 }

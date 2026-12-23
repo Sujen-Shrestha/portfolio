@@ -2,11 +2,11 @@ import type { ReactNode } from "react";
 
 export const Controls = () => (
   <dl className="sr-keys">
-    <div><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Go / brake</dd></div>
-    <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Steer</dd></div>
+    <div><dt><kbd>W</kbd> <kbd>S</kbd> or <kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Go / brake</dd></div>
+    <div><dt><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd></dt><dd>Steer</dd></div>
     <div><dt><kbd>Space</kbd></dt><dd>Punch / weapon</dd></div>
     <div><dt><kbd>Enter</kbd></dt><dd>Kick</dd></div>
-    <div><dt>Off the bike</dt><dd>hold <kbd>↑</kbd> to run</dd></div>
+    <div><dt>Off the bike</dt><dd>hold <kbd>W</kbd> or <kbd>↑</kbd> to run</dd></div>
     <div><dt><kbd>Esc</kbd></dt><dd>Pause</dd></div>
   </dl>
 );

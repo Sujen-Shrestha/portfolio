@@ -6,7 +6,7 @@ type Shout = { text: string; x: number; y: number; life: number; color: string; 
 const SHOUTS: Record<string, string[]> = {
   punch: ["ढ्याप!", "चटाक!", "भुस्स!"], kick: ["धड्याम!", "ढ्याङ!"], weapon: ["ठ्वाक!", "ढ्याङ!"],
   crash: ["ऐया!", "आम्मै!", "लौ मर्‍यो!"], steal: ["मेरो भयो!"], jump: ["हुर्रे!"], roadblock: ["रोक्!"], heat: ["प्रहरी आयो!"], splash: ["छप्ल्याङ्!"],
-  bump: ["ठ्याक!", "ओइ!"], cheer: ["हुर्रे!", "यस्तो पो!", "हाहाहा!", "जित्यौँ!"], start: ["भ्रुम!"], stall: ["स्टार्ट भएन!"],
+  bump: ["ठ्याक!", "ओइ!"], cheer: ["हुर्रे!", "यस्तो पो!", "हाहाहा!", "जित्यौँ!"], start: ["भ्रुम!"], stall: ["स्टार्ट भएन!"], lead: ["पहिलो!"],
 };
 const HOLD: Record<string, number> = { punch: 3, kick: 5, weapon: 5 };
 
@@ -54,6 +54,7 @@ export function createEffects(reducedMotion: boolean) {
         }
         if (e.rider !== "player") continue;
         if (e.type === "start") shout(pick("start"), 0.5, 0.5, "#6dffb8");
+        if (e.type === "lead") shout(pick("lead"), 0.5, 0.5, "#7dffb0");
         if (e.type === "stall") shout(pick("stall"), 0.5, 0.45, "#ff7a3d");
         if (e.type === "steal") shout(pick("steal"), 0.5, 0.42, "#6dffb8");
         if (e.type === "jump") shout(pick("jump"), 0.5, 0.45, "#7fe3ff");

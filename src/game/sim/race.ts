@@ -12,7 +12,7 @@ export const IDLE: Input = { throttle: false, brake: false, steer: 0, attack: nu
 export function makeRider(id: RiderId, kind: Rider["kind"], bike: Bike, z: number, x: number): Rider {
   return {
     id, kind, bike, z, x, y: 0, speed: 0, vx: 0, vy: 0, lean: 0, mode: "riding", modeTicks: 0, safeTicks: 0,
-    stamina: 100, frame: 100, weapon: null, attack: null, lastHitTick: -9999, lastHitBy: null, lastBump: -9999, fallen: null, starting: 0, cheerTicks: 0, grudges: {}, finishTick: null,
+    stamina: 100, frame: 100, weapon: null, attack: null, lastHitTick: -9999, lastHitBy: null, lastBump: -9999, fallen: null, starting: 0, cheerTicks: 0, target: null, huntTicks: 0, grudges: {}, finishTick: null,
   };
 }
 
@@ -30,7 +30,7 @@ export function createRace(opts: { map: MapDef; seed: number; playerBike: Bike; 
   });
   const state: RaceState = {
     tick: 0, rng: opts.seed | 0, map: opts.map, riders, vehicles: [],
-    heat: 0, unseenTicks: 0, lastOffence: 0, pursuers: [], busts: {}, roadblock: null, phase: "countdown", events: [],
+    heat: 0, unseenTicks: 0, lastOffence: 0, pursuers: [], busts: {}, leading: false, roadblock: null, phase: "countdown", events: [],
   };
   placeTraffic(state);
   return state;
@@ -55,7 +55,9 @@ export function step(state: RaceState, inputs: Record<RiderId, Input>): void {
   bump(state);
   hitVehicles(state);
   stepPolice(state);
-  const p = state.riders[0];
+  const p = state.riders[0], first = position(state, "player") === 1;
+  if (first !== state.leading && state.riders.some((r) => r.kind === "rival")) state.events.push({ type: first ? "lead" : "lostlead", rider: p.id });
+  state.leading = first;
   if (p.mode === "finished" || p.mode === "busted" || p.mode === "wrecked") state.phase = "over";
 }
 

@@ -11,7 +11,7 @@ const names = new Set(Object.keys(atlas));
 const base = createRace({ map: POKHARA, seed: 1, playerBike: BIKES.commuter });
 
 test("every rider has a frame for every state the game can show", () => {
-  expect(base.riders).toHaveLength(12);
+  expect(base.riders).toHaveLength(13);
   const missing = new Set<string>();
   const need = (r: Rider) => { const f = riderFrame(r, 0); if (!names.has(f)) missing.add(f); };
   for (const r of base.riders) {

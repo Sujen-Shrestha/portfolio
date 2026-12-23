@@ -6,7 +6,7 @@ import { drive } from "./rivals";
 import { DT, halfOf, TICKS, type Input, type RaceState, type Rider } from "./types";
 
 export const POLICE_BIKE = { ...BIKES.classic, id: "police", name: "Traffic Police", topSpeed: 44, accel: 12, grip: 1.05 };
-export const PATROLS = [600, 1700, 2900, 4000];
+export const PATROLS = [600, 1900, 3050, 4650, 5850];
 const SIGHT = 120;
 const BUST_TICKS = 45;
 const REACTION = 45;
@@ -20,6 +20,7 @@ export function barriers(gapX: number, half = 5) {
 }
 /** How hard officers push: closing speed by heat level, and chance of a baton swing per tick in reach. */
 export const CHASE = { closing: [0, 6, 7, 8], baton: 0.005 };
+const HUNT = 14 * TICKS, REST = 8 * TICKS; // how long officers stay on one rival, and between rivals
 const SPEEDING_CAP = 30; // racing past a patrol earns a chase, never a manhunt
 
 export const heatLevel = (heat: number): 0 | 1 | 2 | 3 => (heat >= 85 ? 3 : heat >= 55 ? 2 : heat >= 25 ? 1 : 0);
@@ -38,7 +39,7 @@ export function stepPolice(state: RaceState) {
       if (e.type === "crash" && e.rider === p.id && e.other?.startsWith("vehicle")) state.heat += 8;
       if (e.type === "crash" && e.other === p.id && e.rider.startsWith("police")) state.heat += 30;
     }
-    const waiting = officers.some((c) => !state.pursuers.includes(c.id) && c.mode === "riding" && c.speed < 3 && Math.abs(c.z - p.z) <= 60);
+    const waiting = officers.some((c) => !state.pursuers.includes(c.id) && c.mode === "riding" && c.speed < 3 && c.huntTicks === 0 && Math.abs(c.z - p.z) <= 60);
     if (waiting && p.speed > 25 && state.heat < SPEEDING_CAP) state.heat += 20 * DT;
     if (state.heat > was) state.lastOffence = state.tick;
   }
@@ -50,22 +51,39 @@ export function stepPolice(state: RaceState) {
   const level = heatLevel(state.heat);
   if (level > before) state.events.push({ type: "heat", rider: p.id });
   assign(state, officers, p, level);
-  block(state, p, level);
+  hunt(state, officers);
+  block(state, p, officers.some((c) => c.mode === "riding") ? level : 0);
   arrest(state, officers);
   for (const c of officers) if (c.mode !== "crashed") c.frame = 100;
 }
 
 function assign(state: RaceState, officers: Rider[], p: Rider, level: number) {
+  state.pursuers = state.pursuers.filter((id) => officers.some((o) => o.id === id && o.mode === "riding"));
   const want = Math.min(2, level);
   if (level === 0) state.pursuers = [];
   while (state.pursuers.length < want) {
-    const c = officers.filter((o) => !state.pursuers.includes(o.id)).sort((a, b) => Math.abs(a.z - p.z) - Math.abs(b.z - p.z))[0];
+    const c = officers.filter((o) => o.mode === "riding" && !state.pursuers.includes(o.id)).sort((a, b) => Math.abs(a.z - p.z) - Math.abs(b.z - p.z))[0];
     if (!c) return;
     // Too far to join from where they are: come up from behind, out of view.
     if (Math.abs(c.z - p.z) > SIGHT && p.z > 45) {
-      Object.assign(c, { z: p.z - 35, x: -2, speed: p.speed, mode: "riding", modeTicks: 0, stamina: 100 });
+      Object.assign(c, { z: p.z - 35, x: -2, speed: p.speed, stamina: 100 });
     }
+    c.target = null;
     state.pursuers.push(c.id);
+  }
+}
+
+/** Officers not needed for the player go after whichever rival comes speeding by. */
+function hunt(state: RaceState, officers: Rider[]) {
+  for (const c of officers) {
+    if (c.mode !== "riding" || state.pursuers.includes(c.id)) { c.target = null; continue; }
+    const prey = state.riders.find((r) => r.id === c.target);
+    if (prey && --c.huntTicks > 0 && prey.mode === "riding" && prey.z - c.z < 160) continue;
+    if (prey) { c.target = null; c.huntTicks = -REST; continue; }
+    if (c.huntTicks < 0) { c.huntTicks++; continue; }
+    const taken = new Set(officers.map((o) => o.target));
+    const next = state.riders.filter((r) => r.kind === "rival" && r.mode === "riding" && r.speed > 25 && !taken.has(r.id) && Math.abs(r.z - c.z) < 50).sort((a, b) => Math.abs(a.z - c.z) - Math.abs(b.z - c.z))[0];
+    if (next) { c.target = next.id; c.huntTicks = HUNT; }
   }
 }
 
@@ -89,32 +107,40 @@ function block(state: RaceState, p: Rider, level: number) {
   }
 }
 
+/** Only the player can be arrested; rivals just take a beating. */
 function arrest(state: RaceState, officers: Rider[]) {
-  for (const r of state.riders) {
-    if (r.kind === "police" || (r.mode !== "riding" && r.mode !== "crashed")) continue;
-    const caught = (r.mode === "crashed" || r.speed < 3) &&
-      officers.some((c) => c.mode === "riding" && (r.kind !== "player" || state.pursuers.includes(c.id)) && Math.hypot(c.z - r.z, c.x - r.x) <= 4);
-    state.busts[r.id] = caught ? (state.busts[r.id] ?? 0) + 1 : 0;
-    if (state.busts[r.id] < BUST_TICKS) continue;
-    r.mode = "busted";
-    r.modeTicks = 0;
-    r.speed = r.starting = 0;
-    r.fallen ??= { z: r.z + 0.6, x: r.x - 1.1, y: 0, speed: 0, vx: 0, vy: 0 };
-    state.events.push({ type: "busted", rider: r.id });
-  }
+  const r = state.riders[0];
+  if (r.mode !== "riding" && r.mode !== "crashed") return;
+  const caught = (r.mode === "crashed" || r.speed < 3) &&
+    officers.some((c) => c.mode === "riding" && state.pursuers.includes(c.id) && Math.hypot(c.z - r.z, c.x - r.x) <= 4);
+  state.busts[r.id] = caught ? (state.busts[r.id] ?? 0) + 1 : 0;
+  if (state.busts[r.id] < BUST_TICKS) return;
+  r.mode = "busted";
+  r.modeTicks = 0;
+  r.speed = r.starting = 0;
+  r.fallen ??= { z: r.z + 0.6, x: r.x - 1.1, y: 0, speed: 0, vx: 0, vy: 0 };
+  state.events.push({ type: "busted", rider: r.id });
 }
 
 export function policeInput(state: RaceState, c: Rider): Input {
-  const p = state.riders[0];
-  if (!state.pursuers.includes(c.id) || (p.mode !== "riding" && p.mode !== "crashed")) {
-    return { throttle: false, brake: true, steer: Math.max(-1, Math.min(1, (-(halfOf(state.map) + 0.6) - c.x) * 0.5)), attack: null };
+  const chasing = state.pursuers.includes(c.id);
+  const p = chasing ? state.riders[0] : state.riders.find((r) => r.id === c.target);
+  if (!p || (p.mode !== "riding" && p.mode !== "crashed")) {
+    // Pull over to the left verge first, then stop: never brake in someone's path.
+    const verge = -(halfOf(state.map) + 0.6), off = c.x < -halfOf(state.map) + 0.4;
+    if (!off && c.speed > 3) return { ...drive(state, c, 27, verge), steer: -0.8 };
+    return { throttle: false, brake: true, steer: Math.max(-1, Math.min(1, (verge - c.x) * 0.5)), attack: null };
   }
-  const level = heatLevel(state.heat);
+  const level = chasing ? heatLevel(state.heat) : 2;
   const gap = p.z - c.z;
   // Officers need a moment to react, so one riding alongside sails past a fall.
   if (p.mode === "crashed" && p.modeTicks < REACTION && gap < 12) return { throttle: false, brake: false, steer: 0, attack: null };
   const side = c.id.endsWith("0") ? -1 : 1;
-  const speed = p.mode === "crashed" ? Math.max(0, Math.min(38, p.speed + (gap - 1) * 1.8)) : Math.max(0, p.speed + Math.max(-12, Math.min(CHASE.closing[level], (gap + 0.5) * 0.5)));
+  const speed = p.mode === "crashed" ? Math.max(0, Math.min(38, p.speed + (gap - 1) * 1.8)) : Math.max(0, p.speed + Math.max(-6, Math.min(CHASE.closing[level], (gap + 0.5) * 0.5)));
+  // Setting off: gather speed on the verge rather than pulling out in front of anyone.
+  if (Math.abs(c.x) > halfOf(state.map) && p.mode === "riding" && c.speed < p.speed - 6) {
+    return { throttle: true, brake: false, steer: Math.max(-1, Math.min(1, (Math.sign(c.x) * (halfOf(state.map) + 0.6) - c.x) * 0.9)), attack: null };
+  }
   const input = drive(state, c, speed, p.x + side * 1.5);
   if (level >= 2 && !c.attack && p.mode === "riding" && p.safeTicks === 0 &&
     Math.abs(p.x - c.x) < REACH_X && Math.abs(gap) < REACH_Z && next(state) < CHASE.baton) {
