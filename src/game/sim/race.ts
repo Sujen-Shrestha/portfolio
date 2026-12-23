@@ -1,5 +1,7 @@
 import { BIKES } from "../data/bikes";
+import { stepCombat } from "./combat";
 import { stepRider } from "./riding";
+import { hitVehicles } from "./traffic";
 import { COUNTDOWN, type Bike, type Input, type MapDef, type RaceState, type Rider, type RiderId } from "./types";
 
 export const IDLE: Input = { throttle: false, brake: false, steer: 0, attack: null };
@@ -30,8 +32,10 @@ export function step(state: RaceState, inputs: Record<RiderId, Input>): void {
     if (state.tick >= COUNTDOWN) state.phase = "racing";
     return;
   }
+  stepCombat(state, inputs);
   for (const r of state.riders) stepRider(state, r, inputs[r.id] ?? IDLE);
   bump(state);
+  hitVehicles(state);
   const p = state.riders[0];
   if (p.mode === "finished" || p.mode === "busted" || p.mode === "wrecked") state.phase = "over";
 }
