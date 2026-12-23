@@ -25,12 +25,14 @@ const inReach = (a: Rider, b: Rider) =>
 const isMark = (state: RaceState, a: Rider, b: Rider) =>
   a.kind !== "police" || (b.kind !== "police" && (b.kind === "player" ? state.pursuers.includes(a.id) : b.id === a.target));
 
-/** Closest rider in reach, optionally only on one side. */
-function target(state: RaceState, a: Rider, side?: number): Rider | undefined {
-  return state.riders
-    .filter((b) => inReach(a, b) && isMark(state, a, b) && (side === undefined || (b.x - a.x) * side > -0.2))
-    .sort((b, c) => Math.abs(b.x - a.x) - Math.abs(c.x - a.x))[0];
+/** Who a blow is meant for: the closest rider in reach, on the preferred side if anyone is there. */
+function target(state: RaceState, a: Rider, side: number): Rider | undefined {
+  const far = (b: Rider) => Math.abs(b.x - a.x) + ((b.x - a.x) * side < 0 ? 10 : 0);
+  let best: Rider | undefined;
+  for (const b of state.riders) if (inReach(a, b) && isMark(state, a, b) && (!best || far(b) < far(best))) best = b;
+  return best;
 }
+const sideOf = (a: Rider, b: Rider, otherwise: -1 | 1): -1 | 1 => (b.x > a.x ? 1 : b.x < a.x ? -1 : otherwise);
 
 export function stepCombat(state: RaceState, inputs: Record<RiderId, Input>) {
   for (const r of state.riders) {
@@ -40,6 +42,9 @@ export function stepCombat(state: RaceState, inputs: Record<RiderId, Input>) {
     if (r.attack) {
       r.attack.tick++;
       const m = moveOf(r);
+      // Keep turning toward the target until the blow lands, so what is drawn is what hits.
+      const mark = m && !r.attack.landed && r.attack.tick < m.windup + m.active ? target(state, r, r.attack.side) : undefined;
+      if (mark) r.attack.side = sideOf(r, mark, r.attack.side);
       if (!m || r.attack.tick >= m.windup + m.active + m.recovery) r.attack = null;
       else if (!r.attack.landed && r.attack.tick >= m.windup && r.attack.tick < m.windup + m.active) strike(state, r, m);
       continue;
@@ -47,9 +52,9 @@ export function stepCombat(state: RaceState, inputs: Record<RiderId, Input>) {
 
     const input = inputs[r.id];
     if (!input?.attack || (input.attack === "weapon" && !r.weapon)) continue;
-    const near = target(state, r);
-    const side = input.steer ? Math.sign(input.steer) : near ? Math.sign(near.x - r.x) || 1 : 1;
-    r.attack = { kind: input.attack, side: side as -1 | 1, tick: 0, landed: false };
+    // Steering only chooses between two enemies, or where to swing at thin air.
+    const lean = Math.sign(input.steer), near = target(state, r, lean), side = near ? sideOf(r, near, 1) : lean < 0 ? -1 : 1;
+    r.attack = { kind: input.attack, side, tick: 0, landed: false };
   }
 }
 

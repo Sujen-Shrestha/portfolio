@@ -54,11 +54,37 @@ test("an unsteered attack goes toward the nearest rider", () => {
   expect(s.riders[0].attack?.side).toBe(-1);
 });
 
-test("steering chooses the side, so an attack can miss", () => {
+test("a blow goes toward the only enemy in reach, even while steering away", () => {
+  for (const at of [1.2, -1.2]) for (const kind of ["punch", "kick"] as const) {
+    const s = duel(at);
+    tick(s, hit(kind, -Math.sign(at)));
+    expect(s.riders[0].attack?.side).toBe(Math.sign(at));
+    expect(events(s, 30, "hit").filter((h) => h.e.rider === "player")).toHaveLength(1);
+  }
+});
+test("with an enemy on each side, steering picks which one", () => {
+  for (const side of [1, -1]) {
+    const s = duel(1.2);
+    Object.assign(s.riders[2], { z: 500, x: -1, speed: 20 });
+    tick(s, hit("punch", side));
+    expect(s.riders[0].attack?.side).toBe(side);
+    expect(events(s, 12, "hit")[0].e.other).toBe(side > 0 ? "rival-0" : "rival-1");
+  }
+});
+test("an enemy who crosses over during the wind-up is still hit, on the side they are now", () => {
   const s = duel(1.2);
+  tick(s, hit("kick"));
+  for (let i = 0; i < 5; i++) tick(s);
+  s.riders[1].x = s.riders[0].x - 1.2;
+  tick(s);
+  expect(s.riders[0].attack?.side).toBe(-1); // the drawing turns with it
+  expect(events(s, 20, "hit")).toHaveLength(1);
+  expect(s.riders[1].vx).toBeLessThan(0);
+});
+test("with nobody near, a swing goes the way you steer", () => {
+  const s = duel(9);
   tick(s, hit("punch", -1));
   expect(s.riders[0].attack?.side).toBe(-1);
-  expect(events(s, 30, "hit")).toHaveLength(0);
 });
 
 test("a rider out of reach is not hit", () => {
