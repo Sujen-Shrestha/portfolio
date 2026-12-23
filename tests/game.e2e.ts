@@ -561,6 +561,15 @@ test("the map screen shows each place's route, distance and difficulty, and reme
     await expect(card.locator("svg.sr-route path").first()).toHaveAttribute("d", /^M/);
     await expect(card.getByRole("img", { name: /Difficulty \d of 5/ })).toBeVisible();
   }
+  // Each painting is there, nearly whole, with nothing laid over it; and it all fits without scrolling.
+  await expect.poll(() => cards.locator("img").evaluateAll((all) => all.filter((i) => (i as HTMLImageElement).naturalWidth > 0).length)).toBe(6);
+  const seen = await cards.evaluateAll((all) => all.map((c) => {
+    const i = c.querySelector("img")!, b = i.getBoundingClientRect(), r = c.querySelector(".sr-route")!.getBoundingClientRect(), k = Math.max(b.width / i.naturalWidth, b.height / i.naturalHeight);
+    return { src: i.src.replace(/.*place-(\w+).*/, "$1"), shown: (b.width * b.height) / (i.naturalWidth * k * i.naturalHeight * k), clear: r.top >= b.bottom - 1 && r.right <= b.right - 4 };
+  }));
+  expect(new Set(seen.map((q) => q.src)).size).toBe(6);
+  for (const q of seen) { expect(q.shown, q.src).toBeGreaterThan(0.85); expect(q.clear, q.src).toBe(true); }
+  expect(await game(page).locator(".sr-maps .sr-sheet").evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThan(2);
   const behind = game(page).locator("[data-map]");
   await expect(behind).toHaveAttribute("data-map", "pokhara");
   await page.keyboard.press("ArrowRight");
