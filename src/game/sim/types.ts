@@ -1,0 +1,67 @@
+/** Units: metres, seconds, m/s. x = 0 is the road centre, positive is right. */
+export type RiderId = string; // "player", "rival-0".."rival-6", "police-0"...
+export type AttackKind = "punch" | "kick" | "weapon";
+export type Weapon = "lathi" | "chain" | "umbrella";
+export type Input = { throttle: boolean; brake: boolean; steer: number; attack: AttackKind | null };
+export type Bike = { id: string; name: string; topSpeed: number; accel: number; grip: number; toughness: number };
+
+export type Rider = {
+  id: RiderId;
+  kind: "player" | "rival" | "police";
+  bike: Bike;
+  z: number;
+  x: number;
+  /** Height above the road. */
+  y: number;
+  speed: number;
+  /** Sideways speed from shoves; fades quickly. */
+  vx: number;
+  /** Absolute vertical speed while airborne. */
+  vy: number;
+  /** Smoothed steering, -1..1. */
+  lean: number;
+  mode: "riding" | "crashed" | "finished" | "busted" | "wrecked";
+  modeTicks: number;
+  /** Ticks of protection left after remounting. */
+  safeTicks: number;
+  stamina: number;
+  frame: number;
+  weapon: Weapon | null;
+  attack: { kind: AttackKind; side: -1 | 1; tick: number; landed: boolean } | null;
+  lastHitTick: number;
+  grudges: Record<RiderId, number>;
+  finishTick: number | null;
+};
+
+export type VehicleKind = "microbus" | "truck" | "tempo" | "taxi" | "tractor" | "cow" | "pedestrian";
+export type Vehicle = { id: number; kind: VehicleKind; z: number; x: number; speed: number; w: number; l: number };
+
+export type SimEvent = {
+  type: "hit" | "steal" | "crash" | "jump" | "heat" | "busted" | "roadblock" | "finish";
+  rider: RiderId;
+  other?: RiderId;
+  kind?: AttackKind;
+};
+
+export type Segment = { curve: number; y: number; surface: "tar" | "gravel"; props: { kind: string; x: number }[] };
+export type MapDef = { id: string; name: string; nepali: string; segments: Segment[]; length: number };
+
+export type RaceState = {
+  tick: number;
+  rng: number;
+  map: MapDef;
+  riders: Rider[];
+  vehicles: Vehicle[];
+  heat: number;
+  unseenTicks: number;
+  roadblock: { z: number; gapX: number } | null;
+  phase: "countdown" | "racing" | "over";
+  /** What happened this tick; cleared at the start of each step. */
+  events: SimEvent[];
+};
+
+export const TICKS = 60;
+export const DT = 1 / TICKS;
+export const COUNTDOWN = 180;
+export const ROAD_HALF = 5;
+export const SEG = 5;
