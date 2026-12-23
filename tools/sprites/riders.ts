@@ -4,7 +4,7 @@ type Look = {
   bike: string; trim: string; scooter?: boolean; top: string; sleeve?: string; legs: string; skin: string;
   size?: number; bulk?: number; head: (k: Kit) => void; extra?: (k: Kit) => void; back?: (k: Kit) => void;
 };
-const SKIN = "#b9764a", HAIR = "#1c1420";
+const SKIN = "#d29562", HAIR = "#1c1420";
 const R = 0.27; // oversized head
 
 const LOOKS: Record<string, Look> = {
@@ -20,7 +20,7 @@ const LOOKS: Record<string, Look> = {
     extra: (k) => { k.box("#1f55d6", [0.3, 0.28, 0.22], [-0.33, 0.72, 0.5]); k.box("#1f55d6", [0.3, 0.28, 0.22], [0.33, 0.72, 0.5]); k.limb("#cfd6e6", [0, 0.8, 0.6], [0, 1.25, 0.66], 0.02); k.ball("#ff2338", 0.09, [-0.07, 1.3, 0.66]); k.ball("#2f7bff", 0.09, [0.08, 1.3, 0.66]); },
   },
   chiya: {
-    bike: "#1fb5a6", trim: "#fff1cf", scooter: true, top: "#f0529c", legs: "#7a2fb0", skin: "#c78252", size: 0.9,
+    bike: "#1fb5a6", trim: "#fff1cf", scooter: true, top: "#f0529c", legs: "#7a2fb0", skin: "#e2a878", size: 0.9,
     head: (k) => { k.ball(HAIR, R, [0, 0.03, 0.03]); for (const s of [-1, 1]) { k.ball(HAIR, 0.11, [s * 0.27, -0.12, 0.08]); k.ball("#ffb52e", 0.05, [s * 0.31, -0.22, 0.08]); k.ball(HAIR, 0.1, [s * 0.33, -0.32, 0.08]); k.ball(HAIR, 0.07, [s * 0.35, -0.44, 0.08]); } },
     extra: (k) => { k.cyl("#d9dde8", 0.2, 0.25, 0.32, [0, 1.0, 0.66]); k.cyl("#aab2c6", 0.12, 0.18, 0.07, [0, 1.19, 0.66]); k.ball("#d8232f", 0.05, [0, 1.25, 0.66]); k.limb("#d9dde8", [0.2, 0.98, 0.66], [0.38, 1.12, 0.66], 0.04); },
   },
@@ -29,17 +29,17 @@ const LOOKS: Record<string, Look> = {
     head: (k) => { k.ball(SKIN, R * 0.98, [0, 0, 0]); k.torus("#d8232f", R * 0.93, 0.05, [0, 0.05, 0], [Math.PI / 2 - 0.1, 0, 0]); k.limb("#d8232f", [0.03, 0.02, 0.28], [0.17, -0.18, 0.33], 0.035); k.limb("#d8232f", [0.0, 0.02, 0.28], [0.03, -0.22, 0.34], 0.035); for (const s of [-1, 1]) k.ball(SKIN, 0.07, [s * 0.27, -0.03, 0]); },
   },
   baje: {
-    bike: "#58703a", trim: "#d9c07a", top: "#4a4658", sleeve: "#f1ead8", legs: "#e6dcc4", skin: "#a9683f", bulk: 0.85,
+    bike: "#58703a", trim: "#d9c07a", top: "#4a4658", sleeve: "#f1ead8", legs: "#e6dcc4", skin: "#c98a5a", bulk: 0.85,
     head: (k) => {
       k.ball("#f3f0ee", R * 0.95, [0, -0.03, 0]);
-      for (const s of [-1, 1]) k.ball("#a9683f", 0.08, [s * 0.26, -0.05, 0]);
+      for (const s of [-1, 1]) k.ball("#c98a5a", 0.08, [s * 0.26, -0.05, 0]);
       const c = k.group([0, 0.15, 0], [0, 0, -0.14]);
       c.cyl("#e8475c", 0.23, 0.275, 0.22, [0, 0.02, 0]);
       for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI; c.box(i % 2 ? "#ffd34d" : "#27409c", [0.05, 0.05, 0.03], [Math.cos(a) * 0.265, -0.03, Math.sin(a) * 0.265], [0, Math.PI / 2 - a, 0.78], 0.01); c.box(i % 2 ? "#ffffff" : "#1d8f63", [0.045, 0.045, 0.03], [Math.cos(a) * 0.25, 0.06, Math.sin(a) * 0.25], [0, Math.PI / 2 - a, 0.78], 0.01); }
     },
   },
   momo: {
-    bike: "#e2333a", trim: "#fff1cf", scooter: true, top: "#8a3fd1", legs: "#40306b", skin: "#c78252", bulk: 1.15,
+    bike: "#e2333a", trim: "#fff1cf", scooter: true, top: "#8a3fd1", legs: "#40306b", skin: "#e2a878", bulk: 1.15,
     head: (k) => { k.ball(HAIR, R, [0, 0, 0.02]); const m = k.group([0, 0.33, 0]); m.ball("#fff3df", 0.21, [0, 0, 0], [1, 0.72, 1]); for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; m.limb("#f0dcbc", [Math.cos(a) * 0.18, 0.02, Math.sin(a) * 0.18], [Math.cos(a) * 0.04, 0.17, Math.sin(a) * 0.04], 0.025); } },
     back: (k) => { k.box("#ffffff", [0.5, 0.06, 0.05], [0, -0.12, 0.18]); k.ball("#ffffff", 0.08, [-0.08, -0.12, 0.23], [1.4, 0.8, 0.6]); k.ball("#ffffff", 0.08, [0.08, -0.12, 0.23], [1.4, 0.8, 0.6]); },
     extra: (k) => { for (let i = 0; i < 3; i++) { k.cyl("#d9a860", 0.27, 0.27, 0.13, [0, 0.93 + i * 0.15, 0.68]); k.cyl("#9a6a34", 0.285, 0.285, 0.03, [0, 1.0 + i * 0.15, 0.68]); } },
@@ -50,7 +50,7 @@ const LOOKS: Record<string, Look> = {
     back: (k) => { for (let y = 0; y < 3; y++) for (let x = -2; x <= 2; x++) k.cone(y % 2 ? "#ffffff" : "#dce8fb", 0.09, 0.2, [x * 0.13 + (y % 2) * 0.05, 0.17 - y * 0.15, 0.2], [Math.PI - 0.5, 0, 0]); },
   },
   hero: {
-    bike: "#7b2cc4", trim: "#ffd34d", top: "#f2a51c", legs: "#f3f0ff", skin: "#c78252",
+    bike: "#7b2cc4", trim: "#ffd34d", top: "#f2a51c", legs: "#f3f0ff", skin: "#e2a878",
     head: (k) => { k.ball(HAIR, R * 0.98, [0, 0, 0]); k.ball(HAIR, 0.25, [0, 0.25, -0.08], [1.15, 0.85, 1.1]); k.ball("#3b2d55", 0.08, [0.1, 0.38, 0.08], [1.8, 0.5, 0.6]); k.ball(HAIR, 0.14, [0, -0.2, 0.16], [1.3, 1, 0.8]); },
     back: (k) => { k.limb("#ffffff", [-0.05, 0.26, 0.14], [0.26, 0.2, 0.5], 0.06); k.limb("#ffffff", [0.0, 0.24, 0.16], [0.36, 0.06, 0.55], 0.05); },
   },

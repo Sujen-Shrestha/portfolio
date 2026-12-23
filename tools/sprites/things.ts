@@ -104,7 +104,7 @@ export const VEHICLES: Record<string, { ppm: number; build: (k: Kit, front: bool
     },
   },
 };
-const SKINNY = "#b9764a", HAIR2 = "#1c1420";
+const SKINNY = "#d29562", HAIR2 = "#1c1420";
 
 export const COW = (k0: Kit) => {
   const k = k0.group([0, 0, 0], [0, 0.95, 0]);

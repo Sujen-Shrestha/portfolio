@@ -11,7 +11,8 @@
     "preview": "vite preview --port 4173",
     "deploy": "npm run build && rsync -az --delete dist/ knightmare@192.168.1.152:/var/www/portfolio/",
     "sprites": "node tools/sprites/build.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "art": "node tools/sprites/art.mjs"
   },
   "dependencies": {
     "@fontsource-variable/ibm-plex-sans": "^5.3.1",

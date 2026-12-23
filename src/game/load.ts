@@ -1,5 +1,14 @@
 import atlasUrl from "./assets/atlas.webp";
+import bustedUrl from "./assets/busted.webp";
+import gangUrl from "./assets/gang.webp";
+import logoUrl from "./assets/logo.webp";
+import pokharaUrl from "./assets/place-pokhara.webp";
+import portraitsUrl from "./assets/portraits.webp";
 import { setSheet } from "./render/sprites";
+
+export const ART = { gang: gangUrl, logo: logoUrl, busted: bustedUrl, portraits: portraitsUrl };
+/** Each map has its own painted loading scene. */
+export const PLACE_ART: Record<string, string> = { pokhara: pokharaUrl };
 
 async function image(url: string): Promise<HTMLImageElement> {
   const img = new Image();
@@ -8,15 +17,19 @@ async function image(url: string): Promise<HTMLImageElement> {
   return img;
 }
 
-/** Fetch everything a race needs, reporting real progress from 0 to 1. */
+/** Fetch everything the menu and a race need, reporting real progress from 0 to 1. */
 export async function loadAssets(onProgress: (fraction: number) => void): Promise<void> {
-  const jobs: Promise<unknown>[] = [
-    image(atlasUrl).then(setSheet),
-    // Text is drawn on canvas, so the font has to be ready first. The game still works without it.
-    document.fonts.load('40px "Yatra One"', "सडक राजा").catch(() => {}),
-    document.fonts.load('40px "Yatra One"', "Sadak").catch(() => {}),
+  // Weights are rough shares of the download. Fonts may fail without stopping the game.
+  const jobs: [number, Promise<unknown>][] = [
+    [6, image(atlasUrl).then(setSheet)],
+    [1, image(gangUrl)], [1, image(logoUrl)], [1, image(portraitsUrl)],
+    [1, Promise.all(["सडक राजा", "Sadak"].map((t) => document.fonts.load('40px "Yatra One"', t))).catch(() => {})],
   ];
+  const total = jobs.reduce((n, [w]) => n + w, 0);
   let done = 0;
   onProgress(0);
-  await Promise.all(jobs.map((j) => j.then(() => onProgress(++done / jobs.length))));
+  await Promise.all(jobs.map(([w, j]) => j.then(() => onProgress((done += w) / total))));
 }
+
+/** The scene is decoration: a race still starts if its picture cannot be fetched. */
+export const loadPlace = (id: string) => image(PLACE_ART[id]).then(() => {}, () => {});
