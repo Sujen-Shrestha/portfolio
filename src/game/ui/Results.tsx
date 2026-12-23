@@ -43,7 +43,7 @@ export function Results({ r, save, persistent, onAgain, onMenu }: { r: Result; s
             <br /><span className="sr-purse">Purse {rupees(save.money)}</span>
           </p>
           {!persistent && <p className="sr-note">Progress won't be saved in this browser</p>}
-          <div className="sr-actions"><button className="sr-btn hot" onClick={onAgain} autoFocus>Race again</button><button className="sr-btn" onClick={onMenu}>Menu</button></div>
+          <div className="sr-actions"><button className="sr-btn hot" onClick={onAgain}>Race again</button><button className="sr-btn" onClick={onMenu}>Menu</button></div>
         </div>
       </div>
     </div>

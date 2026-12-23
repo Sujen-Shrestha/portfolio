@@ -10,6 +10,13 @@ export const PATROLS = [1200, 3200];
 const SIGHT = 120;
 const BUST_TICKS = 45;
 const GAP = 1.4; // half-width of the hole in a roadblock
+const BARRIER = 1.6; // width of one barrier
+/** Barrier centres, laid outward from the gap so what looks open is open. */
+export function barriers(gapX: number) {
+  const xs: number[] = [];
+  for (const side of [-1, 1]) for (let d = GAP + BARRIER / 2; ; d += BARRIER) { xs.push(gapX + side * d); if ((gapX + side * d) * side + BARRIER / 2 >= 7) break; }
+  return { xs, width: BARRIER };
+}
 /** How hard officers push: speed by heat level, and chance of a baton swing per tick in reach. */
 export const CHASE = { pace: [34, 34, 36, 37.5], baton: 0.008 };
 
@@ -81,7 +88,7 @@ function arrest(state: RaceState, officers: Rider[]) {
   for (const r of state.riders) {
     if (r.kind === "police" || (r.mode !== "riding" && r.mode !== "crashed")) continue;
     const caught = (r.mode === "crashed" || r.speed < 3) &&
-      officers.some((c) => c.mode === "riding" && Math.hypot(c.z - r.z, c.x - r.x) <= 4);
+      officers.some((c) => c.mode === "riding" && (r.kind !== "player" || state.pursuers.includes(c.id)) && Math.hypot(c.z - r.z, c.x - r.x) <= 4);
     state.busts[r.id] = caught ? (state.busts[r.id] ?? 0) + 1 : 0;
     if (state.busts[r.id] < BUST_TICKS) continue;
     r.mode = "busted";

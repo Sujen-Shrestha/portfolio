@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { createRace, IDLE, step } from "./race";
-import { heatLevel } from "./police";
+import { barriers, heatLevel } from "./police";
 import { flatMap } from "./testkit";
 import { BIKES } from "../data/bikes";
 import type { Input, RaceState } from "./types";
@@ -132,8 +132,29 @@ test("the gap is at least 2.5 m wide and the rest of the road is blocked", () =>
   expect([-2.5, 2.5].map(through)).toEqual([false, false]);
 });
 
-test("an officer beside a fallen player for 45 ticks busts them", () => {
+test("barriers are drawn exactly where the road is blocked", () => {
+  for (const gapX of [-3.2, -2.1, -1, 1, 2.1, 3.2]) {
+    const { xs, width } = barriers(gapX);
+    const left = Math.max(...xs.filter((x) => x < gapX)) + width / 2, right = Math.min(...xs.filter((x) => x > gapX)) - width / 2;
+    expect(left).toBeCloseTo(gapX - 1.4);
+    expect(right).toBeCloseTo(gapX + 1.4);
+    expect(Math.min(...xs) - width / 2).toBeLessThanOrEqual(-7);
+    expect(Math.max(...xs) + width / 2).toBeGreaterThanOrEqual(7);
+  }
+});
+
+test("a waiting officer does not arrest someone who is not wanted", () => {
   const s = scene();
+  Object.assign(s.riders[0], { mode: "crashed", modeTicks: 0, speed: 0 });
+  Object.assign(cops(s)[0], { z: 5002, x: 1, speed: 0 });
+  tick(s, 100);
+  expect(s.riders[0].mode).toBe("crashed");
+});
+
+test("a pursuer beside a fallen player for 45 ticks busts them", () => {
+  const s = scene();
+  s.heat = 40;
+  s.pursuers = ["police-0"];
   Object.assign(s.riders[0], { mode: "crashed", modeTicks: 0, speed: 0 });
   Object.assign(cops(s)[0], { z: 5002, x: 1, speed: 0 });
   tick(s, 44);

@@ -205,7 +205,10 @@ test("finishing shows the result, pays the prize and can go again", async ({ pag
 test("being caught by the police ends the race with a fine", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("sadak-raja:save", '{"version":1,"money":2500,"best":{},"muted":true}'));
   await edit(page, /sim\/police\.ts/, "[1200, 3200]", "[10, 3200]");
-  await edit(page, /sim\/race\.ts/, "-5.6", "-3");
+  await page.route(/sim\/race\.ts/, async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ response: res, body: (await res.text()).replace("-5.6", "-3").replace("heat: 0", "heat: 50") });
+  });
   await race(page);
   await expect(game(page)).toHaveAttribute("data-state", "over", { timeout: 15_000 });
   await expect(game(page).getByText("Busted")).toBeVisible();
@@ -213,3 +216,55 @@ test("being caught by the police ends the race with a fine", async ({ page }) =>
   await page.screenshot({ path: "test-results/busted.png" });
 });
 
+test("the picture keeps moving after a landed hit and a restart", async ({ page }) => {
+  await edit(page, /sim\/combat\.ts/, "REACH_X = 2.2", "REACH_X = 20");
+  await edit(page, /sim\/rivals\.ts/, "pace: 35.3", "pace: 5");
+  await ride(page);
+  for (let i = 0; i < 6; i++) { await page.keyboard.press("j"); await page.waitForTimeout(300); }
+  await page.keyboard.press("Escape");
+  await game(page).getByRole("button", { name: "Restart" }).click();
+  await expect(game(page)).toHaveAttribute("data-state", "racing");
+  await page.waitForTimeout(300);
+  const shot = () => game(page).locator("canvas").evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  const before = await shot();
+  await page.waitForTimeout(500);
+  expect((await shot()) === before).toBe(false);
+});
+
+test("a win is banked at the line, even if you leave straight away", async ({ page }) => {
+  await edit(page, /data\/pokhara\.ts/, "const LENGTH = 5200", "const LENGTH = 160");
+  await edit(page, /sim\/rivals\.ts/, "pace: 35.3", "pace: 4");
+  await race(page);
+  await page.keyboard.down("ArrowUp");
+  await expect.poll(async () => (await saved(page))?.money, { timeout: 20_000, intervals: [50] }).toBe(5000);
+  await expect(game(page)).toHaveAttribute("data-state", "racing", { timeout: 100 });
+  await page.keyboard.press("Escape");
+  await expect(game(page)).toHaveAttribute("data-state", "over");
+  expect((await saved(page)).money).toBe(5000);
+});
+
+test("accelerating before the race starts carries into it", async ({ page }) => {
+  await open(page);
+  await game(page).getByRole("button", { name: /^Play/ }).click();
+  await expect(game(page)).toHaveAttribute("data-state", "place");
+  await page.keyboard.down("ArrowUp");
+  await expect(game(page)).toHaveAttribute("data-state", "racing", { timeout: 10_000 });
+  await expect.poll(() => speed(page), { timeout: 8_000 }).toBeGreaterThan(30);
+});
+
+test("Enter in another window cannot restart a background race", async ({ page }) => {
+  await race(page);
+  await page.locator(".taskbar button", { hasText: "About me" }).click();
+  await expect(game(page)).toHaveAttribute("data-state", "paused");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(200);
+  await expect(game(page)).not.toHaveAttribute("data-state", "racing");
+});
+
+test("sound can be muted from the pause screen", async ({ page }) => {
+  await race(page);
+  await page.keyboard.press("Escape");
+  await game(page).getByRole("button", { name: "Mute sound" }).click();
+  await expect(game(page).getByRole("button", { name: "Turn sound on" })).toBeVisible();
+  await expect(game(page)).toHaveAttribute("data-state", "paused");
+});

@@ -74,11 +74,12 @@ export default function Game({ active }: { active: boolean }) {
         if (s.tick % 6 === 0) setHud(readHud(s));
         after = s.phase === "over" ? after + 1 : 0;
         au.update(s);
-        if (after !== LINGER) return;
+        if (after === LINGER) setScreen("over");
+        // Bank the result at the line; only the results screen waits.
+        if (after !== 1) return;
         const before = saveRef.current, next = settle(before, s), done = readResult(s, before, next);
         keep(next);
         setResult(done);
-        setScreen("over");
         if (done.outcome === "busted") track("game_busted", { map: s.map.id });
         else track("game_race_finished", { map: s.map.id, outcome: done.outcome, position: position(s, "player"), seconds: raceSeconds(s) });
       },
@@ -90,22 +91,37 @@ export default function Game({ active }: { active: boolean }) {
     return () => { lp.stop(); kb.dispose(); ro.disconnect(); sc.dispose(); au.dispose(); race.current = null; alive.current = false; };
   }, [keep]);
 
-  const pause = useCallback(() => { keys.current?.clear(); if (now.current === "racing") setScreen("paused"); }, []);
+  const pause = useCallback(() => { keys.current?.clear(); if (now.current === "racing") setScreen(race.current?.phase === "over" ? "over" : "paused"); }, []);
+
+  /** Put the keyboard where it is useful: the bike while riding, otherwise the main button. */
+  const takeFocus = useCallback(() => {
+    const el = root.current;
+    if (!el || !focused.current || document.querySelector(".search-overlay")) return;
+    const riding = now.current === "racing" || now.current === "place" || now.current === "loading";
+    (riding ? el : el.querySelector<HTMLElement>(".sr-btn.hot") ?? el).focus({ preventScroll: true });
+  }, []);
 
   useEffect(() => {
-    if (screen === "racing") { loop.current?.start(); audio.current?.resume(); root.current?.focus({ preventScroll: true }); }
+    if (screen === "racing") { loop.current?.start(); audio.current?.resume(); }
+    takeFocus();
     return () => { loop.current?.stop(); audio.current?.pause(); };
-  }, [screen]);
+  }, [screen, takeFocus]);
 
   // Pause whenever the player's attention goes elsewhere.
-  useEffect(() => { if (!active) pause(); else if (now.current === "racing" || now.current === "menu") root.current?.focus({ preventScroll: true }); }, [active, pause]);
+  useEffect(() => {
+    if (active) return takeFocus();
+    pause();
+    // A background window must not keep the keyboard.
+    const on = document.activeElement;
+    if (on instanceof HTMLElement && root.current?.contains(on)) on.blur();
+  }, [active, pause, takeFocus]);
   useEffect(() => {
     const el = root.current!;
     // No related target means a focused button was just removed, not that attention moved.
     const out = (e: FocusEvent) => { if (e.relatedTarget && !el.contains(e.relatedTarget as Node)) pause(); };
     const hide = () => { if (document.hidden) pause(); };
     const key = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") return pause();
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") return void setTimeout(pause); // once search is open
       if (e.key !== "Escape" || (now.current !== "racing" && now.current !== "paused" && now.current !== "over")) return;
       e.preventDefault();
       e.stopPropagation();
@@ -132,6 +148,7 @@ export default function Game({ active }: { active: boolean }) {
   };
   const begin = () => {
     race.current = createRace({ map: POKHARA, seed: Date.now() | 0, playerBike: BIKES.commuter });
+    scene.current?.reset();
     setHud(readHud(race.current));
     track("game_race_started", { map: POKHARA.id });
     setScreen(focused.current && document.hasFocus() ? "racing" : "paused");
@@ -143,12 +160,12 @@ export default function Game({ active }: { active: boolean }) {
     <div className="sadak" ref={root} tabIndex={-1} data-state={screen}>
       <canvas ref={canvas} aria-label="Race view" />
       {hud && (screen === "racing" || screen === "paused") && <Hud d={hud} />}
-      {screen === "racing" && <button className="sr-corner" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={fullscreen} aria-label="Full screen" title="Full screen">⛶</button>}
+      {screen === "racing" && <button className="sr-corner" onMouseDown={(e) => e.preventDefault()} onClick={fullscreen} aria-label="Full screen" title="Full screen">⛶</button>}
       {screen === "loading" && <Loading progress={progress} />}
       {screen === "failed" && <Sheet title="Couldn't load the game art" nepali="ओहो!"><button className="sr-btn hot" onClick={load}>Retry</button></Sheet>}
       {screen === "menu" && <Menu save={save} persistent={persistent} onPlay={play} onMute={mute} />}
       {screen === "place" && <PlaceLoading map={POKHARA} progress={progress} />}
-      {screen === "paused" && <Paused onResume={() => setScreen("racing")} onRestart={begin} onQuit={() => setScreen("menu")} />}
+      {screen === "paused" && <Paused muted={save.muted} onMute={mute} onResume={() => setScreen("racing")} onRestart={begin} onQuit={() => setScreen("menu")} />}
       {screen === "over" && result && <Results r={result} save={save} persistent={persistent} onAgain={begin} onMenu={() => setScreen("menu")} />}
     </div>
   );

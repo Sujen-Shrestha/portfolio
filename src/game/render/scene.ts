@@ -1,3 +1,4 @@
+import { barriers } from "../sim/police";
 import { sample } from "../sim/track";
 import { DT, SEG, type RaceState } from "../sim/types";
 import { createBackdrop } from "./backdrop";
@@ -97,7 +98,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
       add(r.id, { z: ahead(r.z, r.speed), x: r.x, y: r.y, name: riderFrame(r, state.tick), flip: riderFlip(r), shadow: 0.5 });
     }
     const b = state.roadblock;
-    if (b) for (let x = -6.2; x <= 6.3; x += 1.55) if (Math.abs(x - b.gapX) > 1.9) add(null, { z: b.z, x, y: 0, name: "barrier", flip: false, shadow: 0.7 });
+    if (b) for (const x of barriers(b.gapX).xs) add(null, { z: b.z, x, y: 0, name: "barrier", flip: false, shadow: 0.7 });
     return out;
   }
 
@@ -125,6 +126,8 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
 
   return {
     draw(state: RaceState, alpha: number) { segs = state.map.segments; draw(state, alpha); },
+    /** Call before drawing a new race. */
+    reset() { fx.reset(); seen.clear(); camX = rush = tilt = 0; camY = null; },
     /** Call after every simulation step so no event is missed. */
     notice(state: RaceState) { if (state.events.length) fx.notice(state, (id) => seen.get(id) ?? null); },
     resize(w: number, h: number, dpr: number) {

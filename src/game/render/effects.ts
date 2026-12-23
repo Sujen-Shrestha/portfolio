@@ -25,6 +25,8 @@ export function createEffects(reducedMotion: boolean) {
 
   return {
     get holdUntil() { return holdUntil; },
+    /** Ticks restart at 0 with each race, so nothing timed may carry over. */
+    reset() { parts = []; shouts = []; shake = flash = 0; holdUntil = -1; },
     /** `at` finds a rider on screen as view fractions, or null if out of sight. */
     notice(state: RaceState, at: (id: string) => { x: number; y: number } | null) {
       for (const e of state.events) {
