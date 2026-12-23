@@ -6,11 +6,13 @@ export function sample(map: MapDef, z: number) {
   const segs = map.segments;
   const f = Math.max(0, Math.min(segs.length - 3, z / SEG));
   const i = Math.floor(f), t = f - i;
-  const a = segs[i], b = segs[i + 1], c = segs[i + 2];
+  const a = segs[i], b = segs[i + 1];
+  // A segment's slope belongs to its middle, so blend from the nearest middles.
+  const rise = (k: number) => (segs[Math.max(0, k) + 1].y - segs[Math.max(0, k)].y) / SEG;
   return {
     curve: lerp(a.curve, b.curve, t),
     y: lerp(a.y, b.y, t),
-    slope: lerp((b.y - a.y) / SEG, (c.y - b.y) / SEG, t),
+    slope: t < 0.5 ? lerp(rise(i - 1), rise(i), t + 0.5) : lerp(rise(i), rise(i + 1), t - 0.5),
     surface: a.surface,
   };
 }

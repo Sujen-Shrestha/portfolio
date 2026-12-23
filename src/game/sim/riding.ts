@@ -35,7 +35,7 @@ export function stepRider(state: RaceState, r: Rider, input: Input) {
   if (riding) {
     const steer = Math.max(-1, Math.min(1, input.steer));
     r.lean += (steer - r.lean) * 0.16;
-    if (r.y === 0) {
+    if (r.y < 0.1) {
       const offroad = Math.abs(r.x) > ROAD_HALF;
       const here = sample(state.map, r.z);
       const gravel = here.surface === "gravel" ? 0.92 : 1;
@@ -87,7 +87,7 @@ function fly(state: RaceState, r: Rider, before: { y: number; slope: number }) {
   const was = r.y;
   r.vy -= GRAVITY * DT;
   const h = before.y + r.y + r.vy * DT - ground;
-  r.y = h > 0.02 ? h : 0;
+  r.y = Math.max(0, h);
   if (was < 0.3 && r.y >= 0.3) state.events.push({ type: "jump", rider: r.id });
 }
 
