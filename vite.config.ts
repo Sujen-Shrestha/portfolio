@@ -6,8 +6,10 @@ export default defineConfig({
   build: {
     chunkSizeWarningLimit: 4000,
     rollupOptions: {
+      input: ["index.html", "sadak-raja/index.html"], // the game also has a page of its own, for sharing
       output: {
-        manualChunks: { monaco: ["monaco-editor"], xterm: ["@xterm/xterm", "@xterm/addon-fit"] },
+        // The loader sits apart: left alone it lands in monaco, and every page then downloads the whole editor.
+        manualChunks: { preload: ["\0vite/preload-helper.js"], monaco: ["monaco-editor"], xterm: ["@xterm/xterm", "@xterm/addon-fit"] },
       },
     },
   },

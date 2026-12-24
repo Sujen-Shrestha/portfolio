@@ -1,0 +1,13 @@
+/* The game on a page of its own: nothing but the game, edge to edge. */
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: #1a0f2b; }
+body { font: 15px/1.55 "IBM Plex Sans Variable", system-ui, sans-serif; color: #fff4e2; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; }
+#root { position: fixed; inset: 0; }
+.doc { display: grid; place-content: center; justify-items: center; height: 100%; padding: 24px; text-align: center; }
+.doc .btn { padding: 8px 20px; border: 0; border-radius: 8px; background: #ffc21f; color: #1a0f2b; font-weight: 700; cursor: pointer; }
+/* The way to the rest of the site shows on the menu alone, in the language being played. */
+.home { display: none; position: fixed; top: 10px; left: 10px; z-index: 1; padding: 6px 12px; border-radius: 8px; background: rgba(26, 15, 43, .72); color: #fff4e2; font-size: 13px; font-weight: 600; text-decoration: none; }
+.sadak[data-state="menu"] ~ .home { display: block; }
+.home:hover { background: #1a0f2b; } .home:focus-visible { outline: 3px solid #7fdcff; outline-offset: 2px; }
+.sadak[lang="en"] ~ .home [lang="ne"], .sadak[lang="ne"] ~ .home [lang="en"] { display: none; }
