@@ -411,6 +411,10 @@ test("riding into the lake ends the race in the water", async ({ page }) => {
   await page.keyboard.down("ArrowUp");
   await page.keyboard.down("ArrowLeft");
   await expect(game(page).getByText("Lost in Phewa Lake")).toBeVisible({ timeout: 20_000 });
+  await expect(game(page).locator(".sr-art")).toHaveAttribute("src", /fall-lake/);
+  await game(page).locator(".sr-card").evaluate((e) => Promise.all(e.getAnimations().map((q) => q.finished)));
+  const all = (await game(page).boundingBox())!, card = (await game(page).locator(".sr-card").boundingBox())!;
+  expect((card.x - all.x) / all.width, "the card is clear of the rider").toBeGreaterThan(0.44);
   await page.screenshot({ path: "test-results/lake.png" });
 });
 

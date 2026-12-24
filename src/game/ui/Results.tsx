@@ -1,6 +1,6 @@
 import { lookOf } from "../render/sprites";
 import { RIVALS } from "../data/rivals";
-import { ART, PLACE_ART } from "../load";
+import { ART, FALL_ART } from "../load";
 import { bestKey, fineText, PRIZES, rupees, raceSeconds, type Save } from "../save";
 import { position } from "../sim/race";
 import { overEdge } from "../sim/track";
@@ -10,12 +10,14 @@ import { nameIn } from "../text";
 import { useText } from "./lang";
 import { clock } from "./Menu";
 
-export type Result = { outcome: "finished" | "busted" | "wrecked" | "drowned" | "crushed"; place: number; seconds: number | null; change: number; record: boolean; /** Everyone in finishing order; filled in once the others' times are known. */ table: Standing[]; map: string; edge: Edge | "bridge" };
+export type Result = { outcome: "finished" | "busted" | "wrecked" | "drowned" | "crushed"; place: number; seconds: number | null; change: number; record: boolean; /** Everyone in finishing order; filled in once the others' times are known. */ table: Standing[]; edge: Edge | "bridge"; /** Which painting, where an ending has several. */ turn: number };
+
+let turn = 0;
 const FACES = ["player", "police", "chiya", "thule", "baje", "momo", "yeti", "hero", "dai"]; // order in portraits.webp
 
 export function readResult(s: RaceState, before: Save, after: Save): Result {
   return {
-    map: s.map.id, edge: s.map.segments[Math.floor(s.riders[0].z / SEG)]?.deck ? "bridge" : s.map.edge ?? "lake",
+    turn: turn++, edge: s.map.segments[Math.floor(s.riders[0].z / SEG)]?.deck ? "bridge" : s.map.edge ?? "lake",
     outcome: s.riders[0].mode === "wrecked" && overEdge(s.map, s.riders[0].z, s.riders[0].x) ? "drowned" : s.riders[0].mode === "wrecked" && s.riders[0].frame > 0 ? "crushed" : (s.riders[0].mode as Result["outcome"]), place: position(s, "player"), seconds: raceSeconds(s), change: after.money - before.money,
     record: before.best[bestKey(s.map, s.level)] !== undefined && after.best[bestKey(s.map, s.level)] < before.best[bestKey(s.map, s.level)],
     table: [],
@@ -26,9 +28,10 @@ export const Portrait = ({ look }: { look: string }) => (
   <span className="sr-face" style={{ backgroundImage: `url(${ART.portraits})`, backgroundPosition: `${(FACES.indexOf(look) / (FACES.length - 1)) * 100}% 0` }} aria-hidden />
 );
 
-/** Every ending has a painting of its own; going over the edge shows the place itself. */
+/** Every ending has a painting of its own; a bridge drops into the river, and the cliff has two. */
+const FALLS: Record<Result["edge"], string[]> = { lake: [FALL_ART.lake], river: [FALL_ART.river], bridge: [FALL_ART.river], cliff: [FALL_ART.cliff, FALL_ART.leap] };
 const SCENES: Record<Exclude<Result["outcome"], "finished" | "drowned">, string> = { busted: ART.busted, wrecked: ART.wreck, crushed: ART.wreck };
-export const endingArt = (outcome: Result["outcome"], place: number, map = "pokhara") => (outcome === "drowned" ? PLACE_ART[map] : outcome !== "finished" ? SCENES[outcome] : place === 1 ? ART.first : place <= 5 ? ART.middle : ART.last);
+export const endingArt = (outcome: Result["outcome"], place: number, edge: Result["edge"] = "lake", turn = 0) => (outcome === "drowned" ? FALLS[edge][turn % FALLS[edge].length] : outcome !== "finished" ? SCENES[outcome] : place === 1 ? ART.first : place <= 5 ? ART.middle : ART.last);
 
 export function Results({ r, save, persistent, onAgain, onMaps, onMenu }: { r: Result; save: Save; persistent: boolean; onAgain: () => void; onMaps: () => void; onMenu: () => void }) {
   const won = r.outcome === "finished" && r.place <= PRIZES.length;
@@ -37,8 +40,8 @@ export function Results({ r, save, persistent, onAgain, onMaps, onMenu }: { r: R
   const nameOf = (look: string) => (look === "player" ? t.you : nameIn(l, RIVALS.find((x) => x.look === look)!));
   return (
     <div className="sr-scene sr-ending">
-      <img className="sr-art" src={endingArt(r.outcome, r.place, r.map)} alt="" />
-      <div className={`sr-sheet clear ${r.outcome === "wrecked" || r.outcome === "crushed" || r.outcome === "busted" ? "low aside" : r.outcome === "finished" ? "low strip" : "low"}`}>
+      <img className="sr-art" src={endingArt(r.outcome, r.place, r.edge, r.turn)} alt="" />
+      <div className={`sr-sheet clear ${r.outcome === "finished" ? "low strip" : r.outcome === "busted" ? "low aside" : "low aside alone"}`}>
         <div className="sr-card">
           <h2>{title}</h2>
           {r.outcome === "finished" && <ol className="sr-top">{r.table.map(({ id, seconds }, i) => <li key={id} className={id === "player" ? "me" : ""}><b>{n(i + 1)}</b><Portrait look={lookOf(id)} /><span>{nameOf(lookOf(id))}<time>{seconds === null ? t.dnf : n(clock(seconds))}</time></span></li>)}</ol>}

@@ -27,7 +27,7 @@ import { Settings } from "./Settings";
 import { handheld, Touch } from "./Touch";
 import { Lang } from "./lang";
 import { TEXT } from "../text";
-import { readResult, Results, type Result } from "./Results";
+import { endingArt, readResult, Results, type Result } from "./Results";
 import { track } from "../../analytics";
 
 /** The browser's own, not the game's. */
@@ -111,6 +111,7 @@ export default function Game({ active }: { active: boolean }) {
         const before = saveRef.current, next = settle(before, s), done = readResult(s, before, next);
         keep(next);
         setResult(done);
+        new Image().src = endingArt(done.outcome, done.place, done.edge, done.turn); // on its way before the fade ends
         forecast.current = home ? createForecast(s) : null;
         setHud(null); // nothing left to steer: clear the view
         if (done.outcome === "busted") track("game_busted", { map: s.map.id });

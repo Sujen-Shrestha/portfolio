@@ -18,6 +18,8 @@ export const LOGO: Record<Language, string> = { en: logoUrl, ne: logoNeUrl };
 const byId = (files: Record<string, string>, pre: string) => Object.fromEntries(Object.entries(files).map(([p, url]) => [p.slice(p.lastIndexOf("/") + 1 + pre.length, p.lastIndexOf(".")), url]));
 /** Each map has its own loading picture. */
 export const PLACE_ART = byId(import.meta.glob<string>("./assets/place-*.webp", { eager: true, query: "?url", import: "default" }), "place-");
+/** One for each way of going over the edge. */
+export const FALL_ART = byId(import.meta.glob<string>("./assets/fall-*.webp", { eager: true, query: "?url", import: "default" }), "fall-");
 /** The same, small, for choosing among them. */
 export const THUMBS = byId(import.meta.glob<string>("./assets/thumbs/*.webp", { eager: true, query: "?url", import: "default" }), "");
 /** And its own scenery, fetched only when that map is chosen. Pokhara's is in the main atlas. */

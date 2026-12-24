@@ -13,8 +13,11 @@ test("being caught or wrecked keeps its own painting whatever the place", () => 
   expect(endingArt("wrecked", 8)).toBe(ART.wreck);
 });
 
-test("going over the edge shows the place it happened, in its own words", () => {
-  expect(endingArt("drowned", 8, "sindhuli")).toContain("place-sindhuli");
-  expect(endingArt("drowned", 8, "pokhara")).toContain("place-pokhara");
+test("every way of going over the edge has a painting of its own; the two of the cliff take turns", () => {
+  const art = (edge: "lake" | "river" | "cliff" | "bridge", turn = 0) => endingArt("drowned", 8, edge, turn);
+  expect(art("lake")).toContain("fall-lake");
+  expect(art("river")).toContain("fall-river");
+  expect(art("bridge")).toContain("fall-river");
+  expect([0, 1, 2].map((n) => art("cliff", n).match(/fall-\w+/)![0])).toEqual(["fall-cliff", "fall-leap", "fall-cliff"]);
   for (const l of ["en", "ne"] as const) expect(new Set(Object.values(TEXT[l].drowned)).size).toBe(4);
 });
