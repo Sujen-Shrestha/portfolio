@@ -34,11 +34,42 @@ export function placeTraffic(state: RaceState) {
   for (let z = 260; z < end; z += spread * (150 + next(state) * 140)) drive(z, 1);
   for (let z = 700; z < end; z += herd * (500 + next(state) * 500)) { const mid = next(state) < 0.5, road = roadAt(state.map, z, 1); if (!dug(z)) add("cow", z, road.x + (mid ? 0 : road.half - 0.4), 0); }
   for (let z = 150; z < end; z += 90 + next(state) * 160) { const side = next(state) < 0.5 ? -1 : 1, road = roadAt(state.map, z, side); if (!dug(z)) add("pedestrian", z, road.x + side * (road.half + next(state) * (state.map.segments[Math.floor(z / 5)]?.deck ? 0.3 : 1)), 0); }
+  // Dogs asleep in the street take less room than a cow.
+  for (const v of state.vehicles) if (v.kind === "cow" && state.map.animals?.[v.id % state.map.animals.length].startsWith("dog")) Object.assign(v, { w: 0.6, l: 1, home: v.x });
+  herds(state, add);
   // The wild ones keep to the forest way.
   for (const f of state.map.forks ?? []) for (const side of [-1, 1]) {
     const { beasts } = side < 0 ? f.left : f.right;
     if (beasts) for (let z = f.from + 190, k = 0; z < f.to - 120; z += herd * cows * (130 + next(state) * 110), k++) { const road = roadAt(state.map, z, side), v = add("cow", z, road.x + (next(state) * 2 - 1) * (road.half - 1), 0); v.look = beasts[k % beasts.length]; if (v.look === "elephant") Object.assign(v, { w: 1.8, l: 3 }); }
   }
+}
+
+/** Goats, a few at a time, spread over one side of the road so that the other stays open. */
+function herds(state: RaceState, add: (kind: VehicleKind, z: number, x: number, speed: number) => Vehicle) {
+  const g = state.map.goats, map = state.map, dice = { rng: state.rng ^ 0x60a7 };
+  if (!g) return;
+  const poor = (z: number) => { const s = map.segments[Math.floor(z / 5)]; return !s || s.deck || s.trench || s.mirrors || forkNear(map, z) || map.slides?.some((q) => Math.abs(q - z) < 120) || g.skip?.some(([a, b]) => z > a && z < b); };
+  for (let z = 450 + next(dice) * 250; z < map.length - 150; z += g.every * (0.7 + next(dice) * 0.6)) {
+    if ([-15, 0, 15].some((d) => poor(z + d))) continue;
+    const side = next(dice) < 0.5 ? -1 : 1, n = 3 + Math.floor(next(dice) * 3), { x, half } = roadAt(map, z, 0);
+    for (let k = 0; k < n; k++) {
+      const v = add("cow", z + (k - n / 2) * 2.1 + next(dice), x + side * half * (0.22 + ((k * 0.37 + next(dice) * 0.2) % 0.85)), 0);
+      Object.assign(v, { look: `goat${Math.floor(next(dice) * 3)}${next(dice) < 0.35 ? "-graze" : ""}`, w: 0.6, l: 1.1, home: v.x });
+    }
+  }
+}
+
+/** Goats and dogs step out of the way of traffic, never of bikes, and amble back. */
+function stepAside(state: RaceState, v: Vehicle) {
+  for (const o of state.vehicles) {
+    if (!o.speed || Math.abs(o.x - v.x) > o.w / 2 + 0.7) continue;
+    const gap = (v.z - o.z) * Math.sign(o.speed);
+    if (gap < -o.l / 2 - 1 || gap > 16) continue;
+    v.x += (v.x >= o.x ? 1 : -1) * 3 * DT;
+    return;
+  }
+  const d = v.home! - v.x;
+  if (Math.abs(d) > 0.05 && !state.vehicles.some((o) => o.speed && Math.abs(o.z - v.z) < 22 && Math.abs(o.x - v.home!) < o.w / 2 + 1)) v.x += Math.sign(d) * 0.8 * DT;
 }
 
 export function stepTraffic(state: RaceState) {
@@ -48,6 +79,7 @@ export function stepTraffic(state: RaceState) {
   for (const v of state.vehicles) {
     if (v.kind === "pedestrian") { dodge(state, v); continue; }
     if (v.kind === "rock") { roll(v); continue; }
+    if (v.home !== undefined) { stepAside(state, v); continue; }
     if (inTheWay(state, v, fallen)) continue;
     const was = v.z;
     if (v.speed && v.lane === undefined) changeLane(state, v);

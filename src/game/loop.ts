@@ -14,7 +14,8 @@ export function createLoop(opts: { step(): void; draw(alpha: number): void; onSl
     owed = Math.min(owed + dt, MAX_STEPS * STEP_MS);
     while (owed >= STEP_MS - 0.01) { opts.step(); owed -= STEP_MS; }
     opts.draw(Math.max(0, owed / STEP_MS));
-    slow = dt > 22 && dt < 500 ? slow + 1 : 0;
+    // The slower the frames, the fewer it takes; but a single long one is only a pause.
+    slow = dt > 22 && dt < 3000 ? slow + (dt < 100 ? 1 : Math.min(20, dt / 10)) : 0;
     if (slow >= 60) { slow = 0; opts.onSlow(); }
   };
   const tick = (now: number) => { raf = requestAnimationFrame(tick); frame(now); };

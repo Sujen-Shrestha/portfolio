@@ -58,6 +58,6 @@ const routes = [w("बर्दिबास", "Bardibas"), w("काठमाड
 export const SINDHULI: MapDef = {
   id: "sindhuli", course: "sindhuli-mirrors", name: "Sindhuli, BP Highway", nepali: "सिन्धुली, बीपी राजमार्ग", theme: "sindhuli", rough: 5,
   about: w("घुम्ती, पहिरो र भीर। रेलिङले बिस्तारै जानेलाई मात्र थाम्छ!", "Hairpins, landslides and a cliff. The rail only saves the slow!"),
-  segments, length: LENGTH, half: HALF, edge: "cliff", drop: 15, hills: 1.2, sites, areas, routes, slides: SLIDES,
+  segments, length: LENGTH, half: HALF, edge: "cliff", drop: 15, hills: 1.2, sites, areas, routes, slides: SLIDES, goats: { every: 650 },
   patrols: PATROLS, traffic: { mix: ["jeep", "truck", "jeep", "micro", "truck", "bus", "jeep"], gap: 1.35, cows: 0.6 },
 };

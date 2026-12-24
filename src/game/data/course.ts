@@ -28,7 +28,7 @@ const PART = 12; // metres each arm of a fork swings out
 /** Divide the road: it opens out, parts round an island, and comes back together. */
 export function forkRoad(segments: Segment[], half: number, forks: Fork[]) {
   for (const f of forks) {
-    const way = (side: -1 | 1, z: number): Way => { const w = side < 0 ? f.left : f.right; return { x: side * (w.half + PART * Math.min(ease((z - f.from) / PARTS), ease((f.to - z) / PARTS))), half: w.half, surface: w.surface ?? "tar", rough: w.rough, stretch: w.stretch }; };
+    const way = (side: -1 | 1, z: number): Way => { const w = side < 0 ? f.left : f.right; return { x: side * (w.half + PART * Math.min(ease((z - f.from) / PARTS), ease((f.to - z) / PARTS))), half: w.half, surface: w.surface ?? "tar", rough: w.rough, stretch: w.stretch, brick: w.brick }; };
     const base = segments[Math.max(0, Math.round((f.from - OPENS) / 5) - 1)].half ?? half;
     each(segments, f.from - OPENS, f.to + OPENS, (s, z) => {
       if (z >= f.from && z < f.to) { s.ways = [way(-1, z), way(1, z)]; }
@@ -53,12 +53,12 @@ export const dip = (segments: Segment[], a: number, b: number, deep: number, roo
 /** Mend the potholes wherever the tar is. */
 export const mend = (segments: Segment[]) => segments.forEach((s) => { if (s.surface === "tar") s.holes = undefined; });
 /** Metres each of the broader things reaches to either side of where it stands; the rest stay under 2.5. */
-const REACH: Record<string, number> = { mustard: 3.8, splitboard: 3.45, gumba: 3, bamboo: 2.95, maize: 2.9, maniwall: 2.8, newar: 2.75, sal: 2.75, hut: 2.7, croc: 2.7, checkpost: 2.7 };
+const REACH: Record<string, number> = { mustard: 3.8, splitboard: 3.45, gumba: 3, bamboo: 2.95, maize: 2.9, maniwall: 2.8, newar: 2.75, newahouse: 3.1, newashop: 3, dega: 2.7, pati: 2.95, divide: 1.4, barricade: 1.2, sal: 2.75, hut: 2.7, croc: 2.7, checkpost: 2.7 };
 /** Move back anything whose branches or eaves would hang over the road. Lamp posts and gates are meant to. */
 export const standClear = (segments: Segment[], half: number) => segments.forEach((s) => {
   const [l, r] = sides(s, half);
   for (const p of s.props) {
-    if (p.kind === "pole" || p.kind === "parkgate" || (s.ways && p.x > s.ways[0].x && p.x < s.ways[1].x)) continue;
+    if (p.kind === "pole" || p.kind === "parkgate" || p.kind === "dhoka" || (s.ways && p.x > s.ways[0].x && p.x < s.ways[1].x)) continue;
     const reach = (REACH[p.kind] ?? 2.5) + 0.15;
     if (p.kind !== "sign" && p.kind !== "board") p.x = p.x < 0 ? Math.min(p.x, l - reach) : Math.max(p.x, r + reach);
   }
@@ -150,17 +150,41 @@ export function dress(segments: Segment[], sites: Site[], marks: Marks, d: Dress
 /** Down a bank only trees will do. */
 const TREES: Record<string, string[]> = { house: ["pine"], maize: ["tree"], block: ["tree"], newar: ["tree"] };
 
+/** The ground between the arms of a fork: from where to where across. */
+export const between = (s: Segment): [number, number] | null => (s.ways ? [s.ways[0].x + s.ways[0].half, s.ways[1].x - s.ways[1].half] : null);
+/** Mark both points of the island: a board on the first, trestles along the widening edges, and signs for what lies ahead. */
+function divide(segments: Segment[], f: Fork, half: number) {
+  const a = Math.ceil(f.from / 5), b = Math.ceil(f.to / 5) - 1, room = (i: number) => { const g = between(segments[i]); return g ? g[1] - g[0] : 0; };
+  let first = a, last = b;
+  while (first < b && room(first) < 3.4) first++;
+  while (last > first && room(last) < 3.4) last--;
+  const clear = (i: number) => { const s = segments[i], g = between(s)!; s.props = s.props.filter((p) => p.x < g[0] || p.x > g[1]); return g; };
+  const put = (i: number, kind: string, x: number, say?: string) => segments[i].props.push({ kind, x, ...(say && { say }) });
+  const [l, r] = clear(first); put(first, "divide", (l + r) / 2);
+  for (const i of [first + 2, first + 4, first + 6, last - 6, last - 4, last - 2]) { const [l, r] = clear(i); if (r - l > 5.2) { put(i, "barricade", l + 1.6); put(i, "barricade", r - 1.6); } else put(i, "barricade", (l + r) / 2); }
+  for (const i of [first + 1, first + 3, first + 5, last - 5, last - 3, last - 1]) clear(i);
+  const [e, w] = clear(last); put(last, "barricade", (e + w) / 2);
+  // Word of the surface on each arm that is not plain tar, and of the meeting of the roads.
+  const out = (i: number) => sides(segments[i], half);
+  const kind = f.left.brick ? "brick" : f.left.surface && f.left.surface !== "tar" ? f.left.surface : f.left.rough ? "bumps" : null;
+  if (kind) put(first, "sign", out(first)[0] - 1.5, kind);
+  put(b - 17, "sign", out(b - 17)[0] - 1.5, "merge"); put(b - 17, "sign", out(b - 17)[1] + 1.5, "merge");
+}
+
 /** Yellow signs ahead of whatever is coming, on the rider's own side. */
 function warn(segments: Segment[], d: Dress) {
+  // The ground falls to the river in the last stretch before a bridge: nothing can stand there.
+  segments.forEach((s, i) => { if (!s.deck && segments[i + 1]?.deck) s.props = s.props.filter((p) => p.kind === "pole"); });
   const taken = new Set<number>();
   const post = (z: number, say?: string, kind = "sign") => {
     let i = Math.round(z / 5);
-    while (taken.has(i) || taken.has(i - 1) || taken.has(i + 1) || segments[i]?.deck || segments[i]?.trench) i--; // never two on top of each other
+    while (taken.has(i) || taken.has(i - 1) || taken.has(i + 1) || segments[i]?.deck || segments[i + 1]?.deck || segments[i]?.trench) i--; // never two on top of each other
     if (i < 7 || !segments[i]) return;
     taken.add(i);
     segments[i].props.push({ kind, x: sides(segments[i], d.half)[0] - (kind === "sign" ? 1.5 : 4.6), ...(say && { say }) });
   };
   for (const f of d.forks ?? []) { post(f.from - 190, undefined, "splitboard"); post(f.from - 330, "split"); }
+  for (const f of d.forks ?? []) divide(segments, f, d.half);
   for (const z of d.slides ?? []) post(z - 270, "slide");
   const wide = (s?: Segment) => (s && !s.ways && !d.forks?.some((f) => { const z = segments.indexOf(s) * 5; return z > f.from - 130 && z < f.to + 130; }) ? s.half ?? d.half : null);
   segments.forEach((s, i) => {

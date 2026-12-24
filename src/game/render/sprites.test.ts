@@ -1,13 +1,16 @@
 import { readFileSync, statSync } from "node:fs";
 import { expect, test } from "vitest";
 import atlas from "../assets/atlas.json";
+import crew from "../assets/crew.json";
+import gang from "../assets/gang-sheet.json";
+import pokhara from "../assets/sets/pokhara.json";
 import { POKHARA } from "../data/pokhara";
 import { BIKES } from "../data/bikes";
 import { createRace } from "../sim/race";
 import { bikeFrame, LEAN_STEP, riderFrame, riderTilt, vehicleFrame } from "./sprites";
 import type { Rider, VehicleKind } from "../sim/types";
 
-const names = new Set(Object.keys(atlas));
+const names = new Set([...Object.keys(atlas), ...Object.keys(crew), ...Object.keys(gang)]);
 const base = createRace({ map: POKHARA, seed: 1, playerBike: BIKES.commuter });
 
 test("every rider has a frame for every state the game can show", () => {
@@ -47,7 +50,7 @@ test("vehicles, props and the roadblock have art", () => {
   const kinds: VehicleKind[] = ["microbus", "bus", "coach", "micro", "jeep", "truck", "tempo", "taxi", "tractor", "cow", "pedestrian"];
   const need = kinds.flatMap((kind) => [1, -1].map((speed) => vehicleFrame({ id: 1, kind, z: 0, x: 0, speed, w: 1, l: 1 }, 0)));
   const props = POKHARA.segments.flatMap((s) => s.props.map((p) => p.kind));
-  expect([...new Set([...need, ...props, "barrier", "gate", "checkpost", "stupa", "house", "pine"])].filter((n) => !names.has(n))).toEqual([]);
+  expect([...new Set([...need, ...props, "barrier", "gate", "checkpost", "stupa", "house", "pine"])].filter((n) => !names.has(n) && !(n in pokhara))).toEqual([]);
 });
 
 test("the atlas stays under 2.2 MB", () => {

@@ -103,4 +103,4 @@ segments.forEach((s, i) => {
 placeSites(segments, sites, marks, { tall: "pine", round: "tree", low: "bush" });
 standClear(segments, HALF);
 
-export const POKHARA: MapDef = { id: "pokhara", course: "pokhara-tour", name: "Pokhara", nepali: "पोखरा", theme: "pokhara", rough: 1, about: w("फराकिलो बाटो, फेवा ताल र माछापुच्छ्रे।", "A wide road past Phewa Lake, under Machhapuchhre."), segments, length: LENGTH, half: HALF, edge: "lake", sites, areas, routes };
+export const POKHARA: MapDef = { id: "pokhara", course: "pokhara-tour", name: "Pokhara", nepali: "पोखरा", theme: "pokhara", rough: 1, about: w("फराकिलो बाटो, फेवा ताल र माछापुच्छ्रे।", "A wide road past Phewa Lake, under Machhapuchhre."), segments, length: LENGTH, half: HALF, edge: "lake", sites, areas, routes, rain: true, goats: { every: 850, skip: [[0, 900], [4800, 5550]] } };

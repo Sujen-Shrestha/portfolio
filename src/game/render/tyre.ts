@@ -2,12 +2,12 @@ import type { Pen } from "./pen";
 
 /** Each bike's rear tyre as drawn: wheel radius, half its width, and how much shows below the plate or mudguard, in metres. */
 export const TYRES: Record<string, { r: number; w: number; top: number }> = {
-  player: { r: 0.35, w: 0.112, top: 0.51 }, police: { r: 0.35, w: 0.1, top: 0.25 }, chiya: { r: 0.26, w: 0.085, top: 0.42 }, thule: { r: 0.35, w: 0.1, top: 0.25 }, baje: { r: 0.35, w: 0.1, top: 0.25 },
-  momo: { r: 0.26, w: 0.085, top: 0.42 }, yeti: { r: 0.38, w: 0.1, top: 0.47 }, hero: { r: 0.35, w: 0.112, top: 0.45 }, dai: { r: 0.35, w: 0.112, top: 0.51 },
+  player: { r: 0.39, w: 0.09, top: 0.4 }, hero: { r: 0.39, w: 0.09, top: 0.4 }, police: { r: 0.39, w: 0.09, top: 0.27 }, thule: { r: 0.39, w: 0.09, top: 0.27 }, baje: { r: 0.39, w: 0.09, top: 0.27 }, dai: { r: 0.39, w: 0.09, top: 0.27 },
+  chiya: { r: 0.29, w: 0.08, top: 0.27 }, momo: { r: 0.29, w: 0.08, top: 0.27 }, yeti: { r: 0.425, w: 0.09, top: 0.7 },
 };
 /** How far each pose is drawn tipped over, in radians; leans follow their number. */
 const TIPPED: Record<string, number> = { stagger: 0.24, "punch-0": 0.1, "punch-1": -0.02, "punch-2": -0.12, "kick-0": 0.1, "kick-1": 0.16, "kick-2": 0.2, "cheer-0": 0.03, "cheer-1": -0.03 };
-const tipped = (pose: string) => (pose.startsWith("lean") ? -Number(pose.slice(4)) * 0.24 : TIPPED[pose] ?? (/^(lathi|chain|umbrella)-/.test(pose) ? [0.12, 0, -0.14][Number(pose.slice(-1))] : null));
+const tipped = (pose: string): number | null => (pose.startsWith("lean") ? -Number(pose.slice(4)) * 0.24 : TIPPED[pose] ?? (pose.endsWith("h") ? (tipped(pose.slice(0, -1))! + tipped(pose.slice(0, -2) + (Number(pose.slice(-2, -1)) + 1))!) / 2 : null) ?? (/^(lathi|chain|umbrella)-/.test(pose) ? [0.12, 0, -0.14][Number(pose.slice(-1))] : null));
 
 /** Angle between one row of tread and the next; every fourth carries a light stripe. */
 export const STEP = Math.PI / 6;
@@ -23,16 +23,16 @@ export function treads(phase: number, r: number) {
   }
 }
 
-const DAY = ["#1b1428", "#57506a", "#d8d3e6"], NIGHT = ["#0e0b1a", "#2a2947", "#7074a8"];
+/** The tyre itself is in the drawing; only the turning of its tread is added. */
+const DAY = ["rgba(10,6,10,.6)", "rgba(176,150,128,.3)"], NIGHT = ["rgba(4,3,8,.6)", "rgba(84,80,108,.3)"];
 /** Paint turning tread over the still tyre of a rider standing at (x, y). */
 export function drawTyre(c: Pen, frame: string, x: number, y: number, scale: number, flip: boolean, turn: number, phase: number, blur: number, night: boolean) {
   const [look, pose] = frame.split("/"), t = TYRES[look], lean = pose === undefined ? null : tipped(pose);
   if (!t || lean === null || scale < 16) return;
-  const [base, knob, light] = night ? NIGHT : DAY, k = scale;
+  const [knob, light] = night ? NIGHT : DAY, k = scale;
   c.save();
   c.translate(x, y); c.rotate(turn); if (flip) c.scale(-1, 1);
   c.translate(0, 0.1 * k); c.rotate(-lean);
-  c.fillStyle = base; c.fillRect(-t.w * k, -t.top * k, t.w * 2 * k, (t.top - 0.05) * k);
   for (const q of treads(phase, t.r)) {
     const h = q.h * (1 + blur * 0.7), low = Math.max(0.035, q.y - h / 2), high = Math.min(t.top, q.y + h / 2);
     if (high <= low) continue;

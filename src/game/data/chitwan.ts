@@ -1,4 +1,4 @@
-import type { Fork, MapDef, Site } from "../sim/types";
+import type { Fork, Haunt, MapDef, Site } from "../sim/types";
 import { bridge, dress, forkRoad, lay, pit, placeSites, road, shapeLand, standClear, w, type Marks } from "./course";
 
 const PATROLS = [1900, 4300, 7700];
@@ -50,9 +50,14 @@ const areas = [
   { to: Infinity, names: [w("राप्ती", "Rapti"), w("मेघौली", "Meghauli")] },
 ];
 const routes = [w("नारायणगढ", "Narayangadh"), w("सौराहा", "Sauraha"), w("हेटौंडा", "Hetauda"), w("बुटवल", "Butwal"), w("टाँडी", "Tandi"), w("बिरगञ्ज", "Birgunj"), w("मेघौली", "Meghauli"), w("काठमाडौं", "Kathmandu"), w("लुम्बिनी", "Lumbini"), w("जनकपुर", "Janakpur")];
+/** Village dogs by the houses, rhinos where the forest comes down to the road, tigers in the park. */
+const prowl: Haunt[] = [
+  { kind: "dog", z: 620, side: 1 }, { kind: "dog", z: 1250, side: -1, pack: 2 }, { kind: "dog", z: 1620, side: 1 }, { kind: "rhino", z: 2480, side: 1 }, { kind: "dog", z: 3150, side: -1, pack: 3 }, { kind: "dog", z: 3980, side: 1, pack: 2 },
+  { kind: "tiger", z: 5170, side: 1, way: -1 }, { kind: "rhino", z: 5560, side: -1, way: -1 }, { kind: "tiger", z: 6240, side: 1, way: -1 }, { kind: "dog", z: 5500, side: 1, pack: 2, way: 1 }, { kind: "rhino", z: 7120, side: -1 }, { kind: "dog", z: 7600, side: 1, pack: 2 },
+];
 export const CHITWAN: MapDef = {
   id: "chitwan", course: "chitwan-park", name: "Chitwan", nepali: "चितवन", theme: "chitwan", rough: 2,
   about: w("बाक्लो कुहिरो। छोटो बाटो निकुञ्जभित्र, बाघ र हात्तीसँगै।", "Thick fog, and a short cut through the park, past tigers and elephants."),
-  segments, length: LENGTH, half: HALF, hills: 0.07, sites, areas, routes, animals: ["rhino", "cow"], forks,
+  segments, length: LENGTH, half: HALF, hills: 0.07, sites, areas, routes, animals: ["rhino", "cow"], goats: { every: 800 }, prowl, forks,
   patrols: PATROLS, pace: 2.6, traffic: { mix: ["truck", "bus", "jeep", "tractor", "truck", "coach", "jeep", "tempo", "tractor", "micro"], gap: 1.15, cows: 1.7 },
 };

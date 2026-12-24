@@ -1,7 +1,7 @@
 import { RULES } from "../data/difficulty";
 import { RIVALS } from "../data/rivals";
 import { REACH_X, REACH_Z } from "./combat";
-import { BEND_PUSH, STEER_SPEED } from "./riding";
+import { BEND_PUSH, STEER_SPEED, WET_PUSH } from "./riding";
 import { next } from "./rng";
 import { forkNear, roadAt, sample } from "./track";
 import { SEG, type AttackKind, type Input, type RaceState, type Rider } from "./types";
@@ -38,6 +38,7 @@ export function drive(state: RaceState, r: Rider, speed: number, wantX: number |
   }
   for (const o of state.riders) if (o !== r && o !== ram && o.mode === "crashed") add(o.z, o.x, o.speed, 0.9, 1);
   for (const o of state.riders) if (o !== r && o.fallen && !(o === ram && o.fallen.z - o.z > 6)) add(o.fallen.z, o.fallen.x, o.fallen.speed, 1, 1);
+  for (const b of state.prowlers) if ((b.mode === "run" || b.mode === "leap") && b.z < r.z + 100) add(b.z, b.x, b.speed, b.kind === "dog" ? 1 : 1.7, 1.5);
   // Someone much slower dead ahead.
   for (const o of state.riders) if (o !== r && o.mode === "riding" && r.speed - o.speed > 7) add(o.z, o.x, o.speed, 0.95, 1);
   if (state.roadblock) {
@@ -59,7 +60,7 @@ export function drive(state: RaceState, r: Rider, speed: number, wantX: number |
   }
 
   // Slow for the tightest bend coming up, and when there is no way round.
-  const grip2 = r.bike.grip * r.bike.grip;
+  const grip2 = (r.bike.grip * r.bike.grip) / (1 + WET_PUSH * (icy ? 0 : state.wet));
   let limit = speed;
   for (let d = 0; d <= 60; d += 12) {
     const c = Math.abs(state.map.segments[Math.floor((r.z + d) / SEG)]?.curve ?? 0);
@@ -67,7 +68,7 @@ export function drive(state: RaceState, r: Rider, speed: number, wantX: number |
   }
   const blocked = hazards.some((h) => h.t < 0.8 && Math.abs(me - h.x) < h.half && Math.abs(best - me) > 0.8);
   const hold = (sample(state.map, r.z).curve * r.speed * r.speed * BEND_PUSH) / (STEER_SPEED * grip2) + road.tilt * 0.21;
-  const steer = Math.max(-1, Math.min(1, (best - me - (icy ? r.slide * 0.55 : 0)) * 0.9 + hold));
+  const steer = Math.max(-1, Math.min(1, (best - me - r.slide * (icy ? 0.55 : 0.24 * state.wet)) * 0.9 + hold));
   return { throttle: r.speed < limit, brake: r.speed > limit + 1.5 || (blocked && r.speed > 14), steer, attack: null };
 }
 
@@ -81,10 +82,18 @@ export function rivalInput(state: RaceState, r: Rider): Input {
   // Pick a fight: whoever we resent most, then whoever is closest.
   let foe: Rider | null = null, bestScore = 0;
   for (const o of state.riders) {
-    if (o === r || o.kind === "police" || o.mode !== "riding" || o.safeTicks > 0) continue;
+    if (o === r || o.mode !== "riding" || o.safeTicks > 0) continue;
     const dz = Math.abs(o.z - r.z);
     if (dz > 14) continue;
     const grudge = Math.min(4, r.grudges[o.id] ?? 0);
+    if (o.kind === "police") {
+      // Whoever an officer is after hits back; the hostile ones go for any officer riding past.
+      const after = o.target === r.id;
+      if (!after && !grudge && !(me.hostile && o.speed > 12)) continue;
+      const score = ((after ? 1 : 0) + grudge + (me.hostile ? me.aggression * 0.5 : 0)) * (1 - dz / 14);
+      if (score > bestScore) { bestScore = score; foe = o; }
+      continue;
+    }
     if (!me.hostile && !grudge) continue; // peaceful until someone starts it
     const score = ((me.hostile ? me.aggression * 0.5 : 0) + grudge) * (1 - dz / 14) + (o.kind === "player" && me.hostile ? 0.35 : 0);
     if (score > bestScore) { bestScore = score; foe = o; }
@@ -102,7 +111,7 @@ export function rivalInput(state: RaceState, r: Rider): Input {
 
   if (foe && !r.attack && Math.abs(foe.x - r.x) < REACH_X && Math.abs(foe.z - r.z) < REACH_Z) {
     const grudge = Math.min(4, r.grudges[foe.id] ?? 0);
-    if (next(state) < (me.hostile ? FIGHT.hostile : FIGHT.rate) * rules.aggression * me.aggression * (1 + grudge * 0.6)) {
+    if (next(state) < (me.hostile ? FIGHT.hostile : FIGHT.rate) * rules.aggression * me.aggression * (1 + grudge * 0.6) * (foe.kind === "police" ? 2.5 : 1)) {
       input.attack = pickMove(state, r);
       input.steer = side * 0.05;
     }

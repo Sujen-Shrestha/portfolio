@@ -1,6 +1,8 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import base from "../assets/atlas.json";
+import old from "../assets/atlas.json";
+import crew from "../assets/crew.json";
+import gang from "../assets/gang-sheet.json";
 import { signText } from "../render/signs";
 import { groundAt, waterLevel } from "../render/terrain";
 import { THEMES } from "../render/themes";
@@ -11,6 +13,9 @@ import { roadAt, sample } from "../sim/track";
 import { SEG, type MapDef, type RaceState } from "../sim/types";
 import { BIKES } from "./bikes";
 import { MAPS, mapById } from "./maps";
+
+/** Every sheet that is loaded whatever the map. */
+const base = { ...old, ...crew, ...gang };
 
 const LATIN = /[A-Za-z0-9]/, NEPALI = /[\u0900-\u097f]/;
 const asset = (p: string) => new URL(`../assets/${p}`, import.meta.url);
@@ -44,7 +49,7 @@ describe.each(MAPS.map((m) => [m.id, m] as const))("%s", (id, map) => {
   });
   test("everything beside the road has been drawn, and nothing stands on the road", () => {
     const drawn = new Set([...Object.keys(base), ...Object.keys(set(id))]);
-    map.segments.forEach((s, i) => { for (const p of s.props) { expect(drawn.has(p.kind), p.kind).toBe(true); if (p.kind === "parkgate") continue; const r = roadAt(map, i * SEG, p.x); expect(Math.abs(p.x - r.x) - r.half, `${p.kind} at ${i * SEG}`).toBeGreaterThan(1); } });
+    map.segments.forEach((s, i) => { for (const p of s.props) { expect(drawn.has(p.kind), p.kind).toBe(true); if (p.kind === "parkgate" || p.kind === "dhoka") continue; const r = roadAt(map, i * SEG, p.x); expect(Math.abs(p.x - r.x) - r.half, `${p.kind} at ${i * SEG}`).toBeGreaterThan(1); } });
     for (const f of map.forks ?? []) for (const b of [...(f.left.beasts ?? []), ...(f.right.beasts ?? [])]) expect(drawn.has(b), b).toBe(true);
     if (map.slides) expect(drawn.has("boulder")).toBe(true);
     for (const a of map.animals ?? []) expect(drawn.has(a), a).toBe(true);

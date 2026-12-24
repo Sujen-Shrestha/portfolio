@@ -32,6 +32,7 @@ export function createCues() {
       if (e.type === "hit" && e.other === "player") say("ouch", 0.9, 50); // only ever the player's own voice
       if (e.type === "crash" && me) say("ammai");
       if (e.type === "trample" && e.other === "player") say("ammai");
+      if (e.type === "bite") say("ouch", 0.9, 50);
       if (e.type === "nearmiss") say("phew", 0.9, 150);
       if (e.type === "cheer") say(s.tick % 2 ? "yes" : "hurray", 0.9, 90, "cheer");
       if (!me) continue;

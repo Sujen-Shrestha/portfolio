@@ -1,3 +1,4 @@
+import { snappingAt } from "./prowlers";
 import { crash } from "./riding";
 import { DT, TICKS, type Input, type RaceState, type Rider, type RiderId, type Weapon } from "./types";
 
@@ -53,7 +54,7 @@ export function stepCombat(state: RaceState, inputs: Record<RiderId, Input>) {
     const input = inputs[r.id];
     if (!input?.attack || (input.attack === "weapon" && !r.weapon)) continue;
     // Steering only chooses between two enemies, or where to swing at thin air.
-    const lean = Math.sign(input.steer), near = target(state, r, lean), side = near ? sideOf(r, near, 1) : lean < 0 ? -1 : 1;
+    const lean = Math.sign(input.steer), near = target(state, r, lean), side = near ? sideOf(r, near, 1) : snappingAt(state, r) || (lean < 0 ? -1 : 1);
     r.attack = { kind: input.attack, side, tick: 0, landed: false };
   }
 }

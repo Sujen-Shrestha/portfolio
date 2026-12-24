@@ -196,7 +196,7 @@ test("only the chosen language's voices are fetched, and changing it fetches the
   await expect.poll(() => got).toEqual(["en", "ne"]);
 });
 
-test("traffic, animals, sirens and other engines make no sound of their own", async ({ page }) => {
+test("animals call out as you reach them, while traffic, sirens and other engines keep quiet", async ({ page }) => {
   await page.goto("/");
   const loud = await page.evaluate(async () => {
     const at = (p: string) => import(/* @vite-ignore */ p);
@@ -204,24 +204,26 @@ test("traffic, animals, sirens and other engines make no sound of their own", as
     const join = AudioNode.prototype.connect as (this: AudioNode, ...a: unknown[]) => AudioNode;
     AudioNode.prototype.connect = function (this: AudioNode, ...a: unknown[]) { if (a[0] instanceof AudioDestinationNode) { ear = new AnalyserNode(this.context, { fftSize: 32768 }); join.call(this, ear); } return join.apply(this, a); } as typeof AudioNode.prototype.connect;
     const [{ createAudio }, { ride, scripted }] = await Promise.all([at("/src/game/audio/audio.ts"), at("/src/game/sim/testkit.ts")]);
-    const listen = async (event: object | null) => {
+    const listen = async (event: object | null, beast?: string, rain = 0) => {
       const a = createAudio(), s = ride(3, scripted, 6), me = s.riders[0];
+      s.prowlers = []; s.vehicles = s.vehicles.filter((v: { kind: string }) => v.kind !== "cow");
       a.setSound({ voice: false, effects: true, music: false }); a.resume();
       await new Promise((r) => setTimeout(r, 200));
       const falls = s.map.sites.find((q: { id: string }) => q.id === "falls") ?? s.map.sites[0], bell = s.map.sites.find((q: { id: string }) => q.id === "barahi") ?? s.map.sites[0];
       // Standing still with the engine off, in the thick of it.
-      Object.assign(me, { mode: "finished", speed: 0, signal: 0, attack: null }); Object.assign(s, { heat: 3, pursuers: ["police-0"], phase: "racing" });
+      Object.assign(me, { mode: "finished", speed: 0, signal: 0, attack: null }); Object.assign(s, { heat: 3, pursuers: ["police-0"], phase: "racing", rain });
       for (let i = 0; i < 30; i++) {
         s.tick++; me.z = i < 15 ? falls.z : bell.z; Object.assign(s.riders[1], { mode: "riding", speed: 30, z: me.z + 2 });
-        ["cow", "micro", "bus", "coach"].forEach((kind, k) => Object.assign(s.vehicles[k], { kind, z: me.z + 1 + k, x: me.x, speed: k > 1 ? -20 : 0 }));
+        [beast ? "cow" : "car", "micro", "bus", "coach"].forEach((kind, k) => Object.assign(s.vehicles[k], { kind, look: k ? undefined : beast, z: me.z + 1 + k, x: me.x, speed: k > 1 ? -20 : 0 }));
         s.events = event && i === 10 ? [event] : []; a.update(s); await new Promise((r) => setTimeout(r, 20));
       }
       const d = new Float32Array(32768); ear!.getFloatTimeDomainData(d); a.dispose();
       return d.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
     };
-    return { around: await listen(null), hit: await listen({ type: "hit", rider: "player", other: "rival-0", kind: "punch" }) };
+    return { around: await listen(null), hit: await listen({ type: "hit", rider: "player", other: "rival-0", kind: "punch" }), beasts: [await listen(null, "cow"), await listen(null, "yak"), await listen(null, "elephant"), await listen(null, "tiger"), await listen(null, "rhino"), await listen(null, "deer"), await listen(null, "goat1-graze"), await listen(null, "dog0/lie"), await listen(null, undefined, 1)] };
   });
   expect(loud.around).toBeLessThan(0.0005);
+  for (const b of loud.beasts) expect(b).toBeGreaterThan(0.02);
   expect(loud.hit).toBeGreaterThan(0.05);
 });
 

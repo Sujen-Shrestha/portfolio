@@ -60,6 +60,6 @@ const routes = [w("जोमसोम", "Jomsom"), w("बेनी", "Beni"), w(
 export const MUSTANG: MapDef = {
   id: "mustang", course: "mustang-pass", name: "Mustang", nepali: "मुस्ताङ", theme: "mustang", rough: 4,
   about: w("ग्राभेल, हिउँ, अनि मोटरसाइकल नै धकेल्ने हावा।", "Gravel, snow, and a wind that shoves the bike."),
-  segments, length: LENGTH, half: HALF, hills: 1.15, wind: 2.6, sites, areas, routes, forks, animals: ["yak"],
+  segments, length: LENGTH, half: HALF, hills: 1.15, wind: 2.6, sites, areas, routes, forks, animals: ["yak"], goats: { every: 600 },
   patrols: PATROLS, traffic: { mix: ["jeep", "jeep", "truck", "tractor", "jeep", "bus"], gap: 1.7, cows: 0.6 },
 };

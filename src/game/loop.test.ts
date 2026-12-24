@@ -40,3 +40,12 @@ test("onSlow fires after 60 slow frames in a row, not after scattered ones", () 
   for (let i = 0; i < 61; i++) loop.frame((t += 30));
   expect(onSlow).toHaveBeenCalledTimes(1);
 });
+
+test("a crawl of one or two frames a second counts as slow within a few frames, and one long pause does not", () => {
+  const { loop, onSlow } = rig();
+  let now = 0;
+  loop.frame(now); loop.frame((now += 2000)); loop.frame((now += 16));
+  expect(onSlow).not.toHaveBeenCalled();
+  for (let i = 0; i < 3; i++) loop.frame((now += 900));
+  expect(onSlow).toHaveBeenCalledTimes(1);
+});

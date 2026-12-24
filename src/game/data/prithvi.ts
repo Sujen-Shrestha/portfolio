@@ -21,7 +21,7 @@ const sites: Site[] = [
   { id: "mugling", name: "Mugling Bridge", nepali: "मुग्लिन पुल", z: 5700 },
   { id: "bandipur", name: "Bandipur", nepali: "बन्दीपुर", z: 7000 },
 ];
-const marks: Marks = { benighat: { kind: "jhulunge", x: -44 }, manakamana: { kind: "cablecar", x: 30, hill: 3, wide: 12 }, bandipur: { kind: "bandipur", x: 32, hill: 6, wide: 14 } };
+const marks: Marks = { benighat: { kind: "jhulunge", x: -44.2 }, manakamana: { kind: "cablecar", x: 30, hill: 3, wide: 12 }, bandipur: { kind: "bandipur", x: 32, hill: 6, wide: 14 } };
 segments.forEach((s, i) => { s.lake = 13 + Math.sin(i / 8) * 1.4 + 30 * Math.max(0, 1 - (i * 5) / 260); });
 /** Krishnabhir, and another slope as bad. */
 const SLIDES = [1800, 3820];
@@ -53,6 +53,6 @@ const routes = [w("काठमाडौं", "Kathmandu"), w("पोखरा",
 export const PRITHVI: MapDef = {
   id: "prithvi", course: "prithvi-half-mended", name: "Prithvi Highway", nepali: "पृथ्वी राजमार्ग", theme: "prithvi", rough: 2,
   about: w("एकातिर त्रिशूली, अर्कोतिर ट्रकको लाम।", "The Trishuli on one side, a line of trucks on the other."),
-  segments, length: LENGTH, half: HALF, edge: "river", drop: 11, sites, areas, routes, slides: SLIDES,
+  segments, length: LENGTH, half: HALF, edge: "river", drop: 11, sites, areas, routes, slides: SLIDES, goats: { every: 700 },
   patrols: PATROLS, traffic: { mix: ["truck", "coach", "truck", "bus", "micro", "truck", "coach", "jeep", "truck", "microbus"], gap: 0.8, cows: 0.8 },
 };

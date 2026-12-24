@@ -24,7 +24,8 @@ export function createAudio() {
   let ctx: AudioContext | null = null, master: GainNode, voiceOut: GainNode, musicOut: GainNode, noise: AudioBuffer, on: Sound = { voice: true, effects: true, music: true };
   let engine: { a: OscillatorNode; b: OscillatorNode; g: GainNode; f: BiquadFilterNode }, wind: GainNode;
   let nextNote = 0, count = 0, lastHorn = -9, lastSlide = 0, lastSpeed = 0, wasBraking = false;
-  let language: Language = "en", speaking = 0, bed: GainNode, tune: GainNode, wasLit = false, lastGear = 0;
+  let language: Language = "en", speaking = 0, bed: GainNode, tune: GainNode, wasLit = false, lastGear = 0, lastTick = 0, nextMonkey = 0;
+  const spoken = new Set<number>(), chatter = new Map<number, number>();
   const cues = createCues(), voices: Partial<Record<Language, AudioBuffer>> = {}, fetching = new Set<Language>();
 
   /** Fetch the chosen language once. The race never waits for it; without voices the rest still plays. */
@@ -34,7 +35,7 @@ export function createAudio() {
     fetching.add(l);
     fetch(VOICES[l].url).then((r) => r.arrayBuffer()).then((b) => c.decodeAudioData(b)).then((b) => { voices[l] = b; }).catch(() => {}).finally(() => fetching.delete(l));
   }
-  let rough: GainNode;
+  let rough: GainNode, shower: GainNode;
 
   function build() {
     const c = (ctx = new AudioContext());
@@ -67,6 +68,11 @@ export function createAudio() {
     const rs = c.createBufferSource(), rf = c.createBiquadFilter();
     rs.buffer = noise; rs.loop = true; rs.playbackRate.value = 0.45; rf.type = "lowpass"; rf.frequency.value = 1500;
     rs.connect(rf).connect(rough); rs.start();
+    // Rain on the road and the tank.
+    shower = quiet(master);
+    const ws = c.createBufferSource(), wf = c.createBiquadFilter();
+    ws.buffer = noise; ws.loop = true; ws.playbackRate.value = 0.8; wf.type = "highpass"; wf.frequency.value = 1900;
+    ws.connect(wf).connect(shower); ws.start();
     nextNote = c.currentTime + 0.1;
   }
 
@@ -100,6 +106,35 @@ export function createAudio() {
     f.frequency.setValueAtTime(600, at); f.frequency.linearRampToValueAtTime(1500, at + 0.18); f.frequency.linearRampToValueAtTime(800, at + 0.42);
     g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(vol, at + 0.05); g.gain.linearRampToValueAtTime(0.0001, at + 0.44);
     o.connect(f).connect(g).connect(master); o.start(at); o.stop(at + 0.46);
+  };
+  /** A beast's throat: a buzzing note that slides along `pitch`, breath mixed in, both shaped by the mouth (three resonances); `shake` is how fast it rattles. */
+  type Call = { pitch: number[]; len: number; mouth: [number, number, number]; breath?: number; shake?: number; depth?: number; type?: OscillatorType; sharp?: number };
+  const call = (at: number, vol: number, k: Call) => {
+    const c = ctx!, o = c.createOscillator(), n = c.createBufferSource(), body = c.createGain(), air = c.createGain(), out = c.createGain(), end = at + k.len;
+    o.type = k.type ?? "sawtooth"; o.frequency.setValueCurveAtTime(new Float32Array(k.pitch), at, k.len); n.buffer = noise; n.loop = true;
+    body.gain.value = 1 - (k.breath ?? 0.2); air.gain.value = (k.breath ?? 0.2) * 1.4; o.connect(body); n.connect(air);
+    k.mouth.forEach((f, i) => { const b = c.createBiquadFilter(), g = c.createGain(); b.type = "bandpass"; b.frequency.value = f; b.Q.value = 3 + i * 2; g.gain.value = [1.5, 1, 0.55][i]; body.connect(b); air.connect(b); b.connect(g).connect(out); });
+    if (k.shake) { const l = c.createOscillator(), d = c.createGain(), t = c.createGain(); l.frequency.value = k.shake; d.gain.value = k.depth ?? 0.4; t.gain.value = 1 - (k.depth ?? 0.4) / 2; l.connect(d).connect(t.gain); out.connect(t).connect(master); l.start(at); l.stop(end); } else out.connect(master);
+    const up = k.sharp ?? Math.min(0.12, k.len * 0.2);
+    out.gain.setValueAtTime(0.0001, at); out.gain.linearRampToValueAtTime(vol, at + up); out.gain.setValueAtTime(vol, at + Math.max(up, k.len * 0.55)); out.gain.linearRampToValueAtTime(0.0001, end);
+    o.start(at); o.stop(end); n.start(at, Math.random() * 0.4); n.stop(end);
+  };
+  const some = () => 0.92 + Math.random() * 0.16; // no two quite alike
+  const bark = (at: number, vol: number, size = 1) => { const q = some() / size; call(at, 0.75 * vol, { pitch: [260, 470, 380, 210].map((f) => f * q), len: 0.15, mouth: [650 * q, 1350 * q, 2700], breath: 0.35, sharp: 0.012 }); };
+  const snarl = (at: number, vol: number) => call(at, 0.6 * vol, { pitch: [88, 104, 92], len: 0.55, mouth: [420, 1100, 2300], breath: 0.45, shake: 27, depth: 0.8 });
+  const roar = (at: number, vol: number) => { const q = some(); call(at, 1.1 * vol, { pitch: [70, 128, 118, 84, 52].map((f) => f * q), len: 1.35, mouth: [340, 820, 1900], breath: 0.42, shake: 23, depth: 0.55 }); call(at + 0.05, 0.6 * vol, { pitch: [46, 66, 58, 38], len: 1.2, mouth: [160, 420, 1100], breath: 0.25, shake: 17, depth: 0.5 }); };
+  const snort = (at: number, vol: number) => { for (const d of [0, 0.24]) call(at + d, 0.9 * vol, { pitch: [74, 58, 44], len: 0.2, mouth: [260, 700, 1700], breath: 0.75, sharp: 0.015 }); };
+  /** What each creature says, loudness one when it is right beside you. */
+  const CALLS: Record<string, (at: number, vol: number) => void> = {
+    cow: (at, v) => { const q = some(); call(at, 0.9 * v, { pitch: [118, 150, 158, 150, 112].map((f) => f * q), len: 1.25, mouth: [290, 760, 2100], breath: 0.1, shake: 6, depth: 0.12 }); },
+    yak: (at, v) => { for (const d of [0, 0.5]) call(at + d, 1.1 * v, { pitch: [72, 84, 62].map((f) => f * some()), len: 0.42, mouth: [220, 560, 1300], breath: 0.3, shake: 21, depth: 0.6 }); },
+    goat: (at, v) => { const q = some() * 1.05; call(at, 0.75 * v, { pitch: [390, 470, 455, 430, 360].map((f) => f * q), len: 0.75, mouth: [720, 1500, 2700], breath: 0.12, shake: 9, depth: 0.7, sharp: 0.03 }); },
+    elephant: (at, v) => { const q = some(); call(at, 0.8 * v, { pitch: [330, 640, 720, 690, 560, 400].map((f) => f * q), len: 1.05, mouth: [820, 1750, 3100], breath: 0.22, shake: 31, depth: 0.35 }); call(at + 0.02, 0.4 * v, { pitch: [165, 322, 358, 340, 270, 190].map((f) => f * q), len: 1, mouth: [500, 1200, 2500], type: "square" }); },
+    deer: (at, v) => { for (const d of [0, 0.42]) call(at + d, 0.7 * v, { pitch: [780, 1050, 700].map((f) => f * some()), len: 0.13, mouth: [1100, 2300, 3600], breath: 0.3, sharp: 0.01 }); },
+    monkey: (at, v) => { for (let i = 0; i < 6; i++) call(at + i * 0.11, 0.5 * v, { pitch: [620, 1150 + (i % 2) * 260, 760].map((f) => f * some()), len: 0.085, mouth: [1200, 2500, 3900], breath: 0.15, sharp: 0.01 }); },
+    dog: (at, v) => { for (const d of [0, 0.21]) bark(at + d, v); },
+    tiger: roar,
+    rhino: snort,
   };
   const cheer = (at: number, vol: number) => { whoop(at, 260, vol); whoop(at + 0.07, 330, vol * 0.7); whoop(at + 0.34, 300, vol); };
   const screech = (at: number, len: number, vol: number) => { tone("sawtooth", 1250, 820, len, vol, at); tone("sawtooth", 1310, 860, len, vol * 0.7, at); hiss(5000, len, vol * 1.6, at); };
@@ -173,6 +208,7 @@ export function createAudio() {
       for (const e of s.events) {
         if (!heard(e)) continue;
         if (e.type === "hit") { hiss(e.kind === "punch" ? 1800 : 1100, 0.12, 0.5); tone("sine", e.kind === "punch" ? 190 : 120, 45, 0.16, 0.6); if (e.kind === "weapon") tone("square", 900, 300, 0.07, 0.1); }
+        if (e.type === "rain") { hiss(260, 2.6, 0.9, t + 0.4); hiss(150, 3.4, 0.9, t + 0.9); tone("sine", 62, 28, 2, 0.35, t + 0.45); } // thunder
         if (e.type === "slide") { hiss(420, 3, 1); for (let i = 0; i < 9; i++) tone("sine", 90 - i * 3, 30, 0.35, 0.5, t + i * 0.22 + Math.random() * 0.1); }
         if (e.type === "crash") { const v = e.rider === "player" ? 1 : 0.4; hiss(3200, 0.7, 0.7 * v); if (e.rider === "player") { screech(t, 0.35, 0.07); for (const [d, f] of [[0.18, 900], [0.38, 1250], [0.55, 700]]) tone("triangle", f, f * 0.6, 0.14, 0.2, t + d); } tone("sine", 100, 32, 0.4, 0.7 * v); tone("square", 1400, 500, 0.12, 0.08 * v, t + 0.1); }
         if (e.type === "splash" && s.map.edge === "cliff") tone("sawtooth", 620, 70, 1.1, 0.25);
@@ -185,6 +221,10 @@ export function createAudio() {
         if (e.rider !== "player") continue;
         if (e.type === "lead") [0, 4, 7].forEach((n, i) => flute(n + 5, t + i * 0.09, 0.22));
         if (e.type === "start") { tone("sawtooth", 60, 210, 0.5, 0.3); hiss(900, 0.4, 0.2); }
+        const beast = s.prowlers.find((b) => `beast-${b.id}` === e.other)?.kind;
+        if (e.type === "growl" && beast) { if (beast === "dog") { snarl(t, 0.8); for (const d of [0.45, 0.64, 0.92]) bark(t + d, 1); } else CALLS[beast](t, 1); }
+        if (e.type === "bite") { hiss(1500, 0.12, 0.5); tone("sine", 160, 45, 0.16, 0.5); if (beast === "dog") snarl(t + 0.05, 1); else if (beast) CALLS[beast](t + 0.05, 0.9); }
+        if (e.type === "yelp") { hiss(1600, 0.1, 0.4); if (beast === "dog") for (const d of [0.04, 0.24]) call(t + d, 0.7, { pitch: [820, 1650, 900], len: 0.17, mouth: [1300, 2600, 3900], breath: 0.1, sharp: 0.012 }); else if (beast) CALLS[beast](t + 0.05, 0.6); }
         if (e.type === "stall") for (let i = 0; i < 3; i++) tone("sawtooth", 80 - i * 12, 40, 0.16, 0.25, t + i * 0.2);
         if (e.type === "jump") hiss(1300, 0.35, 0.18);
         if (e.type === "finish") cheer(t + 0.5, 0.35);
@@ -192,7 +232,29 @@ export function createAudio() {
         if (e.type === "busted") { tone("square", 1900, 1700, 0.5, 0.1); tone("square", 1950, 1750, 0.5, 0.1, t + 0.55); }
       }
       if (riding && Math.abs(p.slip) > 1.4 && p.speed > 8 && p.y < 0.1 && t - lastSlide > 0.16) { lastSlide = t; hiss(4200 + Math.abs(p.slip) * 500, 0.2, 0.09); } // sliding on ice
-      // The one sound others make: a horn, meant for the player.
+      // Animals speak as the player comes up to them, once each; those giving chase keep at it.
+      if (s.tick < lastTick) { spoken.clear(); chatter.clear(); }
+      lastTick = s.tick;
+      shower.gain.setTargetAtTime(s.rain * 0.13, t, 0.3);
+      const near = (z: number, x: number) => Math.max(0, 1 - Math.hypot(z - p.z, (x - p.x) * 1.5) / 34);
+      if (s.phase === "racing") {
+        for (const v of s.vehicles) {
+          if (v.kind !== "cow" || spoken.has(v.id)) continue;
+          const loud = near(v.z, v.x), look = (v.look ?? s.map.animals?.[v.id % s.map.animals.length] ?? "cow").replace(/[\d/-].*/, "");
+          if (loud > 0.25 && CALLS[look]) { spoken.add(v.id); CALLS[look](t, 0.35 + loud * 0.5); }
+        }
+        for (const b of s.prowlers) {
+          const loud = near(b.z, b.x);
+          if (b.mode !== "run" || loud < 0.15 || t < (chatter.get(b.id) ?? 0)) continue;
+          if (chatter.has(b.id)) CALLS[b.kind](t, loud * 0.75);
+          chatter.set(b.id, t + (b.kind === "dog" ? 0.7 : b.kind === "tiger" ? 2.2 : 0.9) + Math.random() * 0.5);
+        }
+        if (t > nextMonkey) {
+          const i = Math.floor(p.z / 5), m = [1, 2, 3, 4].flatMap((k) => s.map.segments[i + k]?.props ?? []).find((q) => q.kind === "monkey" && Math.abs(q.x - p.x) < 16);
+          if (m) { nextMonkey = t + 3 + Math.random() * 3; CALLS.monkey(t, 0.55); }
+        }
+      }
+      // A horn, meant for the player.
       const oncoming = s.vehicles.find((v) => flashing(s, v));
       const big = oncoming && (oncoming.kind === "bus" || oncoming.kind === "coach" || oncoming.kind === "truck");
       if (oncoming && riding && t - lastHorn > 1.4) { lastHorn = t; if (big) airHorn(t); else for (const f of [392, 494]) { tone("square", f, f, 0.16, 0.07); tone("square", f, f, 0.34, 0.07, t + 0.2); } }

@@ -65,10 +65,15 @@ export function createEffects(reducedMotion: boolean) {
           burst(p.x, p.y, 26, cliff ? ["#d9b48a", "#a87a58", "#f3e2c4"] : ["#bfe4ff", "#5f8fe0", "#ffffff"], 0.8);
           if (e.rider === "player") { shake = Math.max(shake, 1); shout(pick(cliff ? "fall" : "splash"), p.x, p.y - 0.15, cliff ? "#ff7a3d" : "#8fd6ff"); }
         }
+        if (e.type === "rain") { shout(pick("rain"), 0.5, 0.32, "#9fd4ff"); if (!reducedMotion) { flash = 0.3; flashColor = "214,226,255"; } }
         if (e.type === "slide") { shout(pick("slide"), 0.5, 0.3, "#ffb04a"); shake = Math.max(shake, 1.6); }
         if (e.type === "alarm") { shout(pick("alarm"), 0.5, 0.34, "#ffd23d"); police = 2.6; }
-        if (e.type === "trample") { const q = at("player"); if (q) { burst(q.x, q.y, 14, ["#d9b48a", "#fff6c4", "#ff5a2a"], 0.6, true); shout(pick("trample"), q.x, q.y - 0.2, "#ff4a4a"); } shake = Math.max(shake, 1.3); flash = 0.35; flashColor = "255,60,60"; }
+        if (e.type === "trample" && e.rider === "player") { const q = at(e.other!); if (q) { burst(q.x, q.y, 14, ["#d9b48a", "#fff6c4", "#ff8a1f"], 0.6, true); shout(pick("runover"), q.x, q.y - 0.2, "#ffd23d"); } shake = Math.max(shake, 0.9); if (!reducedMotion) holdUntil = state.tick + 3; }
+        else if (e.type === "trample") { const q = at("player"); if (q) { burst(q.x, q.y, 14, ["#d9b48a", "#fff6c4", "#ff5a2a"], 0.6, true); shout(pick("trample"), q.x, q.y - 0.2, "#ff4a4a"); } shake = Math.max(shake, 1.3); flash = 0.35; flashColor = "255,60,60"; }
         if (e.rider !== "player") continue;
+        if (e.type === "growl") { const b = at(e.other!), k = state.prowlers.find((o) => `beast-${o.id}` === e.other)?.kind; if (b && k) shout(pick(k), b.x, b.y - 0.12, k === "dog" ? "#ffd23d" : "#ff7a3d"); if (k && k !== "dog") shake = Math.max(shake, 0.5); }
+        if (e.type === "bite" && p) { burst(p.x, p.y - 0.1, 10, ["#fff6c4", "#ff5a2a", "#ff4a4a"], 0.5, true); shout(pick("bite"), p.x, p.y - 0.24, "#ff4a4a"); shake = Math.max(shake, 0.9); flash = 0.22; flashColor = "255,60,60"; if (!reducedMotion) holdUntil = state.tick + 3; }
+        if (e.type === "yelp") { const b = at(e.other!) ?? p; if (b) { burst(b.x, b.y - 0.05, 9, ["#fff6c4", "#ffc21f", "#ffffff"], 0.45, true); shout(pick("yelp"), b.x, b.y - 0.16, "#6dffb8"); } shake = Math.max(shake, 0.4); if (!reducedMotion) holdUntil = state.tick + 3; }
         if (e.type === "nearmiss") { shout(pick("nearmiss"), 0.5, 0.44, "#7fe3ff"); miss = 0.6; shake = Math.max(shake, 0.3); }
         if (e.type === "start") shout(pick("start"), 0.5, 0.5, "#6dffb8");
         if (e.type === "lead") shout(pick("lead"), 0.5, 0.5, "#7dffb0");
@@ -78,7 +83,9 @@ export function createEffects(reducedMotion: boolean) {
         if (e.type === "roadblock" || (e.type === "heat" && !state.events.some((o) => o.type === "alarm"))) shout(pick(e.type), 0.5, 0.3, "#7fb0ff");
       }
     },
-    dust(x: number, y: number, snow = false) { burst(x, y, 2, snow ? ["#ffffff", "#dde6f3"] : ["#d9b48a", "#b98c5e"], 0.14); seq++; },
+    dust(x: number, y: number, snow = false, night = false) { burst(x, y, 2, night ? (snow ? ["#8d95b4", "#767e9e"] : ["#6e5c5e", "#584a54"]) : snow ? ["#ffffff", "#dde6f3"] : ["#d9b48a", "#b98c5e"], 0.14); seq++; },
+    /** Water off a tyre. */
+    spray(x: number, y: number) { burst(x, y, 2, ["#c9dcec", "#93abc4"], 0.16); seq++; },
     sparks(x: number, y: number) { burst(x, y, 4, ["#ffe27a", "#ff9a2e"], 0.35, true); seq++; },
     smoke(x: number, y: number, frame: number) { const g = frame <= 20 ? "#3a3246" : "#8d86a0"; parts.push({ x: x + ((seq++ % 5) - 2) / 300, y, vx: 0.02, vy: -0.22, life: 0, max: 0.8, size: 0.02, color: g, star: false, float: true }); },
     offset(time: number): [number, number] {

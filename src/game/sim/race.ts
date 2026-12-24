@@ -6,7 +6,9 @@ import { stepCombat } from "./combat";
 import { PATROLS, POLICE_BIKE, policeInput, stepPolice } from "./police";
 import { crash, STEER_SPEED, stepRider, TUMBLE } from "./riding";
 import { hitVehicles, nearMiss, placeTraffic, stepTraffic } from "./traffic";
+import { placeProwlers, stepProwlers } from "./prowlers";
 import { roadAt } from "./track";
+import { showersFor, stepWeather } from "./weather";
 import { next } from "./rng";
 import { COUNTDOWN, type Bike, type Input, type MapDef, type RaceState, type Rider, type RiderId } from "./types";
 
@@ -35,10 +37,11 @@ export function createRace(opts: { map: MapDef; seed: number; playerBike: Bike; 
     riders.push(c);
   });
   const state: RaceState = {
-    tick: 0, rng: opts.seed | 0, map: opts.map, level, riders, vehicles: [],
-    heat: 0, unseenTicks: 0, lastOffence: 0, pursuers: [], busts: {}, leading: false, lastAlarm: -9999, brush: null, knocked: [], shoving: null, mercyUntil: 0, roadblock: null, slides: [], phase: "countdown", events: [],
+    tick: 0, rng: opts.seed | 0, map: opts.map, level, riders, vehicles: [], prowlers: [],
+    heat: 0, unseenTicks: 0, lastOffence: 0, pursuers: [], busts: {}, leading: false, lastAlarm: -9999, brush: null, knocked: [], shoving: null, mercyUntil: 0, roadblock: null, slides: [], rain: 0, wet: 0, showers: opts.map.rain ? showersFor(opts.seed) : [], phase: "countdown", events: [],
   };
   placeTraffic(state);
+  placeProwlers(state);
   // One slope gives way for certain; any others might.
   const spots = opts.map.slides ?? [];
   if (spots.length) { const sure = Math.floor(next(state) * spots.length); state.slides = spots.filter((_, i) => i === sure || next(state) < 0.4); }
@@ -58,12 +61,14 @@ export function step(state: RaceState, inputs: Record<RiderId, Input>): void {
     if (r.kind === "player" || all[r.id]) continue;
     all[r.id] = r.mode !== "riding" ? IDLE : r.kind === "police" ? policeInput(state, r) : rivalInput(state, r);
   }
+  stepWeather(state);
   stepTraffic(state);
   stepCombat(state, all);
   for (const r of state.riders) stepRider(state, r, all[r.id] ?? IDLE);
   bump(state);
   hitVehicles(state);
   nearMiss(state);
+  stepProwlers(state);
   trample(state);
   stepPolice(state);
   const p = state.riders[0], first = position(state, "player") === 1;
@@ -124,14 +129,18 @@ function bump(state: RaceState) {
 }
 
 const TRAMPLE = 35; // stamina lost under someone's wheels: two or three times is the end of the race
-/** Off the bike, the player can be run down by any rival who does not swerve in time. */
+/** Off the bike, the player can be run down by any rival who does not swerve in time, and any rival by the player. */
 function trample(state: RaceState) {
-  const p = state.riders[0];
+  const me = state.riders[0];
+  for (const o of state.riders) if (o === me) runDown(state, me, (r) => r.kind === "rival"); else if (o.kind === "rival") runDown(state, o, (r) => r === me);
+}
+function runDown(state: RaceState, p: Rider, by: (r: Rider) => boolean) {
   if (p.mode !== "crashed" || p.modeTicks < TUMBLE) return; // no kicking someone already down
-  const r = state.riders.find((o) => o.kind === "rival" && o.mode === "riding" && o.speed > 10 && o.y < 1 && Math.abs(o.z - p.z) < 1.2 && Math.abs(o.x - p.x) < 0.75);
+  const r = state.riders.find((o) => by(o) && o.mode === "riding" && o.speed > 10 && o.y < 1 && Math.abs(o.z - p.z) < 1.2 && Math.abs(o.x - p.x) < 0.75);
   if (!r) return;
   p.stamina = Math.max(0, p.stamina - TRAMPLE);
   Object.assign(p, { modeTicks: 0, starting: 0, y: 0.31, vy: 3.5, speed: r.speed * 0.45, vx: (p.x >= r.x ? 1 : -1) * 3, lastHitTick: state.tick, lastHitBy: r.id });
+  if (p.kind === "rival") p.grudges[r.id] = (p.grudges[r.id] ?? 0) + 1;
   r.speed *= 0.8;
   state.events.push({ type: "trample", rider: r.id, other: p.id });
   if (p.stamina === 0) p.mode = "wrecked";

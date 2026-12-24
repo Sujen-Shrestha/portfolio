@@ -1,8 +1,10 @@
 import frames from "../assets/atlas.json";
+import crew from "../assets/crew.json";
+import gang from "../assets/gang-sheet.json";
 import { RIVALS } from "../data/rivals";
 import { moveOf } from "../sim/combat";
 import { TUMBLE } from "../sim/riding";
-import type { Rider, Vehicle } from "../sim/types";
+import type { Prowler, Rider, Vehicle } from "../sim/types";
 import { label } from "./label";
 import type { Pen, Picture } from "./pen";
 import type { SignWord } from "./signs";
@@ -10,16 +12,20 @@ import type { SignWord } from "./signs";
 /** x, y, width, height, anchor x, anchor y (from the frame's top-left), pixels per metre, and any blank sign panels: centre x, centre y, width, height. */
 type Frame = [number, number, number, number, number, number, number, [number, number, number, number][]?];
 const ATLAS = frames as unknown as Record<string, Frame>;
+/** The sculpted riders, traffic and beasts, on two sheets of their own. */
+const SCULPTED = [crew, gang] as unknown as Record<string, Frame>[];
 
 /** The landmarks: drawn large, and settled into the land. */
 export const BIG = new Set(["stupa", "barahi", "falls", "museum", "temple", "viewpoint", "swayambhu", "boudha", "pashupati", "buspark", "jhulunge", "truss", "cablecar", "bandipur", "gompa", "caves", "chortens", "walledcity", "tharu", "machan", "parkgate", "fort"]);
 
 let sheet: Picture | null = null;
 export const setSheet = (img: Picture) => { sheet = img; found.clear(); };
+const sculpted: (Picture | null)[] = [null, null];
+export const setSculpted = (i: number, img: Picture) => { sculpted[i] = img; found.clear(); };
 /** The chosen map's own scenery, swapped with each change of map. */
 let place: { frames: Record<string, Frame>; img: Picture } | null = null;
 export const setPlaceSheet = (frames: unknown, img: Picture) => { place = { frames: frames as Record<string, Frame>, img }; found.clear(); };
-/** After dark every sheet is redrawn dimmed, but for what gives its own light: windows, lamps, brass. */
+/** After dark every sheet is redrawn dimmed, but for what gives its own light: windows and lamps, which are yellower than any gilding. */
 let night: string | null = null;
 const dimmed = new Map<Picture, HTMLCanvasElement>();
 const blank = (w: number, h: number) => Object.assign(document.createElement("canvas"), { width: w, height: h });
@@ -27,7 +33,7 @@ export function setNight(color: string | null) {
   if (color !== night) dimmed.clear();
   found.clear();
   night = color;
-  if (color) for (const img of [sheet, place?.img]) if (img) shown(img);
+  if (color) for (const img of [sheet, ...sculpted, place?.img]) if (img) shown(img);
 }
 function shown(img: Picture): Picture {
   if (!night) return img;
@@ -39,7 +45,7 @@ function shown(img: Picture): Picture {
   const data = c.getImageData(0, 0, width, height), d = data.data, n = parseInt(night.slice(1), 16), [kr, kg, kb] = [n >> 16, (n >> 8) & 255, n & 255].map((v) => v / 255);
   for (let i = 0; i < d.length; i += 4) {
     const r = d[i], g = d[i + 1], b = d[i + 2];
-    if ((r > 215 && g > 135 && b < 190 && r - b > 75 && g > b) || (r > 244 && g < 70 && b < 70)) continue;
+    if ((r > 215 && g > r * 0.865 && b < 190 && r - b > 75) || (r > 244 && g < 70 && b < 70)) continue;
     d[i] = r * kr; d[i + 1] = g * kg; d[i + 2] = b * kb;
   }
   c.putImageData(data, 0, 0);
@@ -53,7 +59,10 @@ const found = new Map<string, { f: Frame; img: Picture } | null>();
 /** A sprite's place on its sheet. Looked up once, until a sheet or the light changes. */
 function find(name: string) {
   let at = found.get(name);
-  if (at === undefined) found.set(name, (at = place?.frames[name] ? { f: place.frames[name], img: shown(place.img) } : ATLAS[name] && sheet ? { f: ATLAS[name], img: shown(sheet) } : null));
+  if (at === undefined) {
+    const from = [...SCULPTED.map((frames, i) => ({ frames, img: sculpted[i] })), place, { frames: ATLAS, img: sheet }].find((q) => q?.img && q.frames[name]);
+    found.set(name, (at = from?.img ? { f: from.frames[name], img: shown(from.img) } : null));
+  }
   return at;
 }
 
@@ -64,7 +73,7 @@ export function lookOf(id: string): string {
 }
 
 /** Height of each bike's tail lamp in the drawings, in metres. */
-const LAMPS: Record<string, number> = { player: 0.71, police: 0.64, chiya: 0.62, thule: 0.65, baje: 0.65, momo: 0.62, yeti: 0.77, hero: 0.72, dai: 0.72 };
+const LAMPS: Record<string, number> = { player: 0.76, police: 0.67, chiya: 0.63, thule: 0.67, baje: 0.67, momo: 0.63, yeti: 0.84, hero: 0.76, dai: 0.67 };
 export const lampHeight = (r: Rider) => LAMPS[lookOf(r.id)];
 
 /** Radians between one drawn lean and the next. */
@@ -85,10 +94,9 @@ export function riderFrame(r: Rider, tick: number): string {
   if (r.attack && m) {
     const kind = r.attack.kind === "weapon" ? r.weapon : r.attack.kind;
     const t = r.attack.tick, hit = m.windup;
-    if (t < hit * 0.65) return `${look}/${kind}-0`; // draw back
-    if (t < hit) return `${look}/${kind}-1`; // swing through
-    if (t < hit + m.active + m.recovery * 0.3) return `${look}/${kind}-2`; // connect
-    if (t < hit + m.active + m.recovery * 0.6) return `${look}/${kind}-1`; // recover
+    // Five drawings to a blow, held longest where it lands.
+    const back = m.active + m.recovery, at = t < hit * 0.45 ? "0" : t < hit * 0.7 ? "0h" : t < hit * 0.88 ? "1" : t < hit ? "1h" : t < hit + m.active + m.recovery * 0.3 ? "2" : t < hit + back * 0.6 ? "1h" : t < hit + back * 0.75 ? "1" : "";
+    if (at) return `${look}/${kind}-${at}`;
   }
   if ((r.cheerTicks > 0 && r.cheerTicks <= 55) || (r.mode === "finished" && r.modeTicks < 100)) return `${look}/cheer-${Math.floor((r.cheerTicks + r.modeTicks) / 9) % 2}`;
   if (tick - r.lastHitTick < 14) return `${look}/stagger`;
@@ -115,6 +123,14 @@ export function vehicleFrame(v: Vehicle, tick: number, half = 5, animals = ["cow
   if (v.kind === "cow") return v.look ?? animals[v.id % animals.length];
   if (v.kind === "pedestrian") return `pedestrian-${v.id % 3}${Math.floor(tick / 12) % 2 && Math.abs(v.x) > half + 1.2 ? "-jump" : ""}`;
   return `${v.kind}-${v.speed < 0 ? "front" : "back"}`;
+}
+
+/** An animal on the attack: waiting, galloping, or in the air. */
+export function prowlerFrame(b: Prowler, tick: number): string {
+  const look = b.kind === "dog" ? `dog${b.id % 3}` : b.kind;
+  if (b.mode === "wait" || (b.mode === "gone" && Math.abs(b.speed) < 1 && !b.vx)) return b.kind === "dog" ? `${look}/${Math.floor((tick + b.id * 13) / 9) % 4 === 0 ? "bark" : "stand"}` : look;
+  if (b.mode === "leap") return `${look}/leap`;
+  return `${look}/run-${Math.floor((tick + b.id * 5) / (b.kind === "rhino" ? 6 : 4)) % 4}`;
 }
 
 export const hasSigns = (name: string) => !!find(name)?.f[7];
@@ -150,7 +166,7 @@ export function drawSprite(ctx: Pen, name: string, x: number, y: number, scale: 
 const halves = new Map<Picture, HTMLCanvasElement>();
 /** Do while loading what would otherwise stop the race for a third of a second the first time it is seen: landmarks, and the mirrors' pictures. */
 export function getReady(foot: string) {
-  const inUse = [sheet, place?.img].flatMap((img) => (img ? [shown(img)] : []));
+  const inUse = [sheet, ...sculpted, place?.img].flatMap((img) => (img ? [shown(img)] : []));
   for (const old of halves.keys()) if (!inUse.includes(old)) halves.delete(old);
   for (const img of inUse) if (!halves.has(img)) {
     const cv = blank(img.width >> 1, img.height >> 1), c = cv.getContext("2d")!;
@@ -180,7 +196,7 @@ function footed(name: string, tint: string): HTMLCanvasElement | null {
   const c = b.getContext("2d")!, foot = c.createLinearGradient(0, h * 0.72, 0, h);
   c.drawImage(img, sx, sy, w, h, 0, 0, w, h);
   c.globalCompositeOperation = "source-atop";
-  foot.addColorStop(0, `rgba(${tint},0)`); foot.addColorStop(1, `rgba(${tint},.6)`);
+  foot.addColorStop(0, `rgba(${tint},0)`); foot.addColorStop(1, `rgba(${tint},.32)`);
   c.fillStyle = foot; c.fillRect(0, 0, w, h);
   if (!based.has(img)) based.set(img, new Map());
   based.get(img)!.set(name, b);
@@ -210,7 +226,7 @@ export function drawLandmark(ctx: Pen, name: string, x: number, y: number, scale
     c.drawImage(img, sx, sy, w, h, 0, 0, w, h);
     c.globalCompositeOperation = "source-atop";
     const foot = c.createLinearGradient(0, h * 0.72, 0, h);
-    foot.addColorStop(0, `rgba(${tint.foot},0)`); foot.addColorStop(1, `rgba(${tint.foot},.6)`);
+    foot.addColorStop(0, `rgba(${tint.foot},0)`); foot.addColorStop(1, `rgba(${tint.foot},.32)`);
     c.fillStyle = foot; c.fillRect(0, 0, w, h);
     c.fillStyle = `rgba(${tint.air},${0.08 + level * 0.06})`; c.fillRect(0, 0, w, h);
   }

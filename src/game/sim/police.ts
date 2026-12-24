@@ -20,8 +20,8 @@ export function barriers(gapX: number, half = 5) {
   for (const side of [-1, 1]) for (let d = GAP + BARRIER / 2; ; d += BARRIER) { xs.push(gapX + side * d); if ((gapX + side * d) * side + BARRIER / 2 >= half + 2) break; }
   return { xs, width: BARRIER };
 }
-/** How hard officers push: closing speed by heat level, and chance of a baton swing per tick in reach. */
-export const CHASE = { closing: [0, 6, 7, 8], baton: 0.004 };
+/** How hard officers push: closing speed by heat level, and chance of a baton swing per tick in reach of the player, or of a rival. */
+export const CHASE = { closing: [0, 6, 7, 8], baton: 0.004, rival: 0.016 };
 const ALARM_REST = 18 * TICKS;
 const HUNT = 14 * TICKS, REST = 8 * TICKS; // how long officers stay on one rival, and between rivals
 const SPEEDING_CAP = 30; // racing past a patrol earns a chase, never a manhunt
@@ -95,7 +95,7 @@ function hunt(state: RaceState, officers: Rider[]) {
     if (prey) { c.target = null; c.huntTicks = -REST; continue; }
     if (c.huntTicks < 0) { c.huntTicks++; continue; }
     const taken = new Set(officers.map((o) => o.target));
-    const next = state.riders.filter((r) => r.kind === "rival" && r.mode === "riding" && r.speed > 25 && !taken.has(r.id) && Math.abs(r.z - c.z) < 50).sort((a, b) => Math.abs(a.z - c.z) - Math.abs(b.z - c.z))[0];
+    const next = state.riders.filter((r) => r.kind === "rival" && r.mode === "riding" && r.speed > 25 && !taken.has(r.id) && Math.abs(r.z - c.z) < 50).sort((a, b) => Math.abs(a.z - c.z) - 40 * (c.grudges[a.id] ?? 0) - Math.abs(b.z - c.z) + 40 * (c.grudges[b.id] ?? 0))[0]; // whoever hit them comes first
     if (next) { c.target = next.id; c.huntTicks = HUNT; }
   }
 }
@@ -156,7 +156,7 @@ export function policeInput(state: RaceState, c: Rider): Input {
   }
   const input = drive(state, c, speed, p.x + side * 1.5);
   if (level >= 2 && !c.attack && p.mode === "riding" && p.safeTicks === 0 &&
-    Math.abs(p.x - c.x) < REACH_X && Math.abs(gap) < REACH_Z && next(state) < CHASE.baton * RULES[state.level].aggression) {
+    Math.abs(p.x - c.x) < REACH_X && Math.abs(gap) < REACH_Z && next(state) < (chasing ? CHASE.baton : CHASE.rival) * RULES[state.level].aggression) {
     input.attack = "weapon";
     input.steer = Math.sign(p.x - c.x) * 0.05;
   }

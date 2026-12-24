@@ -22,12 +22,14 @@ type Rules = {
   knockAt: number;
   /** Ticks after remounting in which no vehicle can touch the player. */
   mercy: number;
+  /** Whether a tiger or a rhino that connects throws the player off, whatever stamina is left. */
+  mauled: boolean;
 };
 const HEAVY: VehicleKind[] = ["truck", "micro", "microbus"];
 
 export const RULES: Record<Difficulty, Rules> = {
-  easy: { name: { en: "Easy", ne: "सजिलो" }, officers: 1, pursuers: 1, roadblocks: false, aggression: 0.35, hunts: false, pace: -1.5, spread: 1.9, knocks: HEAVY, knockAt: 18, mercy: 360 },
-  normal: { name: { en: "Normal", ne: "ठिकै" }, officers: 8, pursuers: 2, roadblocks: true, aggression: 1, hunts: true, pace: 0, spread: 1, knocks: [...HEAVY, "bus", "coach"], knockAt: 14, mercy: 240 },
-  hard: { name: { en: "Hard", ne: "गाह्रो" }, officers: 8, pursuers: 3, roadblocks: true, aggression: 1.5, hunts: true, pace: 0.5, spread: 0.8, knocks: [...HEAVY, "bus", "coach", "jeep", "tractor", "taxi", "tempo", "cow"], knockAt: 10, mercy: 150 },
+  easy: { name: { en: "Easy", ne: "सजिलो" }, officers: 1, pursuers: 1, roadblocks: false, aggression: 0.35, hunts: false, pace: -1.5, spread: 1.9, knocks: HEAVY, knockAt: 18, mercy: 360, mauled: false },
+  normal: { name: { en: "Normal", ne: "ठिकै" }, officers: 8, pursuers: 2, roadblocks: true, aggression: 1, hunts: true, pace: 0, spread: 1, knocks: [...HEAVY, "bus", "coach"], knockAt: 14, mercy: 240, mauled: true },
+  hard: { name: { en: "Hard", ne: "गाह्रो" }, officers: 8, pursuers: 3, roadblocks: true, aggression: 1.5, hunts: true, pace: 0.5, spread: 0.8, knocks: [...HEAVY, "bus", "coach", "jeep", "tractor", "taxi", "tempo", "cow"], knockAt: 10, mercy: 150, mauled: true },
 };
 export const LEVELS = Object.keys(RULES) as Difficulty[];

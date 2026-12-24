@@ -10,6 +10,9 @@ const BRAKE = 22;
 const OFFROAD = 0.4;
 const LOOSE = { tar: 1, gravel: 0.92, snow: 0.84 }; // share of top speed each surface allows
 const ICE = { grip: 0.024, brake: 0.32, drive: 0.7 }; // share of the way to where it is steered each tick, and of the usual braking and pull
+/** The same in a downpour, with how much harder bends push. */
+const WET = { grip: 0.08, locked: 0.5, brake: 0.55, drive: 0.85, top: 0.96 };
+export const WET_PUSH = 0.3;
 const TILT_PUSH = 1.6; // m/s sideways on the steepest camber
 const RAIL = 1; // metres of verge before the barrier
 const VAULT = 26, OUTWARD = 2.2; // m/s along and across at which a barrier no longer holds
@@ -113,22 +116,23 @@ export function stepRider(state: RaceState, r: Rider, input: Input) {
 
   if (riding) {
     const steer = Math.max(-1, Math.min(1, input.steer));
-    r.lean += (steer - r.lean) * (road.surface === "snow" ? 0.09 : 0.2);
+    r.lean += (steer - r.lean) * (road.surface === "snow" ? 0.09 : 0.2 - 0.07 * state.wet);
     indicate(r, steer);
     r.braking = input.brake ? 8 : Math.max(0, r.braking - 1); // held briefly, so a tap still shows
     if (r.y < 0.1) {
       const offroad = Math.abs(r.x - road.x) > road.half && r.kind !== "police"; // officers know the verge
-      const here = sample(state.map, r.z), icy = road.surface === "snow";
-      const top = r.bike.topSpeed * (offroad ? OFFROAD : slipstream(state, r) * LOOSE[road.surface] * (1 - 0.12 * road.rough));
-      if (input.brake) r.speed -= BRAKE * (icy ? ICE.brake : 1) * DT;
+      const here = sample(state.map, r.z), icy = road.surface === "snow", wet = icy ? 0 : state.wet;
+      const top = r.bike.topSpeed * (offroad ? OFFROAD : slipstream(state, r) * LOOSE[road.surface] * (1 - 0.12 * road.rough) * (1 - (1 - WET.top) * wet));
+      if (input.brake) r.speed -= BRAKE * (icy ? ICE.brake : 1 - (1 - WET.brake) * wet) * DT;
       else if (r.speed > top) r.speed = Math.max(top, r.speed - (offroad ? 20 : 4) * DT);
-      else if (input.throttle) r.speed = Math.min(top, r.speed + r.bike.accel * (icy ? ICE.drive : 1) * (1 - (r.speed / top) ** 2) * DT);
+      else if (input.throttle) r.speed = Math.min(top, r.speed + r.bike.accel * (icy ? ICE.drive : 1 - (1 - WET.drive) * wet) * (1 - (r.speed / top) ** 2) * DT);
       else r.speed -= 3 * DT;
       r.speed = Math.max(0, r.speed);
-      const push = (-here.curve * r.speed * r.speed * BEND_PUSH) / r.bike.grip;
+      const push = (-here.curve * r.speed * r.speed * BEND_PUSH * (1 + WET_PUSH * wet)) / r.bike.grip;
       const want = r.lean * STEER_SPEED * r.bike.grip * Math.min(1, r.speed / 12) + push + (gust(state.map, state.tick) - road.tilt * TILT_PUSH) * Math.min(1, r.speed / 12);
-      // On ice the wheels only slowly bring the bike round to where it is pointed.
-      r.slide = icy ? r.slide + (want - r.slide) * ICE.grip : want;
+      // On ice or a wet road the wheels only slowly bring the bike round to where it is pointed; locked by the brake, slower still.
+      const hold = icy ? ICE.grip : WET.grip ** wet * (input.brake ? 1 - (1 - WET.locked) * wet : 1);
+      r.slide += (want - r.slide) * hold;
       r.slip = r.slide - want;
       r.x += r.slide * DT;
     }

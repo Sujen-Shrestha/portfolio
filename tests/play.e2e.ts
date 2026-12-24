@@ -150,3 +150,23 @@ for (const [width, height] of [[360, 640], [390, 664], [430, 860]]) test(`uprigh
   await expect.poll(() => apart([".sr-foot-help", ".sr-steer"]), { timeout: 4000 }).toEqual([]);
   await page.screenshot({ path: `test-results/upright-${width}-foot.png` });
 });
+
+test("an older phone, whose card takes no picture over 4096 across, still draws with its card", async ({ browser }, info) => {
+  const page = await (await browser.newContext({ ...devices["Pixel 7"], baseURL: info.project.use.baseURL })).newPage();
+  await page.addInitScript(() => {
+    const real = WebGL2RenderingContext.prototype.getParameter, w = window as never as { tallest: number };
+    w.tallest = 0;
+    WebGL2RenderingContext.prototype.getParameter = function (p: number) { return p === this.MAX_TEXTURE_SIZE ? 4096 : real.call(this, p); };
+    const send = WebGL2RenderingContext.prototype.texImage2D as (...a: unknown[]) => void;
+    WebGL2RenderingContext.prototype.texImage2D = function (this: WebGL2RenderingContext, ...a: unknown[]) { const pic = a[a.length - 1] as HTMLCanvasElement; w.tallest = Math.max(w.tallest, pic?.width ?? 0, pic?.height ?? 0); return send.apply(this, a); } as never;
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Close About me" }).tap();
+  await page.getByRole("button", { name: "Sadak Raja" }).first().tap();
+  await button(page, /^Play/).tap(); await state(page, "maps"); await button(page, "Ride").tap(); await state(page, "racing");
+  await expect(game(page).locator(".sr-map")).toBeVisible();
+  const seen = () => page.evaluate(() => ({ card: !!document.querySelector<HTMLCanvasElement>(".sadak canvas:not(.sr-glass)")!.getContext("webgl2"), tallest: (window as never as { tallest: number }).tallest }));
+  await expect.poll(async () => (await seen()).tallest).toBeGreaterThan(1024);
+  const { card, tallest } = await seen();
+  expect(card).toBe(true); expect(tallest).toBeLessThanOrEqual(4096);
+});

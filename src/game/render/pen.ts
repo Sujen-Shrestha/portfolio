@@ -23,6 +23,8 @@ export interface Pen {
   wash?: { color: string; amount: number } | null;
   /** Only on the graphics card: a four-cornered shape in the fill colour. */
   quad?(x0: number, y0: number, x1: number, y1: number, x2: number, y2: number, x3: number, y3: number): void;
+  /** Only on the graphics card: a picture stretched over a four-cornered shape, taking the part from v0 to v1 down it and between u0 and u1 across it, under whatever wash is on. The second pair of corners is `far` times the size of the first, and the picture recedes to match. */
+  lay?(img: Picture, x0: number, y0: number, x1: number, y1: number, x2: number, y2: number, x3: number, y3: number, v0: number, v1: number, u1: number, far: number, u0?: number): void;
   /** Only on the graphics card: hand the finished frame over. */
   show?(): void;
   dispose?(): void;
@@ -32,13 +34,16 @@ export type Painter = "gl" | "2d";
 /** Names given by graphics cards that are really the processor pretending: slower than the plain canvas, so they do not count. */
 export const pretend = (card: string) => /swiftshader|llvmpipe|softpipe|software|basic render/i.test(card);
 let card: boolean | null = null;
+/** An older phone: little memory, or a card that takes no picture over 4096 across. It gets the big sheets at half size, and no costly smoothing. */
+let small = false;
 function hasCard(): boolean {
   if (card !== null) return card;
   // Asked on a canvas of its own: once a canvas has been one kind it can never be the other.
   const gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
   if (!gl) return (card = false);
   const info = gl.getExtension("WEBGL_debug_renderer_info");
-  card = !pretend(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER))) && gl.getParameter(gl.MAX_TEXTURE_SIZE) >= TALLEST;
+  card = !pretend(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
+  small = gl.getParameter(gl.MAX_TEXTURE_SIZE) <= 4096 || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 3;
   gl.getExtension("WEBGL_lose_context")?.loseContext();
   return card;
 }
@@ -46,7 +51,7 @@ function hasCard(): boolean {
 /** The best pen this machine has. Asking for one by name is for tests. */
 export function createPen(canvas: HTMLCanvasElement, want?: Painter): { pen: Pen; painter: Painter } {
   if (want === "gl" || (!want && hasCard())) {
-    const gl = canvas.getContext("webgl2", { alpha: false, antialias: true, depth: false, stencil: false, powerPreference: "high-performance" });
+    const gl = canvas.getContext("webgl2", { alpha: false, antialias: !small, depth: false, stencil: false, powerPreference: "high-performance" });
     if (gl) return { pen: new GlPen(gl), painter: "gl" };
   }
   return { pen: canvas.getContext("2d", { alpha: false }) as unknown as Pen, painter: "2d" };
@@ -62,24 +67,32 @@ export function pack(css: string): number {
   return ((Math.round(Math.max(0, Math.min(1, a)) * 255) << 24) | (Math.round(b) << 16) | (Math.round(g) << 8) | Math.round(r)) >>> 0;
 }
 
-const UNITS = 8, QUADS = 16384, WORDS = 6; // x, y, u, v, colour, extras
+const UNITS = 12, QUADS = 16384, WORDS = 7; // x, y, u, v, nearness, colour, extras
 /** The tallest picture sheet there is: a card that cannot hold it would paint blanks. */
-const TALLEST = 5400;
 const STALE = 1200; // frames a picture may go unused before the card forgets it
 const VERTEX = `#version 300 es
-uniform vec2 size; in vec2 at; in vec2 uv; in vec4 tint; in vec4 more;
-out vec2 v; out vec4 t; out vec2 m; flat out int unit;
+uniform vec2 size; in vec2 at; in vec3 uv; in vec4 tint; in vec4 more;
+out vec3 v; out vec4 t; out vec2 m; flat out int unit;
 void main() { v = uv; t = tint; m = more.xy; unit = int(more.z * 255. + .5); gl_Position = vec4(at.x / size.x * 2. - 1., 1. - at.y / size.y * 2., 0., 1.); }`;
 const FRAGMENT = `#version 300 es
 precision mediump float; precision highp int;
-uniform sampler2D pics[${UNITS}]; in highp vec2 v; in vec4 t; in vec2 m; flat in int unit; out vec4 o;
+uniform sampler2D pics[${UNITS}]; in highp vec3 v; in vec4 t; in vec2 m; flat in int unit; out vec4 o;
 void main() {
-  vec4 p;
-  ${Array.from({ length: UNITS }, (_, i) => `${i ? "else " : ""}${i < UNITS - 1 ? `if (unit == ${i}) ` : ""}p = texture(pics[${i}], v, -.5);`).join("\n  ")}
+  vec4 p; highp vec2 at = v.xy / v.z;
+  ${Array.from({ length: UNITS }, (_, i) => `${i ? "else " : ""}${i < UNITS - 1 ? `if (unit == ${i}) ` : ""}p = texture(pics[${i}], at, -.5);`).join("\n  ")}
   o = vec4(mix(p.rgb, t.rgb * p.a, t.a), p.a * (1. - m.y)) * m.x;
 }`;
 
 type Held = { tex: WebGLTexture; unit: number; used: number; w: number; h: number };
+
+/** The picture at a size the card can hold. Places in it are given as shares of its width and height, so nothing else need know. */
+function fitting(img: Picture, most: number): Picture {
+  const long = Math.max(img.width, img.height), k = Math.min(1, most / long, small && long > 2048 ? 0.5 : 1);
+  if (k === 1) return img;
+  const cv = Object.assign(document.createElement("canvas"), { width: Math.floor(img.width * k), height: Math.floor(img.height * k) }), c = cv.getContext("2d")!;
+  c.imageSmoothingQuality = "high"; c.drawImage(img, 0, 0, cv.width, cv.height);
+  return cv;
+}
 
 class GlPen implements Pen {
   fillStyle = "#000"; strokeStyle = "#000"; lineWidth = 1; globalAlpha = 1; globalCompositeOperation = "source-over";
@@ -130,9 +143,9 @@ class GlPen implements Pen {
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
     const bytes = WORDS * 4;
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, bytes, 0);
-    gl.vertexAttribPointer(1, 2, gl.FLOAT, false, bytes, 8);
-    gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, bytes, 16);
-    gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, bytes, 20);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, bytes, 8);
+    gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, bytes, 20);
+    gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, bytes, 24);
     for (let i = 0; i < 4; i++) gl.enableVertexAttribArray(i);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -181,9 +194,11 @@ class GlPen implements Pen {
       h = { tex: gl.createTexture()!, unit, used: 0, w: img.width, h: img.height };
       this.held.set(img, h);
       gl.bindTexture(gl.TEXTURE_2D, h.tex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, fitting(img, gl.getParameter(gl.MAX_TEXTURE_SIZE)));
       gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      const fine = gl.getExtension("EXT_texture_filter_anisotropic"); // keeps the road sharp where it is seen nearly edge on
+      if (fine && !small) gl.texParameterf(gl.TEXTURE_2D, fine.TEXTURE_MAX_ANISOTROPY_EXT, 8);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LOD, 4); // further down, neighbours on a sheet run together
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -203,15 +218,15 @@ class GlPen implements Pen {
     return n;
   }
   /** Everything ends up here: four corners in screen pixels, where they fall on a picture, a colour, and its strength. */
-  private put(h: Held, x0: number, y0: number, x1: number, y1: number, x2: number, y2: number, x3: number, y3: number, u0: number, v0: number, u1: number, v1: number, tint: number, alpha: number) {
+  private put(h: Held, x0: number, y0: number, x1: number, y1: number, x2: number, y2: number, x3: number, y3: number, u0: number, v0: number, u1: number, v1: number, tint: number, alpha: number, far = 1) {
     if (alpha <= 0.002) return;
     if (this.quads === QUADS) this.flush();
     const { f, u } = this, more = (Math.min(255, Math.round(alpha * 255)) | (this.globalCompositeOperation === "lighter" ? 0xff00 : 0) | (h.unit << 16)) >>> 0;
     let i = this.quads++ * 4 * WORDS;
-    f[i] = x0; f[i + 1] = y0; f[i + 2] = u0; f[i + 3] = v0; u[i + 4] = tint; u[i + 5] = more; i += WORDS;
-    f[i] = x1; f[i + 1] = y1; f[i + 2] = u1; f[i + 3] = v0; u[i + 4] = tint; u[i + 5] = more; i += WORDS;
-    f[i] = x2; f[i + 1] = y2; f[i + 2] = u1; f[i + 3] = v1; u[i + 4] = tint; u[i + 5] = more; i += WORDS;
-    f[i] = x3; f[i + 1] = y3; f[i + 2] = u0; f[i + 3] = v1; u[i + 4] = tint; u[i + 5] = more;
+    f[i] = x0; f[i + 1] = y0; f[i + 2] = u0; f[i + 3] = v0; f[i + 4] = 1; u[i + 5] = tint; u[i + 6] = more; i += WORDS;
+    f[i] = x1; f[i + 1] = y1; f[i + 2] = u1; f[i + 3] = v0; f[i + 4] = 1; u[i + 5] = tint; u[i + 6] = more; i += WORDS;
+    f[i] = x2; f[i + 1] = y2; f[i + 2] = u1 * far; f[i + 3] = v1 * far; f[i + 4] = far; u[i + 5] = tint; u[i + 6] = more; i += WORDS;
+    f[i] = x3; f[i + 1] = y3; f[i + 2] = u0 * far; f[i + 3] = v1 * far; f[i + 4] = far; u[i + 5] = tint; u[i + 6] = more;
   }
   private flat(x0: number, y0: number, x1: number, y1: number, x2: number, y2: number, x3: number, y3: number, css: string, thin = 1) {
     const c = this.color(css);
@@ -276,12 +291,17 @@ class GlPen implements Pen {
     const [a, b, c, d, e, f] = this.m;
     this.flat(a * x0 + c * y0 + e, b * x0 + d * y0 + f, a * x1 + c * y1 + e, b * x1 + d * y1 + f, a * x2 + c * y2 + e, b * x2 + d * y2 + f, a * x3 + c * y3 + e, b * x3 + d * y3 + f, this.fillStyle);
   }
+  lay(img: Picture, x0: number, y0: number, x1: number, y1: number, x2: number, y2: number, x3: number, y3: number, v0: number, v1: number, u1: number, far: number, u0 = 0) {
+    const [a, b, c, d, e, f] = this.m;
+    this.put(this.use(img), a * x0 + c * y0 + e, b * x0 + d * y0 + f, a * x1 + c * y1 + e, b * x1 + d * y1 + f, a * x2 + c * y2 + e, b * x2 + d * y2 + f, a * x3 + c * y3 + e, b * x3 + d * y3 + f, u0, v0, u1, v1, this.washed(), this.globalAlpha, far);
+  }
+  private washed() { return this.wash ? ((this.color(this.wash.color) & 0xffffff) | (Math.round(this.wash.amount * 255) << 24)) >>> 0 : 0; }
   fillRect(x: number, y: number, w: number, h: number) { this.quad(x, y, x + w, y, x + w, y + h, x, y + h); }
   drawImage(img: Picture, ...at: number[]) {
     const h = this.use(img), whole = at.length === 4, i = whole ? 0 : 4;
     const x = at[i], y = at[i + 1], r = x + at[i + 2], l = y + at[i + 3], [a, b, c, d, e, f] = this.m;
     const u0 = whole ? 0 : at[0] / h.w, v0 = whole ? 0 : at[1] / h.h, u1 = whole ? 1 : u0 + at[2] / h.w, v1 = whole ? 1 : v0 + at[3] / h.h;
-    const tint = this.wash ? ((this.color(this.wash.color) & 0xffffff) | (Math.round(this.wash.amount * 255) << 24)) >>> 0 : 0;
+    const tint = this.washed();
     this.put(h, a * x + c * y + e, b * x + d * y + f, a * r + c * y + e, b * r + d * y + f, a * r + c * l + e, b * r + d * l + f, a * x + c * l + e, b * x + d * l + f, u0, v0, u1, v1, tint, this.globalAlpha);
   }
 }

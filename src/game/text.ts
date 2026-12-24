@@ -24,7 +24,8 @@ const en = {
   tryTop3: "Finish in the top 3 to win prize money.", drownedWhy: { lake: "The lake keeps the bike. Stay off the left bank.", river: "The river keeps the bike. Stay off the left edge.", cliff: "It is a long way down. Brake before the bend, not in it.", bridge: "The rail only stops a gentle nudge. Slow down before the bridge." }, crushedWhy: "Too many riders went over you on foot. Dodge them, and watch who you annoy.", wreckedWhy: "It wouldn't start again. Five hard crashes finish a bike.",
   shouts: {
     punch: ["WHACK!", "SMACK!", "BAM!"], kick: ["THUD!", "BOOT!"], weapon: ["CRACK!", "CLANG!"], crash: ["Ouch!", "Oh no!", "CRASH!"], steal: ["It's mine!"], jump: ["Woohoo!"], roadblock: ["STOP!"], alarm: ["COPS!"], heat: ["Hey, stop!"], splash: ["SPLASH!"], fall: ["AAAAH!"], slide: ["LANDSLIDE!"],
-    bump: ["BUMP!", "Hey!"], cheer: ["Hooray!", "Oh yes!", "Ha ha ha!", "Got them!"], start: ["VROOM!"], stall: ["Won't start!"], lead: ["First!"], nearmiss: ["Phew!", "So close!", "Whoa!"], trample: ["Run over!", "Ouch!"],
+    bump: ["BUMP!", "Hey!"], cheer: ["Hooray!", "Oh yes!", "Ha ha ha!", "Got them!"], start: ["VROOM!"], stall: ["Won't start!"], lead: ["First!"], nearmiss: ["Phew!", "So close!", "Whoa!"], rain: ["Rain! Slippery road!"], runover: ["Flattened!", "Out of my way!"], trample: ["Run over!", "Ouch!"],
+    dog: ["WOOF!", "GRRR!", "WOOF WOOF!"], tiger: ["ROAR!"], rhino: ["RHINO!"], bite: ["CHOMP!", "Get off!"], yelp: ["YELP!", "Shoo!"],
   } as Record<string, string[]>,
 };
 export type Text = typeof en;
@@ -50,7 +51,8 @@ const ne: Text = {
   tryTop3: "पुरस्कार पाउन पहिलो तीनमा पर्नुपर्छ।", drownedWhy: { lake: "बाइक तालले लग्यो। बायाँ किनारबाट टाढै बस।", river: "बाइक नदीले लग्यो। बायाँ किनारबाट टाढै बस।", cliff: "भीर धेरै गहिरो छ। घुम्ती आउनुअघि नै ब्रेक लगाऊ।", bridge: "रेलिङले हल्का धक्का मात्र थाम्छ। पुल आउनुअघि बिस्तारै चलाऊ।" }, crushedWhy: "धेरै सवारले कुल्चे। छल्न सिक, र कसलाई रिस उठाउँछौ हेर।", wreckedWhy: "बाइक फेरि स्टार्ट भएन। पाँच ठूला ठक्करमा बाइक सकिन्छ।",
   shouts: {
     punch: ["ढ्याप!", "चटाक!", "भुस्स!"], kick: ["धड्याम!", "ढ्याङ!"], weapon: ["ठ्वाक!", "ढ्याङ!"], crash: ["ऐया!", "आम्मै!", "लौ मर्‍यो!"], steal: ["मेरो भयो!"], jump: ["हुर्रे!"], roadblock: ["रोक्!"], alarm: ["मामा आयो!"], heat: ["ए रोक!"], splash: ["छप्ल्याङ्!"], fall: ["आआआ!"], slide: ["पहिरो आयो!"],
-    bump: ["ठ्याक!", "ओइ!"], cheer: ["हुर्रे!", "यस्तो पो!", "हाहाहा!", "जित्यौँ!"], start: ["भ्रुम!"], stall: ["स्टार्ट भएन!"], lead: ["पहिलो!"], nearmiss: ["जोगियो!", "झन्डै!", "उफ्!"], trample: ["कुल्चियो!", "ऐया!"],
+    bump: ["ठ्याक!", "ओइ!"], cheer: ["हुर्रे!", "यस्तो पो!", "हाहाहा!", "जित्यौँ!"], start: ["भ्रुम!"], stall: ["स्टार्ट भएन!"], lead: ["पहिलो!"], nearmiss: ["जोगियो!", "झन्डै!", "उफ्!"], rain: ["पानी पर्‍यो! बाटो चिप्लो!"], runover: ["पेलियो!", "बाटो छोड!"], trample: ["कुल्चियो!", "ऐया!"],
+    dog: ["भौ भौ!", "भुक्!", "ङ्यार्र!"], tiger: ["बाघ आयो!"], rhino: ["गैंडा आयो!"], bite: ["टोक्यो!", "छोड्!"], yelp: ["क्याइँ!", "भाग्!"],
   },
 };
 export const TEXT: Record<Language, Text> = { ne, en };

@@ -44,3 +44,8 @@ test("the link shows a title and picture of the game when it is shared", async (
   expect(got.headers()["content-type"]).toBe("image/jpeg");
   expect((await got.body()).length).toBeLessThan(300_000); // some chat apps skip bigger ones
 });
+
+test("the old test link leads to the game", async ({ page }) => {
+  await page.goto("/sadak-raja-test/index.html");
+  await expect(page).toHaveURL(/\/sadak-raja\/$/);
+});

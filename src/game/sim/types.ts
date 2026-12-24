@@ -73,10 +73,16 @@ export type Vehicle = { id: number; kind: VehicleKind; z: number; x: number; spe
   /** Waiting behind fallen rock. */
   stuck?: boolean;
   /** Its sprite, if not the usual one for its kind. */
-  look?: string };
+  /** Where a goat or dog likes to stand. */ home?: number; look?: string };
+
+/** Animals that come after the player. */
+export type ProwlerKind = "dog" | "tiger" | "rhino";
+/** Where one lies in wait, on which side, how many together, and on which arm of a fork. */
+export type Haunt = { kind: ProwlerKind; z: number; side: -1 | 1; pack?: number; way?: -1 | 1 };
+export type Prowler = { id: number; kind: ProwlerKind; z: number; x: number; y: number; speed: number; vx: number; way: -1 | 0 | 1; /** The side it came from. */ side: -1 | 1; mode: "wait" | "run" | "leap" | "gone"; ticks: number; /** Ticks until it may leap again. */ rest: number };
 
 export type SimEvent = {
-  type: "hit" | "steal" | "crash" | "jump" | "heat" | "busted" | "roadblock" | "finish" | "splash" | "bump" | "cheer" | "start" | "stall" | "lead" | "lostlead" | "alarm" | "trample" | "nearmiss" | "slide";
+  type: "hit" | "steal" | "crash" | "jump" | "heat" | "busted" | "roadblock" | "finish" | "splash" | "bump" | "cheer" | "start" | "stall" | "lead" | "lostlead" | "alarm" | "trample" | "nearmiss" | "slide" | "growl" | "bite" | "yelp" | "rain";
   rider: RiderId;
   other?: RiderId;
   kind?: AttackKind;
@@ -85,7 +91,7 @@ export type SimEvent = {
 export type Surface = "tar" | "gravel" | "snow";
 export type RailKind = "steel" | "stone";
 /** One arm of a fork: its centre line, half its width, and what it is made of. */
-export type Way = { x: number; half: number; surface: Surface; rough?: number; stretch?: number };
+export type Way = { x: number; half: number; surface: Surface; rough?: number; stretch?: number; /** Paved with bricks; it still counts as tar. */ brick?: boolean };
 export type Segment = { curve: number; y: number; surface: Surface; props: { kind: string; x: number; /** What a warning sign says. */ say?: string }[];
   /** Half the width here and how far the middle has shifted, where they differ from the map's; the two arms of a fork. */ half?: number; mid?: number; ways?: [Way, Way];
   /** 0 smooth to 1 broken; lean of the surface, 1 being steep with its right side high; potholes, metres from the middle. */ rough?: number; tilt?: number; holes?: number[];
@@ -93,7 +99,7 @@ export type Segment = { curve: number; y: number; surface: Surface; props: { kin
   /** One side of the road broken up while the other stays good: which one. */ bad?: -1 | 1;
   /** How far the road is sunk below the ground, between walls; and whether something crosses over it. */ trench?: number; roof?: boolean;
   /** A wall of votive mirrors along the right edge; prayer flags strung across. */ mirrors?: boolean; flags?: boolean; /** Distance from the road centre to deep water on the left. */ lake?: number; /** 1 on open hillside, near 0 where a landmark needs level ground. */ rise?: number; /** The same for ground beyond a landmark, and a low hill to stand it on. */ knoll?: { x: number; h: number; /** Half-width of its level top. */ w: number; near: number } };
-export type ForkWay = { half: number; surface?: Surface; rough?: number; /** Metres ridden for each metre of progress; above 1 is the long way round. */ stretch?: number; name: Words; /** Animals that wander onto it. */ beasts?: string[] };
+export type ForkWay = { half: number; surface?: Surface; rough?: number; brick?: boolean; /** Metres ridden for each metre of progress; above 1 is the long way round. */ stretch?: number; name: Words; /** Animals that wander onto it. */ beasts?: string[] };
 export type Fork = { from: number; to: number; left: ForkWay; right: ForkWay };
 export type Site = { id: string; name: string; nepali: string; z: number };
 export type MapDef = { id: string; /** Key for best times; change it when the route changes. */ course: string; name: string; nepali: string; segments: Segment[]; length: number; /** Half the width of the tarmac: about 4.5 in a city, 7 on a highway. */ half?: number; /** Famous places along the way. */ sites?: Site[]; /** Neighbourhoods up to each distance, for the names over shops and cafés. */ areas?: { to: number; names: Words[] }[]; /** Where the buses go. */ routes?: Words[];
@@ -108,6 +114,9 @@ export type MapDef = { id: string; /** Key for best times; change it when the ro
   /** Where officers wait, if not at the usual spots. */ patrols?: number[];
   /** Extra rival speed, m/s, for roads where it is easy to go flat out. */ pace?: number;
   /** Sprites for the animals that wander onto it. */ animals?: string[];
+  /** Showers that make the road slippery. */ rain?: boolean;
+  /** Metres between herds of goats, and stretches with none. */ goats?: { every: number; skip?: [number, number][] };
+  /** Those that attack. */ prowl?: Haunt[];
   /** What drives here, how far apart (1 is Pokhara), and how many animals. */ traffic?: { mix: VehicleKind[]; gap: number; cows: number } };
 export type ThemeId = "pokhara" | "kathmandu" | "prithvi" | "mustang" | "chitwan" | "sindhuli";
 export type Edge = "lake" | "river" | "cliff";
@@ -119,6 +128,7 @@ export type RaceState = {
   level: Difficulty;
   riders: Rider[];
   vehicles: Vehicle[];
+  prowlers: Prowler[];
   heat: number;
   unseenTicks: number;
   /** Tick of the player's latest offence. */
@@ -140,6 +150,8 @@ export type RaceState = {
   /** Whether the player was in front last tick. */
   leading: boolean;
   roadblock: { z: number; gapX: number } | null;
+  /** How hard it rains and how wet the road is, 0 to 1, and when showers come, in ticks. */
+  rain: number; wet: number; showers: [number, number][];
   /** Landslides still to come, by distance. */
   slides: number[];
   phase: "countdown" | "racing" | "over";

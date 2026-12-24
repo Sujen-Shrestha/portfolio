@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import base from "../assets/atlas.json";
+import old from "../assets/atlas.json";
+import crew from "../assets/crew.json";
+import gang from "../assets/gang-sheet.json";
 import { BIKES } from "../data/bikes";
 import { MAPS, mapById } from "../data/maps";
 import { edges, groundAt } from "../render/terrain";
@@ -10,6 +12,9 @@ import { flatMap } from "./testkit";
 import { roadAt } from "./track";
 import { flashing } from "./traffic";
 import type { Input, MapDef, RaceState, Vehicle } from "./types";
+
+/** Every sheet that is loaded whatever the map. */
+const base = { ...old, ...crew, ...gang };
 
 const gas: Input = { ...IDLE, throttle: true };
 function alone(map: MapDef, at: Partial<RaceState["riders"][0]>): RaceState {
@@ -83,7 +88,7 @@ test("nothing beside the road is drawn so wide that it hangs over the tarmac", (
   for (const m of MAPS) {
     const file = new URL(`../assets/sets/${m.id}.json`, import.meta.url), frames = { ...base, ...(existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {}) } as unknown as Record<string, number[]>;
     m.segments.slice(0, m.length / 5).forEach((s, i) => { for (const p of s.props) {
-      if (p.kind === "parkgate" || p.kind === "pole") continue; // an arch to ride through, and a lamp's arm
+      if (p.kind === "parkgate" || p.kind === "dhoka" || p.kind === "pole") continue; // an arch to ride through, and a lamp's arm
       const [a, b] = REACHES(p.kind, p.x, frames[p.kind]), [l, r] = edges(m, i);
       if (s.ways && p.x > s.ways[0].x && p.x < s.ways[1].x) continue;
       expect(p.x < 0 ? p.x + b - l : r - (p.x + a), `${m.id} ${p.kind} at ${i * 5}`).toBeLessThan(0.05);

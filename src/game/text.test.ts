@@ -7,7 +7,12 @@ import { readHud } from "./ui/readHud";
 import { signText } from "./render/signs";
 import { fineText, rupees } from "./save";
 import { digits, metres, TEXT } from "./text";
-import atlas from "./assets/atlas.json";
+import old from "./assets/atlas.json";
+import crew from "./assets/crew.json";
+import gang from "./assets/gang-sheet.json";
+
+/** Every sheet that is loaded whatever the map. */
+const atlas = { ...old, ...crew, ...gang };
 
 /** Every string inside a value, with the names of keyboard keys left out. */
 const strings = (v: unknown): string[] => (typeof v === "string" ? [v.replace(/\[.*?\]/g, "")] : v && typeof v === "object" ? Object.values(v).flatMap(strings) : []);

@@ -19,6 +19,9 @@ const cache = new WeakMap<MapDef, { water: number; sections: Section[] }>();
 
 function build(map: MapDef) {
   const water = Math.min(...map.segments.map((s) => s.y + (s.trench ?? 0))) - 1.6 - (map.drop ?? 0), hills = map.hills ?? 1;
+  // Hills sink toward a river, so that a bridge leaves from a low bank and not out of a cut hillside.
+  const VALLEY = 16, decks = map.segments.flatMap((s, i) => (s.deck ? [i] : [])), bank = map.segments.map(() => 1);
+  for (const d of decks) for (let k = -VALLEY; k <= VALLEY; k++) if (bank[d + k] !== undefined) { const t = Math.abs(k) / VALLEY; bank[d + k] = Math.min(bank[d + k], 0.1 + 0.9 * t * t * (3 - 2 * t)); }
   const sections = map.segments.map((g, i): Section => {
     const s = g.trench ? { ...g, y: g.y + g.trench } : g; // the land goes on above a sunken road
     const [l, r] = edges(map, i), EDGE = r + VERGE, WEST = VERGE - l;
@@ -36,7 +39,7 @@ function build(map: MapDef) {
       // Level near a landmark, but the hills carry on behind it.
       const flat = s.rise ?? 1, back = s.knoll ? Math.min(1, Math.max(0, (x - s.knoll.x - s.knoll.w * 0.35) / 16)) * s.knoll.near : 0;
       const rise = flat + (1 - flat) * back;
-      h += (0.7 + k * 1.05) * (1.15 + wave(i, k * 0.4) * 0.8) * rise * hills;
+      h += (0.7 + k * 1.05) * (1.15 + wave(i, k * 0.4) * 0.8) * rise * hills * bank[i];
       const x2 = x + 1 + k * 0.5;
       right.push([x2, s.y + h + lift(x2)]);
     }
@@ -44,7 +47,7 @@ function build(map: MapDef) {
 
     // Left: down to the lake, or over a wooded spur where the road turns inland.
     const shore = Math.max(s.lake ?? 60, WEST + 0.5), inland = Math.min(1, Math.max(0, (shore - 14) / 45));
-    const spur = inland * Math.min(1, hills) * (7 + wave(i, 5) * 5), drop = Math.max(0, s.y - water);
+    const spur = bank[i] * inland * Math.min(1, hills) * (7 + wave(i, 5) * 5), drop = Math.max(0, s.y - water);
     const left: Point[] = [[-WEST, s.y], [-shore * 0.55 - WEST * 0.45, s.y + spur * 0.6 - Math.min(0.4, drop * 0.04)], [-shore * 0.8 - WEST * 0.2, s.y + spur - drop * 0.12 * (1 - inland)], [-shore, water + (s.y - water) * 0.55 * (1 - inland) + inland * spur], [-shore - 2 - drop * 0.35, water]];
     return { right, left };
   });
