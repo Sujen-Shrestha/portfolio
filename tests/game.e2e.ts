@@ -11,7 +11,7 @@ async function open(page: Page) {
 }
 /** From the menu, through the choice of map, to the start line. */
 async function go(page: Page, map?: string) {
-  await game(page).getByRole("button", { name: /^Play/ }).click();
+  await game(page).getByRole("button", { name: /^Play/ }).click(); await game(page).getByRole("button", { name: /^Levels/ }).click();
   await expect(game(page)).toHaveAttribute("data-state", "maps");
   if (map) await game(page).getByRole("button", { name: new RegExp(map) }).click();
   await game(page).locator(".sr-btn.hot").click();
@@ -336,7 +336,7 @@ test("finishing shows the result, pays the prize and can go again", async ({ pag
 });
 
 test("being caught by the police ends the race with a fine", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("sadak-raja:save", '{"version":1,"money":2500,"best":{},"sound":{"voice":false,"effects":false,"music":false}}'));
+  await page.addInitScript(() => localStorage.setItem("sadak-raja:save", '{"version":1,"money":2500,"best":{},"news":1,"sound":{"voice":false,"effects":false,"music":false}}'));
   await edit(page, /sim\/police\.ts/, "[600, 1900", "[10, 1900");
   await page.route(/sim\/race\.ts/, async (r) => {
     const res = await r.fetch();
@@ -555,6 +555,8 @@ test("in Nepali no English is left on any screen, and it is remembered", async (
   await open(page);
   await game(page).getByRole("button", { name: /^सुरु/ }).click();
   expect(await latin()).toEqual([]);
+  await game(page).getByRole("button", { name: /^तहहरू/ }).click();
+  expect(await latin()).toEqual([]);
   await game(page).locator(".sr-btn.hot").click();
   expect(await latin()).toEqual([]);
   await expect(game(page)).toHaveAttribute("data-state", "racing", { timeout: 10_000 });
@@ -612,7 +614,7 @@ test("the winner's painting shows, with the card clear of the racer's face", asy
 
 test("the map screen shows each place's route, distance and difficulty, and remembers the choice", async ({ page }) => {
   await open(page);
-  await game(page).getByRole("button", { name: /^Play/ }).click();
+  await game(page).getByRole("button", { name: /^Play/ }).click(); await game(page).getByRole("button", { name: /^Levels/ }).click();
   const cards = game(page).locator(".sr-pick");
   await expect(cards).toHaveCount(6);
   for (const [name, km] of [["Pokhara", "7.0 km"], ["Chitwan", "8.2 km"], ["Prithvi Highway", "7.8 km"], ["Kathmandu", "6.2 km"], ["Mustang", "7.4 km"], ["Sindhuli", "6.6 km"]]) {
@@ -636,9 +638,11 @@ test("the map screen shows each place's route, distance and difficulty, and reme
   await expect(game(page).getByRole("button", { name: /Chitwan/ })).toHaveAttribute("aria-pressed", "true");
   await expect(behind).toHaveAttribute("data-map", "chitwan"); // the painting follows the choice
   await page.keyboard.press("Escape");
+  await expect(game(page)).toHaveAttribute("data-state", "choose");
+  await page.keyboard.press("Escape");
   await expect(game(page)).toHaveAttribute("data-state", "menu");
   await open(page);
-  await game(page).getByRole("button", { name: /^Play/ }).click();
+  await game(page).getByRole("button", { name: /^Play/ }).click(); await game(page).getByRole("button", { name: /^Levels/ }).click();
   await expect(game(page).getByRole("button", { name: /Chitwan/ })).toHaveAttribute("aria-pressed", "true");
 });
 

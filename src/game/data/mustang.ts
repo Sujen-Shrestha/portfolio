@@ -37,7 +37,7 @@ const sites: Site[] = [
   { id: "tsarang", name: "Tsarang", nepali: "चराङ", z: 5800 },
   { id: "lomanthang", name: "Lo Manthang", nepali: "लोमान्थाङ", z: 6900 },
 ];
-const marks: Marks = { kagbeni: { kind: "gompa", x: 26, hill: 4, wide: 9 }, chhusang: { kind: "caves", x: 36, hill: 1.5, wide: 17 }, ghami: { kind: "chortens", x: 24, hill: 1.5, wide: 10 }, tsarang: { kind: "gompa", x: 27, hill: 6, wide: 9 }, lomanthang: { kind: "walledcity", x: 35, hill: 2, wide: 16 } };
+export const marks: Marks = { kagbeni: { kind: "gompa", x: 26, hill: 4, wide: 9 }, chhusang: { kind: "caves", x: 36, hill: 1.5, wide: 17 }, ghami: { kind: "chortens", x: 24, hill: 1.5, wide: 10 }, tsarang: { kind: "gompa", x: 27, hill: 6, wide: 9 }, lomanthang: { kind: "walledcity", x: 35, hill: 2, wide: 16 } };
 shapeLand(segments, sites, marks);
 dress(segments, sites, marks, { patrols: PATROLS, seed: 283, half: HALF, left: ["ochre", "flags", "chorten", "ochre", "maniwall"], right: ["ochre", "mudhouse", "flags", "poplar", "maniwall", "chorten"], town: ["mudhouse", "mudhouse", "poplar", "shop"], forks, island: ["ochre", "yak", "ochre"], hill: ["ochre", "yak", "ochre", "poplar"], towns: [[120, 640], [1120, 1640], [2100, 2320], [5450, 5720], [6550, 6820]], every: [4, 4, 2, 3],
   zones: [

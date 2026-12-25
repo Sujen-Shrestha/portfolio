@@ -1,4 +1,3 @@
-import { RULES } from "../data/difficulty";
 import { overEdge, roadAt, sample, verges, type Road } from "./track";
 import { next } from "./rng";
 import { DT, SEG, type Input, type MapDef, type RaceState, type Rider } from "./types";
@@ -53,6 +52,7 @@ export function crash(state: RaceState, r: Rider, other?: string) {
 
   const by = state.riders.find((o) => o.id === other) ?? (state.tick - r.lastHitTick < 120 ? state.riders.find((o) => o.id === r.lastHitBy) : undefined);
   if (by && by !== r && by.mode === "riding") Object.assign(by, { cheerTicks: CHEER, cheerFor: r.id });
+  if (r.kind === "player") state.arresting = by?.kind === "police" && by.mode === "riding" ? by.id : null;
 }
 
 /** The loose bike bounces and scrapes to a stop, always somewhere it can be reached. */
@@ -95,7 +95,7 @@ function recover(state: RaceState, r: Rider, input: Input) {
     state.events.push({ type: "stall", rider: r.id });
   } else if (r.starting > startTicks(r.frame)) {
     Object.assign(r, { mode: "riding", modeTicks: 0, safeTicks: SAFE_TICKS, starting: 0, fallen: null, stamina: Math.max(60, r.stamina), lean: 0, slide: 0, slip: 0, vx: 0, z: b.z, x: b.x });
-    if (r.kind === "player") state.mercyUntil = state.tick + RULES[state.level].mercy;
+    if (r.kind === "player") state.mercyUntil = state.tick + state.rules.mercy;
     state.events.push({ type: "start", rider: r.id });
   }
 }

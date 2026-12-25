@@ -44,7 +44,7 @@ function entries(name: string, seed: number, z: number, map: MapDef, say?: strin
     case "hotel": return [of(join(w("होटल", "Hotel"), local), "#fff", 0.62)];
     case "barrier": return [of(w("प्रहरी", "POLICE"), "#fff", 0.72)];
     case "checkpost": return [of(w("प्रहरी चौकी", "Police Post"), "#fff", 0.6)];
-    case "gate": return [of(w("समाप्त", "FINISH"), "#fff", 0.72)];
+    case "gate": return [of(map.gate ?? w("समाप्त", "FINISH"), "#fff", 0.72)];
     case "museum": return [of(w("पर्वतीय संग्रहालय", "Mountain Museum"), "#ffd98a", 0.78)];
   }
   return [];

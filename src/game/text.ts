@@ -4,6 +4,8 @@ export type Language = (typeof LANGUAGES)[number];
 export type Words = Record<Language, string>;
 
 const en = {
+  newsTitle: "What's new", newsOk: "Got it",
+  news: [["Endless mode", "Ride through Nepal, place after place, until something stops you."], ["Over the edge", "Kick riders and cops into the river or off the cliff."], ["Cops chase everyone", "They go after the other riders too, not only you."], ["No escape", "The cop who knocks you down comes to arrest you."], ["Fairer traffic", "A vehicle you have already passed can't knock you down."], ["Fallen bikes", "Riding into one bounces you instead of crashing you."]],
   records: "Best times", steer: "Steer", brake: "Brake", punch: "Punch or weapon", kick: "Kick", pause: "Pause", runTouch: "Steer to dodge riders",
   touch: [["◀ ▶", "Steer"], ["●", "Brake"], ["Speed", "the bike goes by itself"]],
   play: "Play", settings: "Settings", back: "Back", resume: "Resume", restart: "Restart", quit: "Quit race", again: "Race again", menu: "Menu", retry: "Retry",
@@ -19,6 +21,7 @@ const en = {
   maps: "Choose a road", otherMaps: "Other maps", ride: "Ride", distance: "Distance", rough: "Difficulty", of: "of", noBest: "Not ridden yet", hurry: "Police! Hurry!",
   ouch: "Ouch!", starting: "Kick-starting…", dying: "Come on, start!", run: "Run to your bike!", runHelp: "Hold [W] or [↑] to run faster, [A] [D] to dodge riders", lastCrash: "one more crash kills it",
   time: "Time", dnf: "Did not finish", newBest: "New best!", prize: "Prize", purse: "Purse", finePaid: "Fine paid", noFine: "Nothing in your purse to fine. Lucky you.",
+  modes: "How will you ride?", endless: "Endless", endlessWhat: "Ride through Nepal until something stops you.", levels: "Levels", levelsWhat: "Six roads, one finish line each.", longest: "Longest trip", longestTrips: "Longest trips", noTrip: "No trip yet", placesReached: "Places reached", welcome: ["Welcome to ", ""], rideAgain: "Ride again",
   won: "You won", places: ["2nd place", "3rd place", "4th place", "5th place", "6th place", "7th place", "8th place"],
   busted: "Busted", drowned: { lake: "Lost in Phewa Lake", river: "Lost in the Trishuli", cliff: "Over the cliff", bridge: "Off the bridge" }, crushed: "Run over", wrecked: "Bike wrecked",
   tryTop3: "Finish in the top 3 to win prize money.", drownedWhy: { lake: "The lake keeps the bike. Stay off the left bank.", river: "The river keeps the bike. Stay off the left edge.", cliff: "It is a long way down. Brake before the bend, not in it.", bridge: "The rail only stops a gentle nudge. Slow down before the bridge." }, crushedWhy: "Too many riders went over you on foot. Dodge them, and watch who you annoy.", wreckedWhy: "It wouldn't start again. Five hard crashes finish a bike.",
@@ -31,6 +34,8 @@ const en = {
 export type Text = typeof en;
 
 const ne: Text = {
+  newsTitle: "नयाँ के छ?", newsOk: "बुझेँ",
+  news: [["अनन्त यात्रा", "केहीले नरोकुन्जेल ठाउँ-ठाउँ हुँदै नेपाल यात्रा गर।"], ["किनाराबाट तल", "सवार र प्रहरीलाई लातले हानेर नदी वा भीरमा खसाल।"], ["प्रहरी सबैको पछि", "अब प्रहरीले तिमीलाई मात्र होइन, अरू सवारलाई पनि लखेट्छ।"], ["उम्कन गाह्रो", "तिमीलाई लडाउने प्रहरी नै पक्रन आउँछ।"], ["पछाडिको गाडी", "उछिनिसकेको गाडीले अब तिमीलाई लडाउँदैन।"], ["लडेका बाइक", "लडेको बाइकमा ठोक्किँदा अब उफ्रिन्छौ, लड्दैनौ।"]],
   records: "कीर्तिमान", steer: "मोड्ने", brake: "ब्रेक", punch: "मुक्का वा हतियार", kick: "लात", pause: "रोक", runTouch: "सवार छल्न मोड",
   touch: [["◀ ▶", "मोड्ने"], ["●", "ब्रेक"], ["गति", "बाइक आफैँ दौडिन्छ"]],
   play: "सुरु गर", settings: "सेटिङ", back: "फर्क", resume: "जारी राख", restart: "फेरि सुरु", quit: "दौड छाड", again: "फेरि दौड", menu: "मेनु", retry: "फेरि प्रयास",
@@ -46,6 +51,7 @@ const ne: Text = {
   maps: "बाटो छान", otherMaps: "अरू बाटो", ride: "दौड सुरु", distance: "दूरी", rough: "कठिनाइ", of: "/", noBest: "अझै दौडेको छैन", hurry: "प्रहरी! छिटो!",
   ouch: "ऐया!", starting: "स्टार्ट गर्दै…", dying: "ए, स्टार्ट हो न!", run: "बाइकतिर दौड!", runHelp: "छिटो दौडिन [W] वा [↑], सवार छल्न [A] [D]", lastCrash: "अब एक ठक्करमा सकिन्छ",
   time: "समय", dnf: "पुगेन", newBest: "नयाँ कीर्तिमान!", prize: "पुरस्कार", purse: "थैली", finePaid: "जरिवाना", noFine: "थैली खाली, जरिवाना लागेन। भाग्यमानी!",
+  modes: "कसरी दौडने?", endless: "अनन्त यात्रा", endlessWhat: "केहीले नरोकुन्जेल नेपाल यात्रा।", levels: "तहहरू", levelsWhat: "छवटा बाटो, हरेकको एउटै अन्त्य।", longest: "सबैभन्दा लामो यात्रा", longestTrips: "सबैभन्दा लामा यात्रा", noTrip: "अझै यात्रा गरेको छैन", placesReached: "पुगेका ठाउँ", welcome: ["", "मा स्वागत छ"], rideAgain: "फेरि यात्रा",
   won: "सडकको राजा!", places: ["दोस्रो स्थान", "तेस्रो स्थान", "चौथो स्थान", "पाँचौँ स्थान", "छैटौँ स्थान", "सातौँ स्थान", "आठौँ स्थान"],
   busted: "पक्राउ!", drowned: { lake: "फेवामा डुब्यो!", river: "त्रिशूलीमा डुब्यो!", cliff: "भीरबाट खस्यो!", bridge: "पुलबाट खस्यो!" }, crushed: "कुल्चियो!", wrecked: "बाइक सकियो!",
   tryTop3: "पुरस्कार पाउन पहिलो तीनमा पर्नुपर्छ।", drownedWhy: { lake: "बाइक तालले लग्यो। बायाँ किनारबाट टाढै बस।", river: "बाइक नदीले लग्यो। बायाँ किनारबाट टाढै बस।", cliff: "भीर धेरै गहिरो छ। घुम्ती आउनुअघि नै ब्रेक लगाऊ।", bridge: "रेलिङले हल्का धक्का मात्र थाम्छ। पुल आउनुअघि बिस्तारै चलाऊ।" }, crushedWhy: "धेरै सवारले कुल्चे। छल्न सिक, र कसलाई रिस उठाउँछौ हेर।", wreckedWhy: "बाइक फेरि स्टार्ट भएन। पाँच ठूला ठक्करमा बाइक सकिन्छ।",

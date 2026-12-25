@@ -1,4 +1,3 @@
-import { RULES } from "../data/difficulty";
 import { crash } from "./riding";
 import { next } from "./rng";
 import { forkNear, OPENS, roadAt } from "./track";
@@ -19,7 +18,7 @@ export function placeTraffic(state: RaceState) {
   const end = state.map.length + 300;
   let id = 1;
   const add = (kind: VehicleKind, z: number, x: number, speed: number) => { const v: Vehicle = { id: id++, kind, z, x, speed, ...SIZE[kind], from: undefined, aim: undefined, turn: undefined, wait: undefined, way: undefined, lane: undefined, y: undefined, look: undefined }; state.vehicles.push(v); return v; };
-  const half = halfOf(state.map), { mix, gap, cows } = state.map.traffic ?? { mix: MIX, gap: 1, cows: 1 }, spread = RULES[state.level].spread * gap, herd = RULES[state.level].spread / cows;
+  const half = halfOf(state.map), { mix, gap, cows } = state.map.traffic ?? { mix: MIX, gap: 1, cows: 1 }, spread = state.rules.spread * gap, herd = state.rules.spread / cows;
   const dug = (z: number) => !!state.map.segments[Math.floor(z / 5)]?.trench; // no place to be on foot
   // Two lanes each way on a highway, one on a city street.
   const share = () => (half >= 6 ? LANES[next(state) < 0.5 ? 0 : 1] : SINGLE);
@@ -60,26 +59,27 @@ function herds(state: RaceState, add: (kind: VehicleKind, z: number, x: number, 
 }
 
 /** Goats and dogs step out of the way of traffic, never of bikes, and amble back. */
-function stepAside(state: RaceState, v: Vehicle) {
-  for (const o of state.vehicles) {
-    if (!o.speed || Math.abs(o.x - v.x) > o.w / 2 + 0.7) continue;
+function stepAside(v: Vehicle, moving: Vehicle[]) {
+  for (const o of moving) {
+    if (Math.abs(o.x - v.x) > o.w / 2 + 0.7) continue;
     const gap = (v.z - o.z) * Math.sign(o.speed);
     if (gap < -o.l / 2 - 1 || gap > 16) continue;
     v.x += (v.x >= o.x ? 1 : -1) * 3 * DT;
     return;
   }
   const d = v.home! - v.x;
-  if (Math.abs(d) > 0.05 && !state.vehicles.some((o) => o.speed && Math.abs(o.z - v.z) < 22 && Math.abs(o.x - v.home!) < o.w / 2 + 1)) v.x += Math.sign(d) * 0.8 * DT;
+  if (Math.abs(d) > 0.05 && !moving.some((o) => Math.abs(o.z - v.z) < 22 && Math.abs(o.x - v.home!) < o.w / 2 + 1)) v.x += Math.sign(d) * 0.8 * DT;
 }
 
 export function stepTraffic(state: RaceState) {
   const end = state.map.length + 300;
   const pz = state.riders[0].z, fallen = state.vehicles.some((v) => v.kind === "rock");
   comeDown(state);
+  const moving = state.vehicles.filter((v) => v.speed);
   for (const v of state.vehicles) {
     if (v.kind === "pedestrian") { dodge(state, v); continue; }
     if (v.kind === "rock") { roll(v); continue; }
-    if (v.home !== undefined) { stepAside(state, v); continue; }
+    if (v.home !== undefined) { stepAside(v, moving); continue; }
     if (inTheWay(state, v, fallen)) continue;
     const was = v.z;
     if (v.speed && v.lane === undefined) changeLane(state, v);
@@ -237,14 +237,18 @@ export function hitVehicles(state: RaceState) {
   }
 }
 
-/** The player falls to heavy vehicles hit hard enough, once each. Anything else costs speed and a scrape. */
+/** The player falls to heavy vehicles hit hard enough, once each. Anything else costs speed and a scrape. One already passed only nudges them aside. */
 function meetTraffic(state: RaceState, p: Rider) {
   const last = state.vehicles.find((v) => v.id === state.shoving);
   if (!last || Math.abs(last.z - p.z) > last.l / 2 + 2) state.shoving = null;
   if (state.tick < state.mercyUntil) return;
-  const v = state.vehicles.find((o) => touching(p, o));
-  if (!v) return;
-  const impact = Math.abs(p.speed - v.speed), rules = RULES[state.level];
+  const v = state.vehicles.find((o) => o.z >= p.z && touching(p, o));
+  if (!v) {
+    const behind = state.vehicles.find((o) => touching(p, o));
+    if (behind) p.x += p.x >= behind.x ? SHOVE : -SHOVE;
+    return;
+  }
+  const impact = Math.abs(p.speed - v.speed), rules = state.rules;
   if (v.id !== state.shoving && impact >= rules.knockAt && (v.kind === "rock" || rules.knocks.includes(v.kind)) && !state.knocked.includes(v.id)) {
     state.knocked.push(v.id);
     crash(state, p, `vehicle-${v.id}`);

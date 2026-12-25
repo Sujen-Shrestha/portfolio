@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { bestKey, fineText, loadSave, settle, topRuns, writeSave, type Save } from "./save";
+import { bestKey, fineText, loadSave, NEWS, settle, topRuns, writeSave, type Save } from "./save";
 import { createRace } from "./sim/race";
 import { BIKES } from "./data/bikes";
 import { POKHARA } from "./data/pokhara";
@@ -11,7 +11,7 @@ const memory = (init?: string) => {
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) } as unknown as Storage;
 };
 const blocked = { getItem() { throw new Error("denied"); }, setItem() { throw new Error("denied"); } } as unknown as Storage;
-const fresh: Save = { version: 1, money: 0, best: {}, runs: {}, sound: { voice: true, effects: true, music: true }, level: "normal", language: "en", map: "pokhara" };
+const fresh: Save = { version: 1, money: 0, best: {}, runs: {}, trips: [], sound: { voice: true, effects: true, music: true }, level: "normal", language: "en", map: "pokhara", news: NEWS };
 
 function result(place: number, seconds = 150) {
   const s = createRace({ map: POKHARA, seed: 1, playerBike: BIKES.commuter });
@@ -50,7 +50,7 @@ test("blocked storage still gives a playable save", () => {
 });
 test("damaged saves reset instead of crashing", () => {
   for (const bad of ["{oops", "null", "[]", '"hi"', '{"version":1,"money":"lots","best":7,"sound":3,"level":"silly","language":"fr"}', '{"version":1,"money":-5,"best":{"pokhara":"x"}}']) {
-    expect(loadSave(memory(bad)), bad).toEqual({ save: fresh, persistent: true });
+    expect(loadSave(memory(bad)), bad).toEqual({ save: { ...fresh, news: expect.any(Number) }, persistent: true });
   }
 });
 test("a save from a newer version is left untouched", () => {

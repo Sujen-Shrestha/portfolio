@@ -1,4 +1,3 @@
-import { RULES } from "../data/difficulty";
 import { moveOf, REACH_X, REACH_Z } from "./combat";
 import { crash } from "./riding";
 import { roadAt } from "./track";
@@ -20,7 +19,7 @@ const PACK = 4; // metres between one of a pack and the next
 
 /** Where each lies in wait: off the side of the road. Fewer of them on an easy race. */
 export function placeProwlers(state: RaceState) {
-  const few = state.level === "easy";
+  const few = state.rules.fewBeasts;
   let id = 1;
   (state.map.prowl ?? []).forEach((h, i) => {
     if (few && i % 2) return;
@@ -114,5 +113,5 @@ function bite(state: RaceState, b: Prowler, n: Nature, p: Rider) {
   p.lastHitBy = null;
   state.events.push({ type: "bite", rider: p.id, other: `beast-${b.id}` });
   Object.assign(b, { mode: "gone", ticks: 0 }); // one bite each; a miss they may try again
-  if (p.stamina === 0 || (b.kind !== "dog" && RULES[state.level].mauled)) crash(state, p, `beast-${b.id}`);
+  if (p.stamina === 0 || (b.kind !== "dog" && state.rules.mauled)) crash(state, p, `beast-${b.id}`);
 }

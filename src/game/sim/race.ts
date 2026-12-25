@@ -1,5 +1,5 @@
 import { BIKES } from "../data/bikes";
-import { RULES, type Difficulty } from "../data/difficulty";
+import { RULES, type Difficulty, type Rules } from "../data/difficulty";
 import { RIVALS } from "../data/rivals";
 import { rivalInput } from "./rivals";
 import { stepCombat } from "./combat";
@@ -21,8 +21,8 @@ export function makeRider(id: RiderId, kind: Rider["kind"], bike: Bike, z: numbe
   };
 }
 
-export function createRace(opts: { map: MapDef; seed: number; playerBike: Bike; rivals?: number; level?: Difficulty }): RaceState {
-  const level = opts.level ?? "normal", rules = RULES[level];
+export function createRace(opts: { map: MapDef; seed: number; playerBike: Bike; rivals?: number; level?: Difficulty; rules?: Rules }): RaceState {
+  const level = opts.level ?? "normal", rules = opts.rules ?? RULES[level];
   const riders = [makeRider("player", "player", opts.playerBike, 10, -1.5)];
   for (let i = 0; i < (opts.rivals ?? 7); i++) {
     const r = makeRider(`rival-${i}`, "rival", { ...BIKES[RIVALS[i].bike], topSpeed: 40, accel: 9 }, 14 + Math.floor(i / 2) * 5, i % 2 ? -1.8 : 1.8);
@@ -37,8 +37,8 @@ export function createRace(opts: { map: MapDef; seed: number; playerBike: Bike; 
     riders.push(c);
   });
   const state: RaceState = {
-    tick: 0, rng: opts.seed | 0, map: opts.map, level, riders, vehicles: [], prowlers: [],
-    heat: 0, unseenTicks: 0, lastOffence: 0, pursuers: [], busts: {}, leading: false, lastAlarm: -9999, brush: null, knocked: [], shoving: null, mercyUntil: 0, roadblock: null, slides: [], rain: 0, wet: 0, showers: opts.map.rain ? showersFor(opts.seed) : [], phase: "countdown", events: [],
+    tick: 0, rng: opts.seed | 0, map: opts.map, level, rules, riders, vehicles: [], prowlers: [],
+    heat: 0, unseenTicks: 0, lastOffence: 0, pursuers: [], arresting: null, busts: {}, leading: false, lastAlarm: -9999, brush: null, knocked: [], shoving: null, mercyUntil: 0, roadblock: null, slides: [], rain: 0, wet: 0, showers: opts.map.rain ? showersFor(opts.seed) : [], phase: "countdown", events: [],
   };
   placeTraffic(state);
   placeProwlers(state);
@@ -72,7 +72,7 @@ export function step(state: RaceState, inputs: Record<RiderId, Input>): void {
   trample(state);
   stepPolice(state);
   const p = state.riders[0], first = position(state, "player") === 1;
-  if (first !== state.leading && state.riders.some((r) => r.kind === "rival")) state.events.push({ type: first ? "lead" : "lostlead", rider: p.id });
+  if (first !== state.leading && !state.map.gate && state.riders.some((r) => r.kind === "rival")) state.events.push({ type: first ? "lead" : "lostlead", rider: p.id });
   state.leading = first;
   if (p.mode === "finished" || p.mode === "busted" || p.mode === "wrecked") state.phase = "over";
 }
@@ -121,10 +121,14 @@ function bump(state: RaceState) {
       if (hit.stamina === 0 || force >= SLAM) crash(state, hit, from.id);
     }
   }
-  // Bikes lying in the road are obstacles too. Officers are trained to miss them.
+  // Bikes lying in the road jolt whoever rides over them, like a pothole. Officers are trained to miss them.
   for (const r of rs) {
-    if (r.mode !== "riding" || r.kind === "police" || r.safeTicks > 0 || r.y > 0.8 || r.speed < 8) continue;
-    if (rs.some((o) => o !== r && o.fallen && o.fallen.y < 1 && Math.abs(o.fallen.z - r.z) < 1.1 && Math.abs(o.fallen.x - r.x) < 0.75)) crash(state, r, "wreck");
+    if (r.mode !== "riding" || r.kind === "police" || r.safeTicks > 0 || r.y > 0.3 || r.speed < 8 || state.tick - r.lastBump < 40) continue;
+    if (!rs.some((o) => o !== r && o.fallen && o.fallen.y < 1 && Math.abs(o.fallen.z - r.z) < 1.1 && Math.abs(o.fallen.x - r.x) < 0.75)) continue;
+    r.speed *= 0.86;
+    r.y = 0.02; r.vy = 2.6;
+    r.lastBump = state.tick;
+    state.events.push({ type: "bump", rider: r.id, other: "wreck" });
   }
 }
 

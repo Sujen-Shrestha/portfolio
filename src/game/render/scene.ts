@@ -3,21 +3,21 @@ import { overEdge, roadAt, sample } from "../sim/track";
 import { brakeLit, gust, signalLit, TUMBLE } from "../sim/riding";
 import { flashing } from "../sim/traffic";
 import { label } from "./label";
-import { DT, SEG, type RaceState, type Rider } from "../sim/types";
+import { DT, SEG, type MapDef, type RaceState, type Rider } from "../sim/types";
 import { backdropOf } from "./backdrop";
-import { createEffects } from "./effects";
+import { createEffects, nearness, type Spot } from "./effects";
 import { cameraBack } from "./outro";
 import { createPen, type Painter } from "./pen";
 import { project, type Camera } from "./project";
 import { DRAW, drawEdge, drawLitter, drawStrip, layRoad, type Slice } from "./road";
 import { edges, groundAt, waterLevel } from "./terrain";
-import { drawTyre, roll, STEP } from "./tyre";
+import { drawTyre, roll, STEP, onBike } from "./tyre";
 import { drawWires, type Pole } from "./wires";
 import { createGlow } from "./glow";
 import { signText, type SignWord } from "./signs";
 import { THEMES } from "./themes";
 import type { Language } from "../text";
-import { BIG, bikeFrame, drawLandmark, drawSprite, hasSigns, LEAN_STEP, lampHeight, prowlerFrame, riderFlip, riderFrame, riderTilt, swingOf, vehicleFrame } from "./sprites";
+import { BIG, bikeFrame, drawLandmark, drawSprite, hasSigns, lampHeight, prowlerFrame, riderFlip, riderFrame, riderTilt, sideLamps, swingOf, vehicleFrame } from "./sprites";
 
 const BEHIND = 4.7; // metres from camera to player
 const NO_MIRROR = new Set(["shop", "sign", "splitboard", "dhoka", "checkpost", "shrine", "gumba", "bus-back", "bus-front", "micro-back", "micro-front", "microbus-back", "microbus-front", "coach-front", "coach-back", "taxi-front", "taxi-back"]);
@@ -31,7 +31,7 @@ export function REACHES(kind: string, x: number, f: number[]): [number, number] 
   return x < 0 && !NO_MIRROR.has(kind) ? [-b, -a] : [a, b];
 }
 
-type Item = { flash?: number; /** How far round the back wheel is, and how blurred. */ wheel?: [number, number]; z: number; x: number; y: number; name: string; flip: boolean; shadow: number; /** Tells one sign from the next. */ seed?: number; say?: string; turn?: number; lamps?: { side: number; brake: number; lean: number; /** Where the indicator sits: out from the middle, and up. */ at?: [number, number] }; swing?: { side: number; power: number; arc: boolean } };
+type Item = { flash?: number; /** How far round the back wheel is, and how blurred. */ wheel?: [number, number]; z: number; x: number; y: number; name: string; flip: boolean; shadow: number; /** Tells one sign from the next. */ seed?: number; say?: string; turn?: number; lamps?: { side: number; brake: number; /** Its side lamps: how far out, how high. */ at: [number, number]; /** Tipped with a bike. */ bike?: boolean }; swing?: { side: number; power: number; arc: boolean } };
 
 export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: boolean; painter?: Painter }) {
   const { pen: c, painter } = createPen(canvas, opts.painter);
@@ -39,9 +39,9 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
   const fx = createEffects(opts.reducedMotion), glow = createGlow(c);
   const poles: (Pole & { i: number; at: number } | null)[] = [null, null]; // the last one drawn on each side
   let W = 800, H = 600, camX = 0, camY: number | null = null, rush = 0, tilt = 0, last = 0;
-  let yaws: Float32Array | null = null, yawMap = "";
+  let yaws: Float32Array | null = null, yawMap: MapDef | null = null;
   let sprayed = -1; // the tick water last flew
-  const seen = new Map<string, { x: number; y: number }>();
+  const seen = new Map<string, Spot>();
   const spun = new Map<string, number>(); // how far round each back wheel is
   let vignette: HTMLCanvasElement | null = null;
   const bank = Object.assign(document.createElement("canvas"), { width: 2, height: 128 }); // fog lying on the fields, thicker toward the ground
@@ -52,8 +52,8 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
   const between = (r: Rider, alpha: number) => { const w = was.get(r); return w && w.x === r.x && w.y === r.y ? { x: w.px + (w.x - w.px) * alpha, y: w.py + (w.y - w.py) * alpha } : r; };
 
   const headingAt = (state: RaceState, z: number) => {
-    if (!yaws || yawMap !== state.map.id) {
-      yawMap = state.map.id;
+    if (!yaws || yawMap !== state.map) {
+      yawMap = state.map;
       yaws = new Float32Array(state.map.segments.length + 1);
       state.map.segments.forEach((s, i) => { yaws![i + 1] = yaws![i] + s.curve * SEG; });
     }
@@ -131,7 +131,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
       const s = road[n], i = s.i, x = Math.sin(i * 1.7) * 15 + Math.sin((opts.reducedMotion ? 0 : now * 0.16) + i) * 5;
       glow.fog(s.sx + x * s.scale, s.sy - 2.2 * s.scale, 26 * s.scale, 6 * s.scale, [240, 236, 220], 0.85 * theme.drift * Math.min(1, (n - 2) / 5) * (0.6 + 0.4 * Math.sin(i * 0.9)));
     };
-    playerX = me.x;
+    playerX = me.x; playerZ = pz;
     if (state.phase !== "countdown") for (const r of state.riders) if (r.mode === "riding" || r.mode === "finished") spun.set(r.id, ((spun.get(r.id) ?? 0) + roll(r.speed) * dt) % (STEP * 4));
     const items = collect(state, ahead, road[0]?.i ?? 0, alpha);
     poles[0] = poles[1] = null;
@@ -154,10 +154,10 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
     if (!bricks && p.mode === "riding" && (Math.abs(p.x - under.x) > under.half || ((under.surface !== "tar" || under.rough > 0) && p.speed > 12)) && p.speed > 5 && state.tick % 4 === 0) { const s = seen.get("player"); if (s) fx.dust(s.x, s.y, under.surface === "snow", !!THEMES[map!.theme].night); }
     if (state.tick % 5 === 0) for (const r of state.riders) {
       // A battered bike smokes; a sliding one throws sparks.
-      if (r.fallen && !r.starting) { const s = seen.get(r.id + ":bike"); if (s) { if (r.fallen.speed > 5 && r.fallen.y < 0.2) fx.sparks(s.x, s.y); else if (r.frame <= 40) fx.smoke(s.x, s.y - 0.03, r.frame); } }
-      else if (r.frame <= 40 && (r.mode === "riding" || r.starting)) { const s = seen.get(r.id); if (s) fx.smoke(s.x, s.y - 0.05, r.frame); }
+      if (r.fallen && !r.starting) { const s = seen.get(r.id + ":bike"); if (s) { if (r.fallen.speed > 5 && r.fallen.y < 0.2) fx.sparks(s.x, s.y, s.k); else if (r.frame <= 40) fx.smoke(s.x, s.y - 0.03 * s.k, r.frame, s.k); } }
+      else if (r.frame <= 40 && (r.mode === "riding" || r.starting)) { const s = seen.get(r.id); if (s) fx.smoke(s.x, s.y - 0.05 * s.k, r.frame, s.k); }
     }
-    if (state.wet > 0.3 && state.tick % 4 === 0 && state.tick !== sprayed) { sprayed = state.tick; for (const r of state.riders) if (r.mode === "riding" && r.speed > 9 && r.y < 0.1) { const s = seen.get(r.id); if (s) fx.spray(s.x, s.y); } }
+    if (state.wet > 0.3 && state.tick % 4 === 0 && state.tick !== sprayed) { sprayed = state.tick; for (const r of state.riders) if (r.mode === "riding" && r.speed > 9 && r.y < 0.1) { const s = seen.get(r.id); if (s) fx.spray(s.x, s.y, s.k); } }
     if (state.rain > 0) splashes(road, state.rain, now);
     // Dust streaming across on the wind.
     const blow = gust(state.map, state.tick);
@@ -217,7 +217,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
       const n = Math.floor(v.z / SEG) - first;
       if (n < -3 || n > DRAW + 3) continue;
       const road = v.kind === "pedestrian" ? roadAt(state.map, v.z, v.x) : null, inner = road ? Math.abs(v.x) - Math.abs(v.x - road.x) + road.half : 0; // where the kerb is on their side
-      add(null, { z: ahead(v.z, v.speed) - v.l / 2, x: v.x, y: v.y ?? 0, name: vehicleFrame(v, state.tick, inner, state.map.animals), flip: false, shadow: v.w * 0.62, seed: v.id, flash: state.tick % 16 < 9 && flashing(state, v) ? (v.kind === "tempo" ? 0 : v.w * 0.36) : undefined, lamps: v.kind !== "rock" && v.aim !== undefined && Math.floor(state.tick / 16) % 2 === 0 ? { side: Math.sign(v.aim - v.x), brake: 0, lean: 0, at: [v.w * 0.42, 0.85] } : undefined });
+      add(null, { z: ahead(v.z, v.speed) - v.l / 2, x: v.x, y: v.y ?? 0, name: vehicleFrame(v, state.tick, inner, state.map.animals), flip: false, shadow: v.w * 0.62, seed: v.id, flash: state.tick % 16 < 9 && flashing(state, v) ? (v.kind === "tempo" ? 0 : v.w * 0.36) : undefined, lamps: v.kind !== "rock" && v.aim !== undefined && Math.floor(state.tick / 16) % 2 === 0 ? { side: Math.sign(v.aim - v.x), brake: 0, at: [v.w * 0.42, 0.85] } : undefined });
     }
     for (const b of state.prowlers) {
       const size = b.kind === "dog" ? 0.45 : b.kind === "tiger" ? 0.8 : 1.1, to = b.mode === "gone" ? b.side : Math.sign(state.riders[0].x - b.x) || 1;
@@ -229,7 +229,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
       // Blink while protected after remounting.
       if (r.safeTicks > 0 && Math.floor(state.tick / 5) % 2 && !opts.reducedMotion) continue;
       const now = between(r, alpha);
-      add(r.id, { z: ahead(r.z, r.speed), x: now.x, y: now.y + jolt(state, r), name: riderFrame(r, state.tick), flip: r.mode === "crashed" && r.modeTicks >= TUMBLE ? false : riderFlip(r), shadow: 0.5, swing: swingOf(r), wheel: !opts.reducedMotion && (r.mode === "riding" || r.mode === "finished") ? [spun.get(r.id) ?? 0, Math.min(1, r.speed / 40)] : undefined, turn: riderTilt(r, state.tick) + (r.mode === "riding" ? Math.max(-0.3, Math.min(0.3, r.slip * 0.055)) : 0), lamps: r.mode === "riding" ? { side: signalLit(r) ? r.signal : 0, brake: brakeLit(r) ? lampHeight(r) : 0, lean: r.lean } : undefined });
+      add(r.id, { z: ahead(r.z, r.speed), x: now.x, y: now.y + jolt(state, r), name: riderFrame(r, state.tick), flip: r.mode === "crashed" && r.modeTicks >= TUMBLE ? false : riderFlip(r), shadow: 0.5, swing: swingOf(r), wheel: !opts.reducedMotion && (r.mode === "riding" || r.mode === "finished") ? [spun.get(r.id) ?? 0, Math.min(1, r.speed / 40)] : undefined, turn: riderTilt(r, state.tick) + (r.mode === "riding" ? Math.max(-0.3, Math.min(0.3, r.slip * 0.055)) : 0), lamps: r.mode === "riding" ? { side: signalLit(r) ? r.signal : 0, brake: brakeLit(r) ? lampHeight(r) : 0, at: sideLamps(r), bike: true } : undefined });
     }
     const b = state.roadblock;
     if (b) for (const x of barriers(b.gapX, roadAt(state.map, b.z, 0).half).xs) add(null, { z: b.z, x, y: 0, name: "barrier", flip: false, shadow: 0.7 });
@@ -296,10 +296,10 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
       for (const s of [-1, 1]) { glow.pool(q.sx + s * it.flash * q.scale, q.sy - 0.95 * q.scale, r * 2, r * 1.2, "white", 0.8); glow.lamp("flash", q.sx + s * it.flash * q.scale, q.sy - 0.95 * q.scale, r, 0); }
     }
     if (it.lamps) { // the winking indicator and the brake light, swung with the bike
-      const a = it.lamps.lean * 2 * LEAN_STEP;
-      const lamp = (kind: "brake" | "turn", lx: number, ly: number, r: number, wide = 1) => glow.lamp(kind, q.sx + (lx * Math.cos(a) + ly * Math.sin(a)) * q.scale, q.sy - (it.y + ly * Math.cos(a) - lx * Math.sin(a)) * q.scale, r, a, wide);
-      if (it.lamps.brake) lamp("brake", 0, it.lamps.brake, Math.max(2, q.scale * 0.22), 1.7);
-      if (it.lamps.side) lamp("turn", it.lamps.side * (it.lamps.at?.[0] ?? 0.25), it.lamps.at?.[1] ?? 0.66, Math.max(2, q.scale * (it.lamps.at ? 0.4 : 0.24)));
+      const { side, brake, at, bike } = it.lamps;
+      const lamp = (kind: "brake" | "turn", lx: number, ly: number, r: number, wide = 1) => { const p = bike ? onBike(it.name, it.flip, it.turn ?? 0, lx, ly) : { x: lx, y: ly, turn: 0 }; glow.lamp(kind, q.sx + p.x * q.scale, q.sy - (it.y + p.y) * q.scale, r, p.turn, wide); };
+      if (brake) lamp("brake", 0, brake, Math.max(2, q.scale * 0.22), 1.7);
+      if (side) lamp("turn", side * at[0], at[1], Math.max(2, q.scale * (bike ? 0.24 : 0.4)));
     }
     if (it.swing?.arc) { // the blur of the blow
       const r = q.scale * 1.25, cx = q.sx + it.swing.side * q.scale * 0.25, cy = q.sy - (it.y + 1.5) * q.scale;
@@ -312,7 +312,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
       }
     }
     c.globalAlpha = 1;
-    if (it.id) seen.set(it.id, { x: q.sx / W, y: q.sy / H });
+    if (it.id) seen.set(it.id, { x: q.sx / W, y: q.sy / H, k: nearness(it.id, it.z - playerZ, d, BEHIND) });
   }
   /** Light thrown by whatever has some to give. */
   function shine(it: Item, q: { sx: number; sy: number; scale: number }) {
@@ -326,7 +326,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
     else if (BIG.has(it.name)) glow.pool(q.sx, q.sy - 5 * k, 17 * k, 11 * k, "warm", 0.3);
   }
   let map: RaceState["map"] | null = null;
-  let playerX = 0;
+  let playerX = 0, playerZ = 0;
 
   return {
     /** Which way the picture is being painted. */
@@ -336,6 +336,8 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
     draw(state: RaceState, alpha: number) { if (map !== state.map) lettered.clear(); map = state.map; draw(state, alpha); },
     /** Call before drawing a new race. */
     reset() { fx.reset(); seen.clear(); camX = rush = tilt = 0; camY = null; },
+    /** Go on in another race, with the camera where it was. */
+    enter() { fx.reset(); seen.clear(); camY = null; },
     /** Call after every simulation step so no event is missed. */
     notice(state: RaceState) {
       for (const r of state.riders) {

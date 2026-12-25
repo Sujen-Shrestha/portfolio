@@ -99,11 +99,11 @@ test("swerving hard into a rider hurts and shoves them", () => {
   expect(r.x).toBeGreaterThan(1.3);
 });
 
-test("a bike lying in the road brings down whoever hits it", () => {
+test("a bike lying in the road jolts whoever hits it, but does not bring them down", () => {
   const s = scene(), [p, r] = s.riders;
   Object.assign(r, { z: 5030, x: 3, speed: 0, mode: "crashed", modeTicks: 0, fallen: { z: 5030, x: 0, y: 0, vx: 0, vy: 0, speed: 0 } });
-  run(s, 60, gas);
-  expect(p.mode).toBe("crashed");
+  expect(run(s, 60, gas)).toContainEqual(expect.objectContaining({ type: "bump", rider: "player", other: "wreck" }));
+  expect(p.mode).toBe("riding");
 });
 
 test("whoever knocks a rider down celebrates; crashing alone impresses nobody", () => {

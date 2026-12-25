@@ -25,7 +25,7 @@ forkRoad(segments, HALF, forks);
 bridge(segments, HALF, 6860, 6960); // the Rapti
 lay(segments, 1750, 1950, { rough: 0.5 });
 pit(segments, HALF, 1500, 4500, 130, 31);
-const marks: Marks = { sauraha: { kind: "tharu", x: 27, hill: 0.5, wide: 11 }, rapti: { kind: "machan", x: 23, hill: 0.5, wide: 9 } };
+export const marks: Marks = { sauraha: { kind: "tharu", x: 27, hill: 0.5, wide: 11 }, rapti: { kind: "machan", x: 23, hill: 0.5, wide: 9 } };
 shapeLand(segments, sites, marks);
 const WILD = ["sal", "sal", "tree", "sal", "bamboo", "sal", "bush"];
 dress(segments, sites, marks, {

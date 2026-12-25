@@ -1,4 +1,4 @@
-import type { Fork, Haunt, MapDef, Site } from "../sim/types";
+import type { Fork, Haunt, MapDef, Segment, Site } from "../sim/types";
 import { between, bridge, dip, dress, forkRoad, lay, pit, placeSites, road, shapeLand, standClear, vary, w, type Marks } from "./course";
 
 const PATROLS = [600, 1650, 2750, 3700, 4800, 5500];
@@ -31,7 +31,7 @@ const sites: Site[] = [
   { id: "pashupati", name: "Pashupatinath", nepali: "पशुपतिनाथ", z: 4640 },
   { id: "koteshwor", name: "Koteshwor", nepali: "कोटेश्वर", z: 5560 },
 ];
-const marks: Marks = { swayambhu: { kind: "swayambhu", x: 32, hill: 8, wide: 14 }, gongabu: { kind: "buspark", x: 24, hill: 0.6, wide: 12 }, boudha: { kind: "boudha", x: 34, hill: 1.6, wide: 17 }, pashupati: { kind: "pashupati", x: 25, hill: 2.4, wide: 10 } };
+export const marks: Marks = { swayambhu: { kind: "swayambhu", x: 32, hill: 8, wide: 14 }, gongabu: { kind: "buspark", x: 24, hill: 0.6, wide: 12 }, boudha: { kind: "boudha", x: 34, hill: 1.6, wide: 17 }, pashupati: { kind: "pashupati", x: 25, hill: 2.4, wide: 10 } };
 shapeLand(segments, sites, marks);
 const BUSES = ["bus-back", "micro-back", "bus-front", "coach-back", "microbus-back", "bus-back", "coach-front", "micro-front"];
 dress(segments, sites, marks, {
@@ -47,6 +47,7 @@ dress(segments, sites, marks, {
 });
 /** The old town, along the left arm: brick houses shoulder to shoulder on both sides, a shrine or a rest house where there is room. */
 const HOUSES = ["newahouse", "newashop", "newahouse", "newar", "newashop", "newahouse", "pati", "newahouse", "newashop", "newar"], KEEP = new Set(["sign", "splitboard", "divide", "barricade", "checkpost"]);
+export function oldTown(segments: Segment[]) {
 segments.forEach((s, i) => {
   const gap = between(s);
   if (!gap || !s.ways) return;
@@ -59,10 +60,17 @@ segments.forEach((s, i) => {
   if (b - a > 17) s.props.push({ kind: i % 6 === 0 ? "dega" : i % 6 === 3 ? "chaitya" : HOUSES[(i * 7 + 3) % 10], x: b - 3.9 });
 });
 // The gateway stands where the arm is on its own.
-{ const g = segments.findIndex((s) => { const q = between(s); return !!q && q[1] - q[0] > 6.4; }); segments[g].props.push({ kind: "dhoka", x: segments[g].ways![0].x }); }
+const g = segments.findIndex((s) => { const q = between(s); return !!q && q[1] - q[0] > 6.4; });
+if (g > 0) segments[g].props.push({ kind: "dhoka", x: segments[g].ways![0].x });
+}
+/** Lamp posts, which the wires hang from. */
+export const lampPosts = (segments: Segment[]) => segments.forEach((s, i) => {
+  if (i > 8 && i % 8 === 4 && !s.deck && !s.trench) for (const side of i % 16 === 4 || s.ways ? [-1, 1] : [1]) { const h = s.half ?? HALF, x = s.ways ? s.ways[side < 0 ? 0 : 1].x + side * s.ways[side < 0 ? 0 : 1].half : (s.mid ?? 0) + side * h; s.props.push({ kind: "pole", x: x + side * 1.9 }); }
+});
+oldTown(segments);
+lampPosts(segments);
 segments.forEach((s, i) => {
   const z = i * 5;
-  if (i > 8 && i % 8 === 4 && !s.deck && !s.trench) for (const side of i % 16 === 4 || s.ways ? [-1, 1] : [1]) { const h = s.half ?? HALF, x = s.ways ? s.ways[side < 0 ? 0 : 1].x + side * s.ways[side < 0 ? 0 : 1].half : (s.mid ?? 0) + side * h; s.props.push({ kind: "pole", x: x + side * 1.9 }); }
   if ((z > 900 && z < 1290 && i % 7 === 0) || (z > 3440 && z < 3900 && i % 9 === 0)) s.flags = true;
 });
 placeSites(segments, sites, marks, { tall: "tree", round: "tree", low: "bush" }, HALF + 3.6);

@@ -27,7 +27,8 @@ export function roadAt(map: MapDef, z: number, x: number): Road {
     const k = x < 0 ? 0 : 1, p = a.ways[k], q = b.ways?.[k] ?? p;
     return { x: lerp(p.x, q.x, t), half: lerp(p.half, q.half, t), surface: p.surface, rough: p.rough ?? 0, tilt: 0, stretch: p.stretch ?? 1 };
   }
-  return { x: lerp(a.mid ?? 0, b.mid ?? a.mid ?? 0, t), half: lerp(a.half ?? base, b.half ?? base, t), ...(a.bad && (x - (a.mid ?? 0)) * a.bad > 0 ? BROKEN : { surface: a.surface, rough: a.rough ?? 0 }), tilt: lerp(a.tilt ?? 0, b.tilt ?? 0, t), stretch: 1 };
+  const broken = !!a.bad && (x - (a.mid ?? 0)) * a.bad > 0;
+  return { x: lerp(a.mid ?? 0, b.mid ?? a.mid ?? 0, t), half: lerp(a.half ?? base, b.half ?? base, t), surface: broken ? BROKEN.surface : a.surface, rough: broken ? BROKEN.rough : a.rough ?? 0, tilt: lerp(a.tilt ?? 0, b.tilt ?? 0, t), stretch: 1 };
 }
 /** How far to either side someone may stand or a bike may lie, so much beyond the tar. The island of a fork is land like any other. */
 export function verges(map: MapDef, z: number, x: number, left: number, right = left): [number, number] {
@@ -41,6 +42,13 @@ export function overEdge(map: MapDef, z: number, x: number): boolean {
   const s = map.segments[Math.floor(z / SEG)];
   if (!s) return false;
   return x < -(s.lake ?? 999) || (!!s.deck && x > (s.mid ?? 0) + (s.half ?? halfOf(map)) + 2.6);
+}
+/** Metres to the drop for someone riding along the edge of the road on that side; null if there is none within a good kick. */
+export function brink(map: MapDef, z: number, x: number, side: number): number | null {
+  const s = map.segments[Math.floor(z / SEG)], road = roadAt(map, z, x);
+  if (!s || (s.trench ?? 0) > 1 || (x - road.x) * side < road.half - 2.5) return null;
+  const edge = side < 0 ? -(s.lake ?? 999) : s.deck && !s.ways ? (s.mid ?? 0) + (s.half ?? halfOf(map)) + 2.6 : 999;
+  return (edge - road.x) * side - road.half <= 9 ? Math.max(0, (edge - x) * side) : null;
 }
 /** Metres over which a road opens out before a fork, and over which the arms part. */
 export const OPENS = 120, PARTS = 200;

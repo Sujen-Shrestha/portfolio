@@ -1,5 +1,6 @@
 import { snappingAt } from "./prowlers";
 import { crash } from "./riding";
+import { brink } from "./track";
 import { DT, TICKS, type Input, type RaceState, type Rider, type RiderId, type Weapon } from "./types";
 
 type Move = { windup: number; active: number; recovery: number; damage: number; shove: number };
@@ -79,11 +80,14 @@ function strike(state: RaceState, a: Rider, m: Move) {
   b.vx += side * m.shove;
   b.grudges[a.id] = (b.grudges[a.id] ?? 0) + 1;
   state.events.push({ type: "hit", rider: a.id, other: b.id, kind });
-  if (b.stamina > 0) return;
+  // The player's boot sends whoever rides along a drop over it, barrier or not.
+  const drop = kind === "kick" && a.kind === "player" ? brink(state.map, b.z, b.x, side) : null;
+  if (b.stamina > 0 && drop === null) return;
   if (!a.weapon && b.weapon && b.kind !== "police") {
     a.weapon = b.weapon;
     b.weapon = null;
     state.events.push({ type: "steal", rider: a.id, other: b.id });
   }
   crash(state, b, a.id);
+  if (drop !== null) Object.assign(b, { vx: side * (13 + 3 * drop), y: 0.6, vy: 5 }); // fast enough that no barrier holds them
 }

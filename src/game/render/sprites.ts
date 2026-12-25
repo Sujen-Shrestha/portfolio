@@ -29,11 +29,12 @@ export const setPlaceSheet = (frames: unknown, img: Picture) => { place = { fram
 let night: string | null = null;
 const dimmed = new Map<Picture, HTMLCanvasElement>();
 const blank = (w: number, h: number) => Object.assign(document.createElement("canvas"), { width: w, height: h });
-export function setNight(color: string | null) {
+/** Resolves once every sheet is ready: one at a time, with a breath between, so that nothing freezes. */
+export async function setNight(color: string | null) {
   if (color !== night) dimmed.clear();
   found.clear();
   night = color;
-  if (color) for (const img of [sheet, ...sculpted, place?.img]) if (img) shown(img);
+  if (color) for (const img of [sheet, ...sculpted, place?.img]) if (img && night === color && !dimmed.has(img)) { shown(img); await new Promise((r) => setTimeout(r)); }
 }
 function shown(img: Picture): Picture {
   if (!night) return img;
@@ -75,6 +76,10 @@ export function lookOf(id: string): string {
 /** Height of each bike's tail lamp in the drawings, in metres. */
 const LAMPS: Record<string, number> = { player: 0.76, police: 0.67, chiya: 0.63, thule: 0.67, baje: 0.67, momo: 0.63, yeti: 0.84, hero: 0.76, dai: 0.67 };
 export const lampHeight = (r: Rider) => LAMPS[lookOf(r.id)];
+
+/** Each bike's side lamps in the drawings: how far out and how high, in metres. */
+export const SIDE_LAMPS: Record<string, [number, number]> = { player: [0.205, 0.73], hero: [0.205, 0.73], police: [0.22, 0.697], chiya: [0.2, 0.616], thule: [0.218, 0.702], baje: [0.22, 0.702], momo: [0.21, 0.62], yeti: [0.166, 0.833], dai: [0.215, 0.692] };
+export const sideLamps = (r: Rider) => SIDE_LAMPS[lookOf(r.id)];
 
 /** Radians between one drawn lean and the next. */
 export const LEAN_STEP = 0.24;

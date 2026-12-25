@@ -27,13 +27,18 @@ export function Hud({ d }: { d: HudData }) {
   const { l, t, n } = useText();
   return (
     <div className="sr-hud">
-      <div className={`sr-place ${d.place === 1 ? "first" : ""}`}>
+      {d.trip ? (
+        <div className="sr-place trip">
+          <b data-testid="trip">{d.trip.total}</b><em>{d.trip.place}</em>
+          <p className="next" aria-label={t.next}><i>⚑</i> {d.trip.left} <small>{d.trip.next}</small></p>
+        </div>
+      ) : <div className={`sr-place ${d.place === 1 ? "first" : ""}`}>
         <b>{n(d.place)}</b><span>/{n(d.of)}</span>
         {d.place === 1 && <em>{t.first}</em>}
         {d.ahead && <p aria-label={t.ahead}><i>▲</i> {metres(d.ahead.gap, l)} <small>{d.ahead.name}</small></p>}
         {d.behind && <p aria-label={t.behind}><i>▼</i> {metres(d.behind.gap, l)} <small>{d.behind.name}</small></p>}
         {d.next && <p className="next" aria-label={t.next}><i>⚑</i> {metres(d.next.gap, l)} <small>{d.next.name}</small></p>}
-      </div>
+      </div>}
       <div className={`sr-heat h${d.heat}`} role="img" aria-label={`${t.police} ${n(d.heat)}/${n(3)}`}>
         <span>{t.police}</span>{[1, 2, 3].map((k) => <i key={k} className={d.heat >= k ? "on" : ""} />)}
         {d.copsDown > 0 && <span className="sr-down">{n(d.copsDown)} {t.down}</span>}

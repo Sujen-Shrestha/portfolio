@@ -1,0 +1,341 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`chitwan on easy plays as it always has 1`] = `
+[
+  3600,
+  2062772300,
+  0,
+  "player riding 2017.391530 0.000000 100",
+  "rival-0 riding 1916.916252 -0.000000 100",
+  "rival-1 riding 1909.588879 0.000000 100",
+  "rival-2 riding 1939.006415 -2.066667 100",
+  "rival-3 riding 1948.569943 -2.066667 100",
+  "rival-4 riding 1951.466586 -1.033333 100",
+  "rival-5 riding 1967.767289 -2.066667 100",
+  "rival-6 riding 1997.128552 -2.066667 100",
+  "police-0 riding 4300.000000 -7.600000 100",
+]
+`;
+
+exports[`chitwan on hard plays as it always has 1`] = `
+[
+  3600,
+  1336690233,
+  0,
+  "player riding 1797.262262 -1.033333 80",
+  "rival-0 riding 1901.540643 -4.133333 100",
+  "rival-1 riding 1893.958289 -4.133333 100",
+  "rival-2 riding 1922.104274 -4.133333 100",
+  "rival-3 riding 1802.498876 -1.033333 77.78",
+  "rival-4 riding 1939.096747 -4.133333 100",
+  "rival-5 riding 1591.832560 -1.030332 60",
+  "rival-6 riding 2009.291705 1.033333 100",
+  "police-0 riding 2049.667040 -1.033333 100",
+  "police-1 riding 4300.000000 -7.600000 100",
+  "police-2 riding 7700.000000 -7.600000 100",
+]
+`;
+
+exports[`chitwan on normal plays as it always has 1`] = `
+[
+  3600,
+  -1183076147,
+  0,
+  "player riding 1962.459853 -4.133333 100",
+  "rival-0 riding 1940.930122 -6.200000 100",
+  "rival-1 riding 1932.207355 -5.166667 100",
+  "rival-2 riding 1959.848972 -5.166667 100",
+  "rival-3 riding 1799.164422 2.066667 77.78",
+  "rival-4 riding 1843.260095 -4.133548 81.82",
+  "rival-5 riding 1859.966260 -4.133329 80",
+  "rival-6 riding 2004.408120 -4.133333 100",
+  "police-0 riding 2042.346646 -6.200000 100",
+  "police-1 riding 4300.000000 -7.600000 100",
+  "police-2 riding 7700.000000 -7.600000 100",
+]
+`;
+
+exports[`kathmandu on easy plays as it always has 1`] = `
+[
+  3600,
+  1253350933,
+  0,
+  "player riding 2021.591330 -2.215879 100",
+  "rival-0 riding 1873.269000 5.400233 100",
+  "rival-1 riding 1862.394387 4.621425 100",
+  "rival-2 riding 1889.736114 -5.399950 100",
+  "rival-3 riding 1902.463924 -4.319945 100",
+  "rival-4 riding 1918.113733 -5.415146 100",
+  "rival-5 riding 1933.467145 -5.436995 100",
+  "rival-6 riding 1949.473591 -1.112212 100",
+  "police-0 riding 1959.913458 -2.166481 100",
+]
+`;
+
+exports[`kathmandu on hard plays as it always has 1`] = `
+[
+  3600,
+  -2111888902,
+  36,
+  "player riding 1936.933190 5.355058 100",
+  "rival-0 riding 1907.656993 5.399142 100",
+  "rival-1 riding 1763.304544 -5.357368 85.19",
+  "rival-2 riding 1923.790459 5.671251 100",
+  "rival-3 riding 1917.857225 5.385779 100",
+  "rival-4 riding 1922.519507 5.116622 100",
+  "rival-5 riding 1955.134131 -5.424767 100",
+  "rival-6 riding 1962.996675 -5.410052 100",
+  "police-0 wrecked 648.046859 -6.436808 100",
+  "police-1 riding 1976.736730 5.384842 100",
+  "police-2 riding 2750.000000 -5.238117 100",
+  "police-3 riding 3700.000000 -4.800000 100",
+  "police-4 riding 4800.000000 -4.800000 100",
+  "police-5 riding 5500.000000 -7.000000 100",
+]
+`;
+
+exports[`kathmandu on normal plays as it always has 1`] = `
+[
+  3600,
+  -483968483,
+  0,
+  "player riding 1756.588418 4.920369 80",
+  "rival-0 riding 1824.282291 5.400252 100",
+  "rival-1 riding 1794.740736 5.415303 100",
+  "rival-2 riding 1845.434564 5.400148 100",
+  "rival-3 riding 1728.371533 4.331884 77.78",
+  "rival-4 riding 1857.674065 5.400012 100",
+  "rival-5 crashed 1545.427382 -1.685454 40",
+  "rival-6 riding 1919.332478 5.382266 100",
+  "police-0 wrecked 648.046859 -6.436808 100",
+  "police-1 riding 1938.639905 5.382688 100",
+  "police-2 riding 2750.000000 -5.238117 100",
+  "police-3 riding 3700.000000 -4.800000 100",
+  "police-4 riding 4800.000000 -4.800000 100",
+  "police-5 riding 5500.000000 -7.000000 100",
+]
+`;
+
+exports[`mustang on easy plays as it always has 1`] = `
+[
+  3600,
+  -694275471,
+  0,
+  "player riding 1889.197911 1.079150 100",
+  "rival-0 riding 1767.890019 -0.632799 100",
+  "rival-1 riding 1739.800476 0.409131 100",
+  "rival-2 riding 1761.351307 0.409131 100",
+  "rival-3 riding 1806.508627 -1.569136 100",
+  "rival-4 riding 1811.127574 0.290016 100",
+  "rival-5 riding 1819.156457 1.450466 100",
+  "rival-6 riding 1838.562195 0.463166 100",
+  "police-0 riding 5300.000000 -5.400000 100",
+]
+`;
+
+exports[`mustang on hard plays as it always has 1`] = `
+[
+  3600,
+  2112475603,
+  0,
+  "player riding 1491.634272 5.166517 60",
+  "rival-0 riding 1750.907812 5.127201 100",
+  "rival-1 riding 1714.729243 5.209538 100",
+  "rival-2 riding 1746.165361 5.209538 100",
+  "rival-3 riding 1801.671844 5.129240 100",
+  "rival-4 riding 1646.452523 5.166264 81.82",
+  "rival-5 riding 1809.410521 4.561273 100",
+  "rival-6 riding 1856.723180 4.541245 100",
+  "police-0 riding 1929.071077 -0.534452 100",
+  "police-1 riding 5300.000000 -5.400000 100",
+]
+`;
+
+exports[`mustang on normal plays as it always has 1`] = `
+[
+  3600,
+  -1085498953,
+  0,
+  "player riding 1679.246675 -1.848934 80",
+  "rival-0 riding 1779.084034 -0.793951 100",
+  "rival-1 riding 1732.640264 0.409131 100",
+  "rival-2 riding 1764.619095 0.409131 100",
+  "rival-3 riding 1800.314724 -2.538231 100",
+  "rival-4 riding 1803.833734 -1.548991 100",
+  "rival-5 riding 1827.655521 -1.178184 100",
+  "rival-6 riding 1828.854107 -1.745476 100",
+  "police-0 riding 1913.162364 -5.662603 100",
+  "police-1 riding 5300.000000 -5.400000 100",
+]
+`;
+
+exports[`pokhara on easy plays as it always has 1`] = `
+[
+  3600,
+  -1036710356,
+  4.999999999999999,
+  "player riding 1882.151197 -0.067262 100",
+  "rival-0 riding 1778.228192 2.117184 100",
+  "rival-1 riding 1685.332831 4.198196 100",
+  "rival-2 riding 1707.996652 0.031004 100",
+  "rival-3 riding 1810.514739 0.000128 100",
+  "rival-4 riding 1790.901775 -1.033155 100",
+  "rival-5 riding 1784.421786 0.000183 100",
+  "rival-6 riding 1809.025075 1.033448 100",
+  "police-0 riding 1904.328781 -7.600000 100",
+]
+`;
+
+exports[`pokhara on hard plays as it always has 1`] = `
+[
+  3600,
+  -739733271,
+  0,
+  "player riding 1612.068059 -3.049402 80",
+  "rival-0 riding 1645.104145 0.025311 77.78",
+  "rival-1 riding 1671.756324 -2.015463 100",
+  "rival-2 riding 1703.090088 -2.023560 100",
+  "rival-3 riding 1495.515641 -6.223817 55.56",
+  "rival-4 riding 1774.301920 -1.033312 100",
+  "rival-5 riding 1758.171279 -2.066858 100",
+  "rival-6 riding 1796.023868 -2.066663 100",
+  "police-0 wrecked 1405.224264 -3.497646 100",
+  "police-1 riding 1901.147993 -7.600000 100",
+  "police-2 riding 3050.000000 -7.600000 100",
+  "police-3 riding 4650.000000 -7.600000 100",
+  "police-4 riding 5850.000000 -7.600000 100",
+]
+`;
+
+exports[`pokhara on normal plays as it always has 1`] = `
+[
+  3600,
+  129383790,
+  0,
+  "player riding 1868.268008 -0.056214 100",
+  "rival-0 riding 1820.323824 0.000181 100",
+  "rival-1 riding 1715.321767 0.001630 100",
+  "rival-2 riding 1734.201554 -0.016518 100",
+  "rival-3 riding 1834.826399 -3.099875 100",
+  "rival-4 riding 1841.402523 -4.134664 100",
+  "rival-5 riding 1799.302355 0.000012 100",
+  "rival-6 riding 1638.141419 -6.152335 80",
+  "police-0 wrecked 1279.271552 -3.332414 100",
+  "police-1 riding 1915.892752 -7.600000 100",
+  "police-2 riding 3050.000000 -7.600000 100",
+  "police-3 riding 4650.000000 -7.600000 100",
+  "police-4 riding 5850.000000 -7.600000 100",
+]
+`;
+
+exports[`prithvi on easy plays as it always has 1`] = `
+[
+  3600,
+  -804589174,
+  0,
+  "player riding 1670.958367 6.210609 80",
+  "rival-0 riding 1694.130606 -4.107821 100",
+  "rival-1 riding 1658.059897 5.179638 100",
+  "rival-2 riding 1681.007861 -5.141772 100",
+  "rival-3 riding 1726.612017 -5.151132 100",
+  "rival-4 riding 1733.448655 -5.156362 100",
+  "rival-5 riding 1748.199170 -5.166477 100",
+  "rival-6 riding 1778.762244 4.133564 100",
+  "police-0 riding 2700.000000 -7.600000 100",
+]
+`;
+
+exports[`prithvi on hard plays as it always has 1`] = `
+[
+  3600,
+  1351842833,
+  0,
+  "player riding 1673.431286 -1.018051 80",
+  "rival-0 riding 1777.681759 -5.166176 100",
+  "rival-1 riding 1612.078626 -1.016966 85.19",
+  "rival-2 riding 1723.372000 -3.861092 100",
+  "rival-3 riding 1701.654872 -0.325919 77.78",
+  "rival-4 riding 1808.160783 -3.162198 100",
+  "rival-5 riding 1804.959127 -3.493972 100",
+  "rival-6 riding 1833.984447 -3.085262 100",
+  "police-0 riding 1711.781771 -1.741459 100",
+  "police-1 riding 2700.000000 -7.600000 100",
+  "police-2 riding 4100.000000 -7.600000 100",
+  "police-3 riding 6500.000000 -7.600000 100",
+]
+`;
+
+exports[`prithvi on normal plays as it always has 1`] = `
+[
+  3600,
+  599701069,
+  24,
+  "player riding 1731.813700 -2.062097 80",
+  "rival-0 riding 1778.971444 -5.035019 100",
+  "rival-1 riding 1698.624094 -0.779611 100",
+  "rival-2 riding 1598.491090 -3.094875 85.19",
+  "rival-3 riding 1814.534501 -5.166542 100",
+  "rival-4 riding 1809.081503 -6.227782 100",
+  "rival-5 riding 1653.121166 -1.009185 80",
+  "rival-6 riding 1833.673469 -5.167155 100",
+  "police-0 riding 1741.877985 -3.108256 100",
+  "police-1 riding 2700.000000 -7.600000 100",
+  "police-2 riding 4100.000000 -7.600000 100",
+  "police-3 riding 6500.000000 -7.600000 100",
+]
+`;
+
+exports[`sindhuli on easy plays as it always has 1`] = `
+[
+  3600,
+  -1469146135,
+  0,
+  "player riding 1654.115350 -1.192441 100",
+  "rival-0 riding 1646.744523 -2.309616 100",
+  "rival-1 riding 1512.771122 -2.334798 100",
+  "rival-2 riding 1522.689087 2.269490 100",
+  "rival-3 riding 1676.685558 -1.202220 100",
+  "rival-4 riding 1530.113971 0.892747 81.82",
+  "rival-5 riding 1629.863706 -1.168309 100",
+  "rival-6 riding 1511.458233 2.282836 80",
+  "police-0 riding 3600.000000 -6.000000 100",
+]
+`;
+
+exports[`sindhuli on hard plays as it always has 1`] = `
+[
+  3600,
+  799100960,
+  0,
+  "player riding 1489.561588 -2.306672 80",
+  "rival-0 riding 1546.419636 -2.280404 77.78",
+  "rival-1 riding 1510.461331 -2.333924 100",
+  "rival-2 riding 1527.945428 -3.477449 100",
+  "rival-3 riding 1593.685628 2.295262 77.78",
+  "rival-4 crashed 1594.552445 -0.832272 81.82",
+  "rival-5 riding 1621.599390 -1.154994 100",
+  "rival-6 riding 1642.453646 1.140006 100",
+  "police-0 riding 1667.673805 -6.055548 100",
+  "police-1 riding 3600.000000 -6.000000 100",
+  "police-2 riding 5750.000000 -6.000000 100",
+]
+`;
+
+exports[`sindhuli on normal plays as it always has 1`] = `
+[
+  3600,
+  2036712603,
+  0,
+  "player riding 1558.836888 1.146551 80",
+  "rival-0 riding 1676.687480 1.100573 100",
+  "rival-1 riding 1515.684380 1.115433 100",
+  "rival-2 riding 1531.224763 1.123000 100",
+  "rival-3 riding 1692.451087 1.152407 100",
+  "rival-4 riding 1529.442004 -0.006271 81.82",
+  "rival-5 riding 1642.110065 1.144473 100",
+  "rival-6 riding 1650.190927 1.124501 100",
+  "police-0 riding 1742.839479 0.010456 100",
+  "police-1 riding 3600.000000 -6.000000 100",
+  "police-2 riding 5750.000000 -6.000000 100",
+]
+`;

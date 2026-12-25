@@ -102,7 +102,7 @@ export function Dash({ d }: { d: HudData }) {
         <g transform="translate(555 78) scale(.62)">
           <Gauge x={0} y={0} label={t.stamina} value={d.stamina} color="#24592c" />
           <Gauge x={0} y={38} label={t.bike} value={d.frame} color="#1c3f78" />
-          <text x="0" y="92" fontSize="21" fill="#1f2a1c" data-testid="distance">{n((d.gone / 1000).toFixed(1))} / {n((d.total / 1000).toFixed(1))} {t.km}</text>
+          <text x="0" y="92" fontSize="21" fill="#1f2a1c" data-testid="distance">{d.trip ? d.trip.total : <>{n((d.gone / 1000).toFixed(1))} / {n((d.total / 1000).toFixed(1))} {t.km}</>}</text>
           <text x="0" y="123" fontSize="17" fill="#1f2a1c">{d.weapon}</text>
         </g>
         <Lamp x={556} y={40} on={d.signal === -1} color="#4ade6a"><path d="M549 40l7-6v4h6v4h-6v4Z" /></Lamp>

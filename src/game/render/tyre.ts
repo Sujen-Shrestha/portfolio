@@ -9,6 +9,14 @@ export const TYRES: Record<string, { r: number; w: number; top: number }> = {
 const TIPPED: Record<string, number> = { stagger: 0.24, "punch-0": 0.1, "punch-1": -0.02, "punch-2": -0.12, "kick-0": 0.1, "kick-1": 0.16, "kick-2": 0.2, "cheer-0": 0.03, "cheer-1": -0.03 };
 const tipped = (pose: string): number | null => (pose.startsWith("lean") ? -Number(pose.slice(4)) * 0.24 : TIPPED[pose] ?? (pose.endsWith("h") ? (tipped(pose.slice(0, -1))! + tipped(pose.slice(0, -2) + (Number(pose.slice(-2, -1)) + 1))!) / 2 : null) ?? (/^(lathi|chain|umbrella)-/.test(pose) ? [0.12, 0, -0.14][Number(pose.slice(-1))] : null));
 
+/** Where a point on the upright bike, in metres right of and above its foot, is in a drawing; and how far it is turned, clockwise. */
+export function onBike(frame: string, flip: boolean, turn: number, x: number, y: number) {
+  const pose = frame.split("/")[1], m = flip ? -1 : 1, tip = -(pose === undefined ? 0 : tipped(pose) ?? 0);
+  // Tipped about a point just under the road, like the tyre, then mirrored, then turned about its foot.
+  const px = m * (m * x * Math.cos(tip) + (y + 0.1) * Math.sin(tip)), py = (y + 0.1) * Math.cos(tip) - m * x * Math.sin(tip) - 0.1;
+  return { x: px * Math.cos(turn) + py * Math.sin(turn), y: py * Math.cos(turn) - px * Math.sin(turn), turn: turn + m * tip };
+}
+
 /** Angle between one row of tread and the next; every fourth carries a light stripe. */
 export const STEP = Math.PI / 6;
 /** Radians a second the tread seems to turn at: true to start with, then held where the eye can still follow it. */

@@ -31,6 +31,7 @@ test("the whole game can be worked from the keyboard, even after a click on the 
   await page.keyboard.press("Escape");
   await expect(button(page, /^Play/)).toBeFocused();
   await page.keyboard.press("Enter");
+  await state(page, "choose"); await page.keyboard.press("ArrowRight"); await page.keyboard.press("Enter");
   await state(page, "maps");
   await page.keyboard.press("ArrowDown");
   await expect(button(page, /Kathmandu/)).toHaveAttribute("aria-pressed", "true");
@@ -50,6 +51,7 @@ test("the end fades out and the painting fades in, then the arrows and Enter cho
   await short(page);
   await open(page);
   await page.keyboard.press("Enter");
+  await state(page, "choose"); await page.keyboard.press("ArrowRight"); await page.keyboard.press("Enter");
   await state(page, "maps");
   await page.keyboard.press("Enter");
   await state(page, "racing");
@@ -88,7 +90,7 @@ for (const [name, device] of PHONES) test(`${name} can play by touch, with the g
   await expect(page.getByRole("button", { name: "Close Sadak Raja" })).toBeVisible();
   await button(page, "Best times").tap(); await page.waitForTimeout(400); await inside(".sr-pick"); await page.screenshot({ path: `test-results/${id}-records.png` });
   await button(page, "Back").tap();
-  await button(page, /^Play/).tap();
+  await button(page, /^Play/).tap(); await button(page, /^Levels/).tap();
   await state(page, "maps");
   await page.waitForTimeout(400);
   await inside(".sr-pick, .sr-actions button");
@@ -122,12 +124,12 @@ for (const [name, device] of PHONES) test(`${name} can play by touch, with the g
 
 for (const [width, height] of [[360, 640], [390, 664], [430, 860]]) test(`upright at ${width}x${height}, nothing in the race covers anything else`, async ({ browser }, info) => {
   const page = await (await browser.newContext({ ...devices["Pixel 7"], viewport: { width, height }, baseURL: info.project.use.baseURL })).newPage();
-  await page.addInitScript(() => localStorage.setItem("sadak-raja:save", JSON.stringify({ version: 1, money: 0, best: {}, language: "en", map: "mustang" })));
+  await page.addInitScript(() => localStorage.setItem("sadak-raja:save", JSON.stringify({ version: 1, money: 0, best: {}, language: "en", map: "mustang", news: 1 })));
   await page.route(/ui\/Game\.tsx/, async (r) => { const res = await r.fetch(), body = await res.text(), next = body.replace("race.current = createRace(", "race.current = window.__race = createRace("); if (next === body) throw new Error("no race to hold"); await r.fulfill({ response: res, body: next }); });
   await page.goto("/");
   await page.getByRole("button", { name: "Close About me" }).tap();
   await page.getByRole("button", { name: "Sadak Raja" }).first().tap();
-  await button(page, /^Play/).tap(); await state(page, "maps"); await button(page, "Ride").tap(); await state(page, "racing");
+  await button(page, /^Play/).tap(); await button(page, /^Levels/).tap(); await state(page, "maps"); await button(page, "Ride").tap(); await state(page, "racing");
   // Safari ignores the scale of HTML inside an SVG: mirrors came out huge and the map blank.
   await expect(game(page).locator("foreignObject")).toHaveCount(0);
   const apart = (want: string[]) => page.evaluate((want) => {
@@ -163,7 +165,7 @@ test("an older phone, whose card takes no picture over 4096 across, still draws 
   await page.goto("/");
   await page.getByRole("button", { name: "Close About me" }).tap();
   await page.getByRole("button", { name: "Sadak Raja" }).first().tap();
-  await button(page, /^Play/).tap(); await state(page, "maps"); await button(page, "Ride").tap(); await state(page, "racing");
+  await button(page, /^Play/).tap(); await button(page, /^Levels/).tap(); await state(page, "maps"); await button(page, "Ride").tap(); await state(page, "racing");
   await expect(game(page).locator(".sr-map")).toBeVisible();
   const seen = () => page.evaluate(() => ({ card: !!document.querySelector<HTMLCanvasElement>(".sadak canvas:not(.sr-glass)")!.getContext("webgl2"), tallest: (window as never as { tallest: number }).tallest }));
   await expect.poll(async () => (await seen()).tallest).toBeGreaterThan(1024);

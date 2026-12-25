@@ -60,11 +60,11 @@ export const section = (map: MapDef, i: number) => get(map).sections[Math.max(0,
 
 /** Height of the land at any distance from the road, for standing things on it. */
 export function groundAt(map: MapDef, i: number, x: number): number {
-  const [l, r] = edges(map, i), s = map.segments[i];
+  const s = map.segments[i], h = s.half ?? halfOf(map), m = s.mid ?? 0, l = s.ways ? s.ways[0].x - s.ways[0].half : m - h, r = s.ways ? s.ways[1].x + s.ways[1].half : m + h;
   if (x >= l - (s.deck ? 0.8 : VERGE) && x <= r + (s.deck ? 0.8 : VERGE)) return s.y + (s.tilt && !s.ways ? s.tilt * CAMBER * Math.max(l, Math.min(r, x)) : 0);
   const pts = x > 0 ? section(map, i).right : section(map, i).left;
   for (let k = 1; k < pts.length; k++) {
-    const [x0, y0] = pts[k - 1], [x1, y1] = pts[k];
+    const x0 = pts[k - 1][0], y0 = pts[k - 1][1], x1 = pts[k][0], y1 = pts[k][1];
     if (Math.abs(x) <= Math.abs(x1)) return y0 + ((y1 - y0) * (Math.abs(x) - Math.abs(x0))) / Math.max(0.01, Math.abs(x1) - Math.abs(x0));
   }
   return pts[pts.length - 1][1];

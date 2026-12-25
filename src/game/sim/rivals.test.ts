@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { createRace, IDLE, step } from "./race";
 import { flatMap, seeds } from "./testkit";
 import { BIKES } from "../data/bikes";
+import { RULES } from "../data/difficulty";
 import { RIVALS } from "../data/rivals";
 import { POKHARA } from "../data/pokhara";
 import type { Input } from "./types";
@@ -63,7 +64,7 @@ test("hitting a cow crashes the rider and leaves the cow unbothered", () => {
   const s = createRace({ map: flatMap(), seed: 1, playerBike: BIKES.commuter, rivals: 0 });
   s.phase = "racing";
   const cow = { id: 1, kind: "cow" as const, z: 60, x: 0, speed: 0, w: 1.1, l: 2.2 };
-  s.level = "hard"; // elsewhere a cow only shoves
+  s.rules = RULES.hard; // elsewhere a cow only shoves
   s.vehicles = [{ ...cow }];
   Object.assign(s.riders[0], { x: 0, speed: 20 });
   let crashed = false;

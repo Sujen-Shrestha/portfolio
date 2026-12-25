@@ -102,7 +102,7 @@ export function placeSites(segments: Segment[], sites: Site[], marks: Marks, gro
 
 /** What stands in one part of a route, in place of the usual. */
 type Zone = { from: number; to: number; left?: string[]; right?: string[]; town?: string[]; hill?: string[] };
-type Dress = {
+export type Dress = {
   patrols: number[];
   seed: number; half: number;
   left: string[]; right: string[]; town: string[]; hill: string[];

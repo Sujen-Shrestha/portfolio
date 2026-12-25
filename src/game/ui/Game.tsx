@@ -6,36 +6,43 @@ import { BIKES } from "../data/bikes";
 import { mapById } from "../data/maps";
 import { createKeyboard } from "../input/keyboard";
 import { createAudio } from "../audio/audio";
-import { loadAssets, loadPlace } from "../load";
+import { placeOf } from "../data/legs";
+import { fetchPlace, loadAssets, loadPlace, usePlace } from "../load";
 import { createLoop } from "../loop";
 import { createScene, type Scene } from "../render/scene";
-import { loadSave, raceSeconds, settle, writeSave, type Save } from "../save";
+import { loadSave, NEWS, raceSeconds, settle, settleTrip, writeSave, type Save } from "../save";
 import { OUTRO } from "../render/outro";
 import { createRace, position, step } from "../sim/race";
 import { createForecast } from "../sim/standings";
-import type { RaceState } from "../sim/types";
+import { aheadMap, crossed, nextLeg, startTrip, type Trip } from "../sim/trip";
+import type { MapDef, RaceState } from "../sim/types";
+import { Choose } from "./Choose";
 import { Hud } from "./Hud";
 import { readHud, type HudData } from "./readHud";
 import { paintMirror } from "../render/mirror";
 import { Loading, PlaceLoading } from "./Loading";
 import { Maps } from "./Maps";
 import { Menu } from "./Menu";
-import { Paused, Sheet } from "./Overlays";
+import { News, Paused, Sheet } from "./Overlays";
 import { nextFocus, wayOf } from "./nav";
 import { Records } from "./Records";
 import { Settings } from "./Settings";
 import { handheld, Touch } from "./Touch";
 import { Lang } from "./lang";
 import { TEXT } from "../text";
-import { endingArt, readResult, Results, type Result } from "./Results";
+import { endingArt, readResult, readTrip, Results, type Result } from "./Results";
 import { track } from "../../analytics";
 
 /** The browser's own, not the game's. */
 const screen_ = () => window.screen?.orientation as unknown;
-type Screen = "loading" | "failed" | "menu" | "maps" | "records" | "settings" | "place" | "racing" | "paused" | "over";
+type Screen = "loading" | "news" | "failed" | "menu" | "choose" | "maps" | "records" | "settings" | "place" | "racing" | "gate" | "stuck" | "paused" | "over";
+/** The bike has the keyboard: on the road, about to be, or passing from one place to the next. */
+const riding = (s: Screen) => s === "racing" || s === "place" || s === "gate";
 const FAREWELL = OUTRO + 20; // ticks before the results, while the camera pulls back
 const DIM = 34; // of those, how many the picture takes to fade out
 const HANDS_OFF = 350; // ms before a key can press anything on the results, as fists are still flying
+const GATE_MS = 480; // for the dark to close over a gate
+const GATE_LATE = 6000; // ms in the dark before offering a way out
 const PLACE_MS = 1300; // long enough to enjoy the painting
 
 export default function Game({ active }: { active: boolean }) {
@@ -43,6 +50,9 @@ export default function Game({ active }: { active: boolean }) {
   const [screen, setScreen] = useState<Screen>("loading");
   const [hud, setHud] = useState<HudData | null>(null);
   const race = useRef<RaceState | null>(null), scene = useRef<Scene | null>(null);
+  /** A ride without end, or null in an ordinary race. The road beyond the next gate is made ready on the way. */
+  const trip = useRef<Trip | null>(null), ahead = useRef<{ leg: number; map?: MapDef } | null>(null);
+  const passing = useRef(false), away = useRef(false); // through a gate this moment; and whether the player looked elsewhere meanwhile
   const keys = useRef<ReturnType<typeof createKeyboard> | null>(null);
   const loop = useRef<ReturnType<typeof createLoop> | null>(null);
   const [progress, setProgress] = useState(0);
@@ -66,7 +76,11 @@ export default function Game({ active }: { active: boolean }) {
 
   const load = useCallback(() => {
     setScreen("loading");
-    loadAssets(setProgress, saveRef.current.language).then(() => setScreen("menu"), () => setScreen("failed"));
+    loadAssets(setProgress, saveRef.current.language).then(() => {
+      const s = saveRef.current, unread = s.news < NEWS;
+      if (unread) keep({ ...s, news: NEWS });
+      setScreen(unread ? "news" : "menu");
+    }, () => setScreen("failed"));
   }, []);
   useEffect(load, [load]);
 
@@ -77,12 +91,51 @@ export default function Game({ active }: { active: boolean }) {
     setDim(false);
   }, []);
 
+  /** Money and distance are still to be written down for this trip. */
+  const owed = useRef(false);
+  const bank = useCallback(() => {
+    const t = trip.current;
+    if (!t || !owed.current) return;
+    owed.current = false;
+    keep(settleTrip(saveRef.current, crossed(t) ? { ...t, reached: t.reached + 1 } : t)); // stopped at the gate: that place was reached
+  }, [keep]);
+  const hold = (t: Trip) => { trip.current = t; race.current = t.race; ahead.current = null; };
+  /** From one place to the next, in the dark between them. If its scenery will not come, wait: the trip is not lost. */
+  const gate = useCallback(async (afresh = false) => {
+    const t = trip.current!, place = placeOf(t.leg + 1), still = (q: Trip) => alive.current && trip.current === q;
+    passing.current = true;
+    setScreen("gate");
+    const dark = new Promise((r) => setTimeout(r, GATE_MS));
+    try { await Promise.race([fetchPlace(place, afresh), new Promise((_, late) => setTimeout(late, GATE_LATE))]); } catch { await dark; if (still(t)) setScreen("stuck"); return; }
+    await dark;
+    if (!still(t)) return;
+    await usePlace(place);
+    const n = nextLeg(t, ahead.current?.leg === t.leg + 1 ? ahead.current.map : undefined);
+    hold(n);
+    scene.current?.enter();
+    // The first frames of a new road take longest. Get them over with unseen, until they run smoothly.
+    for (let i = 0, smooth = 0, last = performance.now(); i < 12 && smooth < 2 && still(n); i++) {
+      scene.current?.draw(n.race, 1);
+      await new Promise((r) => { const t = setTimeout(r, 100); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r); }); }); // a hidden page has no frames
+      const t = performance.now();
+      smooth = t - last < 25 ? smooth + 1 : 0;
+      last = t;
+    }
+    if (!still(n)) return;
+    passing.current = false;
+    setHud(readHud(n.race, saveRef.current.language, n));
+    setOpening(true);
+    const here = focused.current && document.hasFocus() && !document.hidden && !away.current;
+    away.current = false;
+    setScreen(here ? "racing" : "paused");
+  }, []);
+
   // Engine lifetime: everything started here is stopped when the window closes.
   useEffect(() => {
     const el = root.current!;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const sc = (scene.current = createScene(canvas.current!, { reducedMotion }));
-    const kb = (keys.current = createKeyboard(el, () => now.current === "racing" || now.current === "place"));
+    const kb = (keys.current = createKeyboard(el, () => riding(now.current)));
     const au = (audio.current = createAudio());
     au.setSound(saveRef.current.sound);
     au.setLanguage(saveRef.current.language);
@@ -96,25 +149,34 @@ export default function Game({ active }: { active: boolean }) {
     };
     const lp = (loop.current = createLoop({
       step() {
-        const s = race.current!;
+        if (passing.current) return;
+        const s = race.current!, t = trip.current;
         step(s, { player: kb.read(!!s.riders[0].weapon) });
         sc.notice(s);
         const home = s.riders[0].mode === "finished";
-        if (s.tick % 6 === 0 && s.phase !== "over") setHud(readHud(s, saveRef.current.language));
+        if (s.tick % 6 === 0 && s.phase !== "over") setHud(readHud(s, saveRef.current.language, t));
+        if (t && s.tick % 30 === 0 && !ahead.current && s.riders[0].z > s.map.length * 0.4) {
+          const next = (ahead.current = { leg: t.leg + 1 } as { leg: number; map?: MapDef });
+          fetchPlace(placeOf(next.leg)).catch(() => {}); // asked for again at the gate
+          (window.requestIdleCallback ?? setTimeout)(() => { if (ahead.current === next) next.map = aheadMap(t); });
+        }
         after = s.phase === "over" ? after + 1 : 0;
         au.update(s);
+        if (t && crossed(t)) { after = 0; void gate(); return; }
         if (after > 1 && home) forecast.current?.advance(24);
         if (after === FAREWELL - DIM) setDim(true);
         if (after === FAREWELL) showResult();
         // Bank the result at the line; only the results screen waits.
         if (after !== 1) return;
-        const before = saveRef.current, next = settle(before, s), done = readResult(s, before, next);
+        owed.current = false;
+        const before = saveRef.current, next = t ? settleTrip(before, t) : settle(before, s), done = t ? readTrip(t, before, next) : readResult(s, before, next);
         keep(next);
         setResult(done);
         new Image().src = endingArt(done.outcome, done.place, done.edge, done.turn); // on its way before the fade ends
         forecast.current = home ? createForecast(s) : null;
         setHud(null); // nothing left to steer: clear the view
-        if (done.outcome === "busted") track("game_busted", { map: s.map.id });
+        if (t) track("game_trip_ended", { place: s.map.id, outcome: done.outcome, metres: done.trip!.m, places: t.reached });
+        else if (done.outcome === "busted") track("game_busted", { map: s.map.id });
         else track("game_race_finished", { map: s.map.id, outcome: done.outcome, position: position(s, "player"), seconds: raceSeconds(s) });
       },
       draw(alpha) {
@@ -133,12 +195,19 @@ export default function Game({ active }: { active: boolean }) {
     }));
     const ro = new ResizeObserver(fit);
     ro.observe(el);
-    return () => { lp.stop(); kb.dispose(); ro.disconnect(); sc.dispose(); au.dispose(); race.current = null; alive.current = false; };
-  }, [keep, showResult]);
+    // The page may never come back from here; if it does, the trip goes on and is written down when it ends.
+    let kept: Save | null = null;
+    const gone = () => { if (trip.current && owed.current) { kept = saveRef.current; bank(); } };
+    const back = (e: PageTransitionEvent) => { if (e.persisted && kept) { keep(kept); owed.current = true; } kept = null; };
+    window.addEventListener("pagehide", gone);
+    window.addEventListener("pageshow", back);
+    return () => { bank(); window.removeEventListener("pagehide", gone); window.removeEventListener("pageshow", back); lp.stop(); kb.dispose(); ro.disconnect(); sc.dispose(); au.dispose(); race.current = trip.current = null; passing.current = away.current = false; alive.current = false; };
+  }, [keep, showResult, gate, bank]);
 
   const pause = useCallback(() => {
     keys.current?.clear();
-    if (now.current !== "racing") return;
+    if (now.current === "gate") away.current = true; // paused as soon as it is through
+    if (now.current !== "racing" || passing.current) return;
     if (race.current?.phase === "over") showResult(); else setScreen("paused");
   }, [showResult]);
 
@@ -146,8 +215,8 @@ export default function Game({ active }: { active: boolean }) {
   const takeFocus = useCallback(() => {
     const el = root.current;
     if (!el || !focused.current || document.querySelector(".search-overlay")) return;
-    const riding = now.current === "racing" || now.current === "place" || now.current === "loading";
-    (riding ? el : el.querySelector<HTMLElement>("[data-first]") ?? el.querySelector<HTMLElement>(".sr-btn.hot") ?? el).focus({ preventScroll: true });
+    const busy = riding(now.current) || now.current === "loading";
+    (busy ? el : el.querySelector<HTMLElement>("[data-first]") ?? el.querySelector<HTMLElement>(".sr-btn.hot") ?? el).focus({ preventScroll: true });
   }, []);
 
   useEffect(() => {
@@ -179,9 +248,9 @@ export default function Game({ active }: { active: boolean }) {
     const hide = () => { if (document.hidden) pause(); };
     /** Off the road, arrows move between the buttons and Enter presses one, whatever has the keyboard. */
     const menuKey = (e: KeyboardEvent) => {
-      const riding = now.current === "racing" || now.current === "place", press = e.key === "Enter" || e.key === " ", way = wayOf(e);
-      if (riding && way) setTouch(false);
-      if (riding || e.ctrlKey || e.metaKey || e.altKey || (!press && !way)) return;
+      const busy = riding(now.current), press = e.key === "Enter" || e.key === " ", way = wayOf(e);
+      if (busy && way) setTouch(false);
+      if (busy || e.ctrlKey || e.metaKey || e.altKey || (!press && !way)) return;
       const all = [...el.querySelectorAll<HTMLElement>("button:not(.sr-corner)")].filter((b) => b.offsetParent), on = document.activeElement as HTMLElement, at = all.indexOf(on);
       const main = el.querySelector<HTMLElement>("[data-first]") ?? el.querySelector<HTMLElement>(".sr-btn.hot");
       if (press) {
@@ -198,12 +267,12 @@ export default function Game({ active }: { active: boolean }) {
     const key = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") return void setTimeout(pause); // once search is open
       if (e.code === "KeyF" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) { e.preventDefault(); return fullscreen(); }
-      if (e.key !== "Escape" || (now.current !== "racing" && now.current !== "paused" && now.current !== "over" && now.current !== "settings" && now.current !== "maps" && now.current !== "records")) return menuKey(e);
+      if (e.key !== "Escape" || (now.current !== "racing" && now.current !== "gate" && now.current !== "choose" && now.current !== "paused" && now.current !== "over" && now.current !== "settings" && now.current !== "maps" && now.current !== "records" && now.current !== "news")) return menuKey(e);
       e.preventDefault();
       e.stopPropagation();
-      if (now.current === "racing") pause();
+      if (now.current === "racing" || now.current === "gate") pause();
       else if (now.current === "settings") setScreen(back.current);
-      else setScreen(now.current === "paused" ? "racing" : "menu");
+      else setScreen(now.current === "paused" ? "racing" : now.current === "maps" ? "choose" : "menu");
     };
     // A click on bare desktop or title bar leaves the keyboard with nobody: take it back, first press included.
     const stray = (e: KeyboardEvent) => {
@@ -236,14 +305,19 @@ export default function Game({ active }: { active: boolean }) {
     return () => document.removeEventListener("fullscreenchange", change);
   }, [pause, takeFocus]);
 
-  const play = async () => {
+  const endless = useRef(false);
+  /** Leaving a trip halfway still counts how far it went. */
+  const leave = () => { bank(); trip.current = null; passing.current = false; };
+  const play = async (forever = false) => {
+    leave();
+    endless.current = forever;
     audio.current?.resume(); // the click that lets the browser play sound
     if (handheld() && document.fullscreenEnabled && !document.fullscreenElement) // a phone turns on its side where it can
       root.current?.requestFullscreen({ navigationUI: "hide" }).then(() => (screen_() as { lock?: (o: string) => Promise<void> })?.lock?.("landscape")).catch(() => {});
     setScreen("place");
     setProgress(0.15);
     const hold = new Promise((r) => setTimeout(r, PLACE_MS));
-    const map = mapById(saveRef.current.map);
+    const seed = Date.now() | 0, map = forever ? startTrip(seed, BIKES.commuter).race.map : mapById(saveRef.current.map);
     try { await loadPlace(map.id); } catch { if (alive.current) setScreen("failed"); return; }
     // The very first frames take a second to paint. Get that over with behind the picture.
     const trial = createRace({ map, seed: 1, playerBike: BIKES.commuter });
@@ -254,15 +328,17 @@ export default function Game({ active }: { active: boolean }) {
     if (alive.current) setProgress(1);
     await hold;
     if (!alive.current) return;
-    begin();
+    begin(seed);
   };
-  const begin = () => {
-    race.current = createRace({ map: mapById(saveRef.current.map), seed: Date.now() | 0, playerBike: BIKES.commuter, level: saveRef.current.level });
+  const begin = (seed = Date.now() | 0) => {
+    passing.current = away.current = false;
+    if (endless.current) { hold(startTrip(seed, BIKES.commuter)); owed.current = true; }
+    else race.current = createRace({ map: mapById(saveRef.current.map), seed, playerBike: BIKES.commuter, level: saveRef.current.level });
     scene.current?.reset();
     setDim(false);
     setOpening(true);
-    setHud(readHud(race.current, saveRef.current.language));
-    track("game_race_started", { map: race.current.map.id, level: saveRef.current.level });
+    setHud(readHud(race.current!, saveRef.current.language, trip.current));
+    if (trip.current) track("game_trip_started"); else track("game_race_started", { map: race.current!.map.id, level: saveRef.current.level });
     setScreen(focused.current && document.hasFocus() ? "racing" : "paused");
   };
   const change = (part: Partial<Save>) => {
@@ -270,7 +346,7 @@ export default function Game({ active }: { active: boolean }) {
     audio.current?.setSound(next.sound);
     audio.current?.setLanguage(next.language);
     scene.current?.setLanguage(next.language);
-    if (race.current) { scene.current?.draw(race.current, 1); setHud(readHud(race.current, next.language)); }
+    if (race.current) { scene.current?.draw(race.current, 1); setHud(readHud(race.current, next.language, trip.current)); }
     keep(next);
   };
   const settings = (from: typeof back.current) => { back.current = from; setScreen("settings"); };
@@ -280,19 +356,23 @@ export default function Game({ active }: { active: boolean }) {
     <Lang.Provider value={save.language}>
     <div className="sadak" lang={save.language} ref={root} tabIndex={-1} data-state={screen} data-touch={touch || undefined} data-handheld={handheld() || undefined}>
       <canvas ref={canvas} aria-label={t.raceView} />
-      {hud && (screen === "racing" || screen === "paused") && <Hud d={hud} />}
-      {touch && screen === "racing" && !dim && hud && <Touch keys={() => keys.current} onPause={pause} />}
+      {hud && (screen === "racing" || screen === "gate" || screen === "paused") && <Hud d={hud} />}
+      {touch && (screen === "racing" || screen === "gate") && !dim && hud && <Touch keys={() => keys.current} onPause={pause} />}
       {opening && <div className="sr-curtain open" onAnimationEnd={() => setOpening(false)} />}
       {dim && screen === "racing" && <div className="sr-curtain" />}
+      {(screen === "gate" || screen === "stuck") && <div className={screen === "stuck" ? "sr-curtain shut" : "sr-curtain"} />}
+      {screen === "stuck" && <Sheet title={t.failed}><div className="sr-actions"><button className="sr-btn hot" onClick={() => gate(true)}>{t.retry}</button><button className="sr-btn" onClick={() => { leave(); setScreen("menu"); }}>{t.quit}</button></div></Sheet>}
       {screen === "loading" && <Loading progress={progress} />}
       {screen === "failed" && <Sheet title={t.failed}><button className="sr-btn hot" onClick={load}>{t.retry}</button></Sheet>}
-      {screen === "menu" && <Menu save={save} persistent={persistent} onPlay={() => setScreen("maps")} onRecords={() => setScreen("records")} onSettings={() => settings("menu")} onLanguage={(language) => change({ language })} />}
-      {screen === "maps" && <Maps save={save} onPick={(map) => change({ map })} onLevel={(level) => change({ level })} onRide={play} onBack={() => setScreen("menu")} />}
+      {screen === "news" && <News onClose={() => setScreen("menu")} />}
+      {screen === "menu" && <Menu save={save} persistent={persistent} onPlay={() => setScreen("choose")} onRecords={() => setScreen("records")} onSettings={() => settings("menu")} onLanguage={(language) => change({ language })} />}
+      {screen === "choose" && <Choose save={save} onEndless={() => play(true)} onLevels={() => setScreen("maps")} onBack={() => setScreen("menu")} />}
+      {screen === "maps" && <Maps save={save} onPick={(map) => change({ map })} onLevel={(level) => change({ level })} onRide={() => play()} onBack={() => setScreen("choose")} />}
       {screen === "records" && <Records save={save} onLevel={(level) => change({ level })} onBack={() => setScreen("menu")} />}
       {screen === "settings" && <Settings save={save} persistent={persistent} midRace={back.current === "paused"} onChange={change} onBack={() => setScreen(back.current)} />}
-      {screen === "place" && <PlaceLoading map={mapById(save.map)} progress={progress} />}
-      {screen === "paused" && <Paused onResume={() => setScreen("racing")} onRestart={begin} onSettings={() => settings("paused")} onQuit={() => setScreen("menu")} />}
-      {screen === "over" && result && <Results r={result} save={save} persistent={persistent} onAgain={begin} onMaps={() => setScreen("maps")} onMenu={() => setScreen("menu")} />}
+      {screen === "place" && <PlaceLoading map={mapById(endless.current ? placeOf(1) : save.map)} progress={progress} />}
+      {screen === "paused" && <Paused onResume={() => setScreen("racing")} onRestart={() => (endless.current ? play(true) : begin())} onSettings={() => settings("paused")} onQuit={() => { leave(); setScreen("menu"); }} />}
+      {screen === "over" && result && <Results r={result} save={save} persistent={persistent} onAgain={() => (endless.current ? play(true) : begin())} onMaps={() => setScreen("maps")} onMenu={() => setScreen("menu")} />}
       {document.fullscreenEnabled && <button className="sr-corner" onMouseDown={(e) => e.preventDefault()} onClick={fullscreen} aria-label={full ? t.exitFullScreen : t.fullScreen} title={full ? t.exitFullScreen : t.fullScreen}>{full ? "✕" : "⛶"}</button>}
     </div>
     </Lang.Provider>

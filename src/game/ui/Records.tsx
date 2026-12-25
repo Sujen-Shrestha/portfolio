@@ -2,7 +2,7 @@ import { LEVELS, RULES } from "../data/difficulty";
 import { MAPS } from "../data/maps";
 import { PLACE_ART, THUMBS } from "../load";
 import { bestKey, topRuns, type Save } from "../save";
-import { nameIn } from "../text";
+import { metres, nameIn } from "../text";
 import { useText } from "./lang";
 import { clock } from "./Menu";
 
@@ -14,6 +14,10 @@ export function Records({ save, onLevel, onBack }: { save: Save; onLevel: (l: Sa
       <img className="sr-art" src={PLACE_ART[save.map] ?? PLACE_ART.pokhara} alt="" />
       <div className="sr-sheet">
         <h2>{t.records}</h2>
+        <section className="sr-trips" aria-label={t.longestTrips}>
+          <b>{t.longestTrips}</b>
+          {save.trips.length ? <ol>{save.trips.map((r, i) => <li key={i}><i>{n(i + 1)}</i><strong>{metres(r.m, l)}</strong><span>{t.placesReached}: {n(r.places)}</span></li>)}</ol> : <span>{t.noTrip}</span>}
+        </section>
         <div className="sr-picks">
           {MAPS.map((m) => { const runs = topRuns(save, bestKey(m, save.level)); return (
             <section key={m.id} className="sr-pick" aria-label={nameIn(l, m)}>

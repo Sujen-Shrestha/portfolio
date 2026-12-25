@@ -22,7 +22,7 @@ const sites: Site[] = [
   { id: "madhi", name: "Sindhulimadhi", nepali: "सिन्धुलीमाढी", z: 5350 },
   { id: "bardibas", name: "Bardibas", nepali: "बर्दिबास", z: 6250 },
 ];
-const marks: Marks = { nepalthok: { kind: "temple", x: 27, hill: 3, wide: 11 }, gadhi: { kind: "fort", x: 32, hill: 7, wide: 14 } };
+export const marks: Marks = { nepalthok: { kind: "temple", x: 27, hill: 3, wide: 11 }, gadhi: { kind: "fort", x: 32, hill: 7, wide: 14 } };
 segments.forEach((s, i) => { s.lake = 12 + Math.sin(i / 7) * 1.1 + 26 * Math.max(0, 1 - (i * 5) / 240); });
 /** Where a hillside may give way. */
 const SLIDES = [2520, 3700];

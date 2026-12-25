@@ -53,15 +53,35 @@ export async function loadAssets(onProgress: (fraction: number) => void, languag
   await Promise.all(jobs.map(([w, j]) => j.then(() => onProgress((done += w) / total))));
 }
 
-/** The picture is decoration: a race still starts without it. The scenery is not. */
-export async function loadPlace(id: string): Promise<void> {
-  const picture = image(PLACE_ART[id]).then(() => {}, () => {});
-  if (SHEETS[id]) { const [img, frames] = await Promise.all([image(SHEETS[id]), FRAMES[`./assets/sets/${id}.json`]()]); setPlaceSheet(frames, img); }
-  setNight(THEMES[mapById(id).theme].night ?? null);
+const fetched = new Map<string, Promise<[HTMLImageElement, unknown] | null>>();
+/** Download a place's scenery, ready to be used. Asking again is free, unless it failed; afresh asks anew beside a request that may be stuck, and takes whichever comes first. */
+export async function fetchPlace(id: string, afresh = false): Promise<void> {
+  const old = fetched.get(id);
+  let job = old;
+  if (!job || afresh) {
+    job = SHEETS[id] ? Promise.all([image(old ? `${SHEETS[id]}?again=${Date.now()}` : SHEETS[id]), FRAMES[`./assets/sets/${id}.json`]()]) : Promise.resolve(null);
+    if (old) job = Promise.race([old, job]);
+    fetched.set(id, job);
+    job.catch(() => { if (fetched.get(id) === job) fetched.delete(id); });
+  }
+  await job;
+}
+/** Make a downloaded place the one that is drawn. */
+export async function usePlace(id: string): Promise<void> {
+  const got = await fetched.get(id);
+  if (got) setPlaceSheet(got[1], got[0]);
+  for (const other of fetched.keys()) if (other !== id) fetched.delete(other); // one at a time is enough to hold
+  await setNight(THEMES[mapById(id).theme].night ?? null);
   getReady(THEMES[mapById(id).theme].foot);
   // Painted now, so that the race does not stop to do it.
   backdropOf(THEMES[mapById(id).theme]);
   for (const kind of ["tar", "dirt", "grass", "crazed", "ridged", ...(mapById(id).forks?.some((f) => f.left.brick || f.right.brick) ? ["brick" as const] : [])] as const) groundOf(kind);
   woundsOf(THEMES[mapById(id).theme]);
+}
+/** The picture is decoration: a race still starts without it. The scenery is not. */
+export async function loadPlace(id: string): Promise<void> {
+  const picture = image(PLACE_ART[id]).then(() => {}, () => {});
+  await fetchPlace(id);
+  await usePlace(id);
   await picture;
 }

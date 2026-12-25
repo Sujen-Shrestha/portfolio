@@ -1,4 +1,4 @@
-import type { Difficulty } from "../data/difficulty";
+import type { Difficulty, Rules } from "../data/difficulty";
 import type { Words } from "../text";
 
 /** Units: metres, seconds, m/s. x = 0 is the road centre, positive is right. */
@@ -109,6 +109,7 @@ export type MapDef = { id: string; /** Key for best times; change it when the ro
   /** Height of the hillsides; 1 is Pokhara. */ hills?: number;
   /** At most this many officers after the player at once, whatever the difficulty allows. */ pursuers?: number;
   /** A ring: the route ends about where it began. */ loop?: boolean;
+  /** What the gate at the end leads to, if the road goes on. */ gate?: Words;
   /** Where the road divides, and where hillsides may come down. */ forks?: Fork[]; slides?: number[];
   /** Strength of the crosswind, m/s sideways. */ wind?: number;
   /** Where officers wait, if not at the usual spots. */ patrols?: number[];
@@ -126,6 +127,8 @@ export type RaceState = {
   rng: number;
   map: MapDef;
   level: Difficulty;
+  /** How hard it is: those of the level, or a leg's own. */
+  rules: Rules;
   riders: Rider[];
   vehicles: Vehicle[];
   prowlers: Prowler[];
@@ -135,6 +138,8 @@ export type RaceState = {
   lastOffence: number;
   /** Officers currently chasing the player. */
   pursuers: RiderId[];
+  /** The officer who brought the player down, until they are up again. */
+  arresting: RiderId | null;
   /** Ticks each rider has been within an officer's grasp. */
   busts: Record<RiderId, number>;
   /** Tick someone last shouted that the police are coming. */

@@ -63,7 +63,7 @@ const areas = [
 ];
 const routes = [w("पृथ्वीचोक", "Prithvi Chowk"), w("सराङकोट", "Sarangkot"), w("महेन्द्रपुल", "Mahendrapul"), w("पाताले छाँगो", "Davis Falls"), w("विन्ध्यवासिनी", "Bindhyabasini"), w("शान्ति स्तूप", "Peace Stupa"), w("चिप्लेढुङ्गा", "Chipledhunga"), w("बगर", "Bagar"), w("संग्रहालय", "Museum"), w("लेकसाइड", "Lakeside"), w("हेम्जा", "Hemja"), w("ताल बाराही", "Tal Barahi"), w("बिरौटा", "Birauta")];
 /** Tal Barahi stands out in the lake. */
-const marks: Marks = { barahi: { kind: "barahi", x: -40 }, falls: { kind: "falls", x: 34, hill: 2.5, wide: 17 }, stupa: { kind: "stupa", x: 36, hill: 7, wide: 17 }, museum: { kind: "museum", x: 35, hill: 2.6, wide: 17 }, temple: { kind: "temple", x: 28, hill: 4.5, wide: 11 }, sarangkot: { kind: "viewpoint", x: 21, hill: 6, wide: 7 } };
+export const marks: Marks = { barahi: { kind: "barahi", x: -40 }, falls: { kind: "falls", x: 34, hill: 2.5, wide: 17 }, stupa: { kind: "stupa", x: 36, hill: 7, wide: 17 }, museum: { kind: "museum", x: 35, hill: 2.6, wide: 17 }, temple: { kind: "temple", x: 28, hill: 4.5, wide: 11 }, sarangkot: { kind: "viewpoint", x: 21, hill: 6, wide: 7 } };
 
 // Where the road leaves the shore for a village or a wooded spur.
 const INLAND: [number, number][] = [[0, 150], [1950, 2500], [3900, 5350]];

@@ -22,7 +22,7 @@ for (const [name, use] of [["a computer", { viewport: { width: 1280, height: 800
         if (r) expect(r.x + r.width <= h.x || h.x + h.width <= r.x || r.y + r.height <= h.y || h.y + h.height <= r.y, await b.innerText()).toBe(true);
       }
       await page.keyboard.press("Enter");
-      await expect(game).toHaveAttribute("data-state", "maps");
+      await expect(game).toHaveAttribute("data-state", "choose");
       await expect(home).toBeHidden();
       await page.keyboard.press("Enter");
       await expect(game).toHaveAttribute("data-state", "racing", { timeout: 10_000 });

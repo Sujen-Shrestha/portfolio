@@ -21,7 +21,7 @@ const sites: Site[] = [
   { id: "mugling", name: "Mugling Bridge", nepali: "मुग्लिन पुल", z: 5700 },
   { id: "bandipur", name: "Bandipur", nepali: "बन्दीपुर", z: 7000 },
 ];
-const marks: Marks = { benighat: { kind: "jhulunge", x: -44.2 }, manakamana: { kind: "cablecar", x: 30, hill: 3, wide: 12 }, bandipur: { kind: "bandipur", x: 32, hill: 6, wide: 14 } };
+export const marks: Marks = { benighat: { kind: "jhulunge", x: -44.2 }, manakamana: { kind: "cablecar", x: 30, hill: 3, wide: 12 }, bandipur: { kind: "bandipur", x: 32, hill: 6, wide: 14 } };
 segments.forEach((s, i) => { s.lake = 13 + Math.sin(i / 8) * 1.4 + 30 * Math.max(0, 1 - (i * 5) / 260); });
 /** Krishnabhir, and another slope as bad. */
 const SLIDES = [1800, 3820];

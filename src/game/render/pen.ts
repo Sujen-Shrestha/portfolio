@@ -127,7 +127,7 @@ class GlPen implements Pen {
 
   private start() {
     const { gl } = this;
-    this.held.clear(); this.bound.fill(null); this.quads = 0;
+    this.held.clear(); this.bound.fill(null); this.quads = 0; this.latest = this.latestHeld = null;
     const program = gl.createProgram()!;
     for (const [kind, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) { const s = gl.createShader(kind)!; gl.shaderSource(s, source); gl.compileShader(s); gl.attachShader(program, s); }
     ["at", "uv", "tint", "more"].forEach((name, i) => gl.bindAttribLocation(program, i, name));
@@ -164,7 +164,7 @@ class GlPen implements Pen {
   show() {
     this.flush();
     if (++this.frame % 300) return;
-    for (const [img, h] of this.held) if (this.frame - h.used > STALE) { this.gl.deleteTexture(h.tex); if (h.unit >= 0) this.bound[h.unit] = null; this.held.delete(img); }
+    for (const [img, h] of this.held) if (this.frame - h.used > STALE) { this.gl.deleteTexture(h.tex); if (h.unit >= 0) this.bound[h.unit] = null; this.held.delete(img); if (img === this.latest) this.latest = this.latestHeld = null; }
   }
   dispose() {
     const { gl } = this;
@@ -176,6 +176,14 @@ class GlPen implements Pen {
 
   /** Have a picture ready to draw from, and say which unit it is in. */
   private use(img: Picture): Held {
+    if (img === this.latest && this.latestHeld!.unit >= 0) { this.latestHeld!.used = this.frame; return this.latestHeld!; }
+    const h = this.ready(img);
+    this.latest = img; this.latestHeld = h;
+    return h;
+  }
+  /** The picture asked for last, which is usually the one asked for next. */
+  private latest: Picture | null = null; private latestHeld: Held | null = null;
+  private ready(img: Picture): Held {
     let h = this.held.get(img);
     if (h && h.unit >= 0) { h.used = this.frame; return h; }
     const { gl } = this;
@@ -209,7 +217,13 @@ class GlPen implements Pen {
   }
   private turn = 0;
 
+  private lastCss = ""; private lastColor = 0;
   private color(css: string): number {
+    if (css === this.lastCss) return this.lastColor;
+    this.lastCss = css;
+    return (this.lastColor = this.lookUp(css));
+  }
+  private lookUp(css: string): number {
     let n = this.colors.get(css);
     if (n === undefined) {
       if (this.colors.size > 8000) this.colors.clear();
@@ -288,11 +302,11 @@ class GlPen implements Pen {
     }
   }
   quad(x0: number, y0: number, x1: number, y1: number, x2: number, y2: number, x3: number, y3: number) {
-    const [a, b, c, d, e, f] = this.m;
+    const m = this.m, a = m[0], b = m[1], c = m[2], d = m[3], e = m[4], f = m[5];
     this.flat(a * x0 + c * y0 + e, b * x0 + d * y0 + f, a * x1 + c * y1 + e, b * x1 + d * y1 + f, a * x2 + c * y2 + e, b * x2 + d * y2 + f, a * x3 + c * y3 + e, b * x3 + d * y3 + f, this.fillStyle);
   }
   lay(img: Picture, x0: number, y0: number, x1: number, y1: number, x2: number, y2: number, x3: number, y3: number, v0: number, v1: number, u1: number, far: number, u0 = 0) {
-    const [a, b, c, d, e, f] = this.m;
+    const m = this.m, a = m[0], b = m[1], c = m[2], d = m[3], e = m[4], f = m[5];
     this.put(this.use(img), a * x0 + c * y0 + e, b * x0 + d * y0 + f, a * x1 + c * y1 + e, b * x1 + d * y1 + f, a * x2 + c * y2 + e, b * x2 + d * y2 + f, a * x3 + c * y3 + e, b * x3 + d * y3 + f, u0, v0, u1, v1, this.washed(), this.globalAlpha, far);
   }
   private washed() { return this.wash ? ((this.color(this.wash.color) & 0xffffff) | (Math.round(this.wash.amount * 255) << 24)) >>> 0 : 0; }
