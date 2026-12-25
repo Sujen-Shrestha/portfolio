@@ -105,7 +105,7 @@
 .sr-runs { list-style: none; margin: 2px 10px 0; padding: 0; min-height: 4.6em; font-size: clamp(12px, 2.3cqh, 15px); line-height: 1.5; } .sr-runs li { display: flex; gap: 8px; align-items: baseline; white-space: nowrap; } .sr-runs i { font-style: normal; color: var(--hot); min-width: .8em; } .sr-runs time { font-weight: 700; font-variant-numeric: tabular-nums; } .sr-runs span { opacity: .85; font-size: .88em; overflow: hidden; text-overflow: ellipsis; } .sr-runs li:first-child time { color: var(--hot); }
 
 /* Endless or levels, and what a trip came to. */
-.sr-choose .sr-picks { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(92%, 760px); } .sr-choose .sr-pick { grid-template-columns: 1fr; align-content: start; } .sr-choose .sr-pick:is(:hover, :focus-visible) { filter: brightness(1.12); }
+.sr-choose .sr-pick { grid-template-columns: 1fr; align-content: start; } .sr-choose .sr-pick:is(:hover, :focus-visible) { filter: brightness(1.12); }
 .sr-choose .sr-pick > img, .sr-strip { display: block; width: 100%; aspect-ratio: 2 / 1; height: auto; max-height: none; object-fit: cover; } .sr-strip { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); overflow: hidden; } .sr-pick .sr-strip img { width: 100%; height: 100%; min-height: 0; max-height: none; aspect-ratio: auto; object-fit: cover; border: 0; border-radius: 0; margin: 0; }
 .sr-what { font: 500 clamp(12px, 2.5cqh, 16px)/1.35 "IBM Plex Sans Variable", system-ui, sans-serif; white-space: normal; }
 .sr-choose .sr-pick > :is(img, .sr-strip) { margin: 0 0 5px; } .sr-choose .sr-pick > :is(b, small, .sr-what) { margin: 0 10px; } .sadak[data-handheld] .sr-choose .sr-actions { position: static; background: none; }
@@ -113,6 +113,39 @@
 .sr-trip b { display: block; font-size: clamp(26px, 7cqh, 46px); font-weight: 400; line-height: 1.1; color: var(--hot); } .sr-trip :is(span, strong) { display: block; }
 .sr-trips { display: flex; flex-wrap: wrap; gap: 4px 18px; justify-content: center; align-items: baseline; font-size: clamp(13px, 2.6cqh, 17px); } .sr-trips b { font-weight: 400; color: var(--hot); } .sr-trips ol { display: contents; } .sr-trips li { display: flex; gap: 6px; align-items: baseline; list-style: none; white-space: nowrap; } .sr-trips i { font-style: normal; color: var(--hot); } .sr-trips span { opacity: .85; font-size: .88em; }
 .sr-curtain.shut { animation: none; }
+
+/* Riding together. The painting keeps the upper part, faces and all; the card has the rest. */
+.sadak input { user-select: text; -webkit-user-select: text; }
+.sr-online { background: #1d0f33; } .sr-online .sr-card { max-width: none; box-sizing: border-box; } .sr-online .sr-card h2 { font-size: clamp(22px, 6cqh, 44px); } .sr-online .sr-card p { margin: 0 0 10px; font-size: clamp(13px, 2.4cqh, 16px); }
+.sr-choose .sr-picks { grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(94%, 1040px); }
+.sr-online form { display: grid; gap: clamp(8px, 2cqh, 14px); } .sr-online label { display: grid; gap: 4px; text-align: left; font: 500 clamp(12px, 2.2cqh, 15px)/1.3 "IBM Plex Sans Variable", system-ui, sans-serif; } .sr-pair { display: flex; gap: 8px; }
+.sr-input { width: 100%; min-width: 0; box-sizing: border-box; padding: .45em .7em; font: 600 max(16px, 2.8cqh)/1.3 "IBM Plex Sans Variable", system-ui, sans-serif; color: #fff4e2; background: rgba(26, 15, 43, .8); border: 2.5px solid #8a63b5; border-radius: 10px; } .sr-input:focus-visible { outline: 3px solid #7fe3ff; outline-offset: 1px; } .sr-input.code { letter-spacing: .18em; width: 9em; flex: 1; }
+.sr-btn:disabled { opacity: .5; cursor: default; filter: none; }
+@container (min-width: 700px) or (min-aspect-ratio: 5/4) { .sr-online:is(.aside-left, .aside-right) .sr-sheet { place-items: center end; padding: 3cqh 4cqw; } .sr-online.aside-left .sr-sheet { justify-items: start; } .sr-online:is(.aside-left, .aside-right) .sr-card { width: min(37cqw, 440px); padding: clamp(12px, 4cqh, 30px) clamp(16px, 2.4cqw, 30px); } }
+.sr-room .sr-art { inset: -2% -2% auto; width: 104%; height: 66%; object-position: 50% 42%; } .sr-room .sr-sheet { padding: 0 1.5cqw 1.8cqh; background: linear-gradient(transparent 34%, #1d0f33 62%); }
+.sr-room .sr-card { display: grid; grid-template-columns: minmax(170px, 1fr) minmax(0, 2.3fr) minmax(190px, 1.1fr); gap: 1cqh 2cqw; align-items: center; width: min(100%, 1180px); max-height: 100%; padding: 2.4cqh 2cqw; }
+.sr-room .sr-card h2 { margin: 0 0 .25em; letter-spacing: .06em; } .sr-room .sr-card h2 small { letter-spacing: 0; font-size: .46em; } .sr-room h3 { margin: 0; font: 400 clamp(18px, 3.8cqh, 28px)/1.2 "Yatra One", sans-serif; color: var(--hot); } .sr-invite p { margin: 8px 0 0 !important; min-height: 1.4em; } .sr-room .sr-btn { font-size: clamp(13px, 2.6cqh, 18px); } .sr-room .sr-btn.big { font-size: clamp(17px, 3.8cqh, 26px); } .sr-btn.hot-ish { border-color: var(--hot); }
+.sr-riders { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.sr-rider { position: relative; min-width: 0; padding: 5px 4px 4px; text-align: center; color: #fff4e2; background: rgba(26, 15, 43, .5); border: 2px solid transparent; border-radius: 12px; cursor: pointer; font: 500 clamp(10px, 1.8cqh, 12px)/1.25 "IBM Plex Sans Variable", system-ui, sans-serif; } .sr-rider .sr-face { width: clamp(34px, 8cqh, 62px); margin-bottom: 2px; } .sr-rider :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sr-rider b { font-size: 1.15em; line-height: 1.35; }
+.sr-rider:not(.in) { opacity: .74; } .sr-rider:not(.in):hover { opacity: 1; border-color: #8a63b5; } .sr-rider.in { background: #5a2f86; opacity: 1; color: #fff4e2; } .sr-rider.gone { opacity: .5; } .sr-rider[aria-pressed="true"] { border-color: var(--hot); } .sr-rider[aria-pressed="true"] b { color: var(--hot); } .sr-rider:disabled { cursor: default; } .sr-rider:focus-visible { outline: 3px solid #7fe3ff; outline-offset: 1px; }
+.sr-star { width: 1em; height: 1em; margin-right: .25em; vertical-align: -.1em; } .sr-star path { fill: var(--hot); stroke: var(--ink); stroke-width: 1; }
+.sr-setup { display: grid; gap: clamp(5px, 1.3cqh, 11px); justify-items: center; } .sr-setup p { margin: 0 !important; } .sr-road { display: flex; gap: 8px; align-items: center; justify-content: center; } .sr-road b { min-width: 6.4em; font: 400 clamp(16px, 3.2cqh, 23px)/1.2 "Yatra One", sans-serif; color: var(--hot); } .sr-room .sr-switch { font-size: clamp(12px, 2.2cqh, 15px); padding-inline: .75em; }
+.sr-together .sr-art { inset: -2% -2% auto; height: 86%; object-position: 50% 30%; }
+.sr-word { bottom: 7cqh; }
+/* Upright tablets: the riders over the rest. */
+@container (min-width: 700px) and (max-aspect-ratio: 1/1) { .sr-room .sr-card { grid-template-columns: 1fr 1fr; gap: 20px; padding: 20px; } .sr-riders { grid-column: 1 / -1; order: -1; } }
+@container (max-width: 700px) and (max-aspect-ratio: 5/4) {
+  .sr-choose .sr-picks { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sr-choose .sr-pick:last-child { grid-column: 1 / -1; } .sr-choose .sr-pick:last-child img { aspect-ratio: 3 / 1; object-position: 50% 45%; }
+  .sr-online .sr-art { inset: -1% -2% auto; width: 104%; height: 52%; } .sr-online.aside-right .sr-art { object-position: 34% 50%; } .sr-online.aside-left .sr-art { object-position: 52% 50%; } .sr-online .sr-sheet { padding: 0 10px 12px; background: linear-gradient(transparent 40%, #1d0f33 52%); } .sr-online .sr-card { width: 100%; }
+  .sr-room .sr-art { height: 34%; object-position: 14% 42%; } .sr-room.waits .sr-art { object-position: 66% 50%; } .sr-room .sr-sheet { background: linear-gradient(transparent 22%, #1d0f33 34%); } .sr-room .sr-card { grid-template-columns: 1fr; gap: 12px; padding: 14px 12px; } .sr-together .sr-art { height: 58%; object-position: 62% 40%; }
+}
+@container (max-height: 480px) and (min-aspect-ratio: 5/4) {
+  .sr-room .sr-art { height: 100%; } .sr-room .sr-sheet { background: rgba(26, 10, 46, .35); padding: 6px; align-items: center; }
+  .sr-room .sr-card { grid-template-columns: minmax(104px, .8fr) minmax(0, 1.7fr) minmax(158px, 1fr); gap: 8px; padding: 8px; } .sr-room .sr-card h2 { font-size: clamp(18px, 3.6cqw, 30px); letter-spacing: .03em; } .sr-room .sr-btn { font-size: 13px; } .sr-room .sr-btn.big { font-size: 18px; } .sr-room .sr-switch { font-size: 11.5px; padding-inline: .5em; } .sr-room .sr-switches { gap: 4px; } .sr-road b { min-width: 5em; } .sr-invite p { font-size: 11.5px !important; } .sr-invite .sr-actions { flex-direction: column; align-items: center; gap: 6px; } .sr-room .sr-btn:not(.big) { padding-inline: .7em; }
+  .sr-rider { padding: 3px; font-size: 9.5px; } .sr-rider .sr-face { width: 34px; border-radius: 9px; border-width: 2px; }
+  .sr-online:is(.aside-left, .aside-right) .sr-sheet { padding: 6px; } .sr-online:is(.aside-left, .aside-right) .sr-card { width: min(48cqw, 440px); padding: 10px 14px; } .sr-online form { gap: 6px; }
+}
+.sr-card .sr-note { margin: 14px 0 0; }
 
 /* Thumb controls. */
 .sadak[data-handheld] { touch-action: manipulation; -webkit-touch-callout: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }

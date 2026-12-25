@@ -37,13 +37,13 @@ export type HudData = {
 };
 
 const WELCOME = 3 * TICKS;
-export function readHud(s: RaceState, l: Language = "en", trip?: Trip | null): HudData {
+export function readHud(s: RaceState, l: Language = "en", trip?: Trip | null, /** Of the people among the riders. */ names: Record<string, string> = {}): HudData {
   const t = TEXT[l];
   const p = s.riders[0];
   const rivals = s.riders.filter((r) => r.kind === "rival");
   const near = rivals.filter((r) => Math.abs(r.z - p.z) < 14 && r.mode === "riding").sort((a, b) => Math.abs(a.z - p.z) - Math.abs(b.z - p.z))[0];
   const chasing = s.riders.filter((r) => s.pursuers.includes(r.id) && r.mode === "riding").map((r) => Math.round(Math.abs(p.z - r.z)));
-  const nameOf = (r: Rider) => nameIn(l, RIVALS.find((x) => x.look === lookOf(r.id))!);
+  const nameOf = (r: Rider) => names[r.id] ?? nameIn(l, RIVALS.find((x) => x.look === lookOf(r.id))!);
   const gapTo = (dir: 1 | -1) => {
     const r = rivals.filter((o) => o.mode !== "wrecked" && (o.z - p.z) * dir > 0).sort((a, b) => (a.z - b.z) * dir)[0];
     return r ? { name: nameOf(r), gap: Math.round(Math.abs(r.z - p.z)) } : null;

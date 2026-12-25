@@ -291,6 +291,10 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
     else drawSprite(c, it.name, q.sx, q.sy - it.y * q.scale, q.scale, it.flip, it.turn, wordsOn(it));
     if (it.wheel) drawTyre(c, it.name, q.sx, q.sy - it.y * q.scale, q.scale, it.flip, it.turn ?? 0, it.wheel[0], it.wheel[1], !!THEMES[map!.theme].night);
     if (THEMES[map!.theme].night) shine(it, q);
+    if (it.id && tags[it.id] && n < 70) {
+      const l = label(tags[it.id], "#ffe6b0", 48, "#1a0f2b"), size = Math.max(H * 0.022, Math.min(H * 0.042, q.scale * 0.36));
+      c.drawImage(l.cv, q.sx - (l.w * size) / 2, q.sy - (it.y + 2.05) * q.scale - l.h * size, l.w * size, l.h * size);
+    }
     if (it.flash !== undefined) { // full beam, flicked at whoever is in the way
       const r = Math.max(H * 0.012, 0.6 * q.scale);
       for (const s of [-1, 1]) { glow.pool(q.sx + s * it.flash * q.scale, q.sy - 0.95 * q.scale, r * 2, r * 1.2, "white", 0.8); glow.lamp("flash", q.sx + s * it.flash * q.scale, q.sy - 0.95 * q.scale, r, 0); }
@@ -326,11 +330,13 @@ export function createScene(canvas: HTMLCanvasElement, opts: { reducedMotion: bo
     else if (BIG.has(it.name)) glow.pool(q.sx, q.sy - 5 * k, 17 * k, 11 * k, "warm", 0.3);
   }
   let map: RaceState["map"] | null = null;
-  let playerX = 0, playerZ = 0;
+  let playerX = 0, playerZ = 0, tags: Record<string, string> = {};
 
   return {
     /** Which way the picture is being painted. */
     painter,
+    /** Names to show above riders, by who they are. */
+    setNames(names: Record<string, string>) { tags = names; },
     /** Signs and shouts from here on. */
     setLanguage(l: Language) { language = l; lettered.clear(); fx.setLanguage(l); },
     draw(state: RaceState, alpha: number) { if (map !== state.map) lettered.clear(); map = state.map; draw(state, alpha); },

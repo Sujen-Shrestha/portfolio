@@ -67,8 +67,12 @@ function find(name: string) {
   return at;
 }
 
+let mine = "player";
+/** Which character you ride as; online you may pick another. */
+export const setMyLook = (look: string) => { mine = look; };
 export function lookOf(id: string): string {
-  if (id === "player") return "player";
+  if (id === "player") return mine;
+  if (id.startsWith("person-")) return id.slice("person-".length);
   if (id.startsWith("police")) return "police";
   return RIVALS[Number(id.split("-")[1])].look;
 }

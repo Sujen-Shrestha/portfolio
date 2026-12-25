@@ -8,7 +8,7 @@ import { TICKS, type Input, type RaceState, type SimEvent } from "../src/game/si
 
 /** A connection to one browser. */
 export type Line = { send(m: ToBrowser): void; /** Whether it is still busy with what it was sent. */ busy(): boolean; close(): void };
-type Options = { now: () => number; random: () => number; maxRooms: number; log?: (what: string, e: unknown) => void };
+type Options = { now: () => number; random: () => number; maxRooms: number; /** Rooms one address may make in ten minutes. */ perAddress?: number; log?: (what: string, e: unknown) => void };
 
 const SECOND = 1000, MINUTE = 60 * SECOND;
 const READY = 8 * SECOND; // how long a race waits for the slowest to load the road
@@ -26,7 +26,7 @@ type Race = { setup: Setup; names: Record<string, string>; state: RaceState; rac
 type Room = { code: string; members: Member[]; host: number; road: string; level: Difficulty; rivals: boolean; race: Race | null; touched: number; emptied: number | null };
 
 /** All rooms and the races in them. Knows nothing of networks or real time. */
-export function createRooms({ now, random, maxRooms, log = () => {} }: Options) {
+export function createRooms({ now, random, maxRooms, perAddress = PER_ADDRESS, log = () => {} }: Options) {
   const rooms = new Map<string, Room>(), made = new Map<string, number[]>();
   let people = 0, draining = false;
   const letters = (n: number) => Array.from({ length: n }, () => CODE[Math.floor(random() * CODE.length)]).join("");
@@ -137,7 +137,7 @@ export function createRooms({ now, random, maxRooms, log = () => {} }: Options) 
     if (r && r.members.length >= SEATS) return "full";
     if (!r) {
       const lately = (made.get(address) ?? []).filter((at) => now() - at < WINDOW);
-      if (draining || rooms.size >= maxRooms || lately.length >= PER_ADDRESS) return "busy";
+      if (draining || rooms.size >= maxRooms || lately.length >= perAddress) return "busy";
       made.set(address, [...lately, now()]);
       let code = letters(CODE_LENGTH); while (rooms.has(code)) code = letters(CODE_LENGTH);
       r = { code, members: [], host: -1, road: "pokhara", level: "normal", rivals: true, race: null, touched: now(), emptied: null };

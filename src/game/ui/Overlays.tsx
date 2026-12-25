@@ -26,16 +26,23 @@ export function News({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function Paused({ onResume, onRestart, onSettings, onQuit }: { onResume: () => void; onRestart: () => void; onSettings: () => void; onQuit: () => void }) {
+/** A word at the foot of the view, while riding together: how long until you are back, or whom you are waiting for. */
+export function Note({ children }: { children: ReactNode }) {
+  return <div className="sr-hud"><div className="sr-foot-help sr-word" role="status"><b>{children}</b></div></div>;
+}
+
+/** Riding together, a race does not wait: there is no starting over, only leaving. */
+export function Paused({ onResume, onRestart, onSettings, onQuit }: { onResume: () => void; onRestart?: () => void; onSettings: () => void; onQuit: () => void }) {
   const { t } = useText();
   return (
     <Sheet title={t.paused}>
       <div className="sr-actions">
         <button className="sr-btn hot" onClick={onResume}>{t.resume}</button>
-        <button className="sr-btn" onClick={onRestart}>{t.restart}</button>
+        {onRestart && <button className="sr-btn" onClick={onRestart}>{t.restart}</button>}
         <button className="sr-btn" onClick={onSettings}>{t.settings}</button>
-        <button className="sr-btn" onClick={onQuit}>{t.quit}</button>
+        <button className="sr-btn" onClick={onQuit}>{onRestart ? t.quit : t.online.leave}</button>
       </div>
+      {!onRestart && <p className="sr-note">{t.online.goesOn}</p>}
       <Controls />
     </Sheet>
   );

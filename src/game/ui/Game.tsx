@@ -8,6 +8,10 @@ import { createKeyboard } from "../input/keyboard";
 import { createAudio } from "../audio/audio";
 import { placeOf } from "../data/legs";
 import { fetchPlace, loadAssets, loadPlace, usePlace } from "../load";
+import { setMyLook } from "../render/sprites";
+import type { Begin, ToBrowser } from "../online/messages";
+import type { Client, View } from "../online/client";
+import type { Play } from "../online/play";
 import { createLoop } from "../loop";
 import { createScene, type Scene } from "../render/scene";
 import { loadSave, NEWS, raceSeconds, settle, settleTrip, writeSave, type Save } from "../save";
@@ -15,7 +19,7 @@ import { OUTRO } from "../render/outro";
 import { createRace, position, step } from "../sim/race";
 import { createForecast } from "../sim/standings";
 import { aheadMap, crossed, nextLeg, startTrip, type Trip } from "../sim/trip";
-import type { MapDef, RaceState } from "../sim/types";
+import { TICKS, type MapDef, type RaceState } from "../sim/types";
 import { Choose } from "./Choose";
 import { Hud } from "./Hud";
 import { readHud, type HudData } from "./readHud";
@@ -23,19 +27,23 @@ import { paintMirror } from "../render/mirror";
 import { Loading, PlaceLoading } from "./Loading";
 import { Maps } from "./Maps";
 import { Menu } from "./Menu";
-import { News, Paused, Sheet } from "./Overlays";
+import { News, Note, Paused, Sheet } from "./Overlays";
 import { nextFocus, wayOf } from "./nav";
 import { Records } from "./Records";
 import { Settings } from "./Settings";
 import { handheld, Touch } from "./Touch";
 import { Lang } from "./lang";
-import { TEXT } from "../text";
+import { digits, TEXT } from "../text";
 import { endingArt, readResult, readTrip, Results, type Result } from "./Results";
 import { track } from "../../analytics";
 
 /** The browser's own, not the game's. */
 const screen_ = () => window.screen?.orientation as unknown;
-type Screen = "loading" | "news" | "failed" | "menu" | "choose" | "maps" | "records" | "settings" | "place" | "racing" | "gate" | "stuck" | "paused" | "over";
+type Screen = "loading" | "news" | "failed" | "menu" | "choose" | "maps" | "records" | "settings" | "place" | "racing" | "gate" | "stuck" | "paused" | "over" | "online";
+/** What is said at the foot of the view when riding together. */
+type Word = "ready" | "home" | "away" | `back ${number}` | null;
+/** Everything for riding together, downloaded when it is first wanted. */
+type Together = typeof import("./Room");
 /** The bike has the keyboard: on the road, about to be, or passing from one place to the next. */
 const riding = (s: Screen) => s === "racing" || s === "place" || s === "gate";
 const FAREWELL = OUTRO + 20; // ticks before the results, while the camera pulls back
@@ -44,6 +52,10 @@ const HANDS_OFF = 350; // ms before a key can press anything on the results, as 
 const GATE_MS = 480; // for the dark to close over a gate
 const GATE_LATE = 6000; // ms in the dark before offering a way out
 const PLACE_MS = 1300; // long enough to enjoy the painting
+const BACK_AFTER = 8 * TICKS; // out of a race together after a mishap
+const AT_THE_LINE = 1300; // ms to take in the finish of a race together
+/** The room a link leads to. */
+const invited = () => new URLSearchParams(window.location.search).get("room")?.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6) || null;
 
 export default function Game({ active }: { active: boolean }) {
   const root = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null);
@@ -52,6 +64,9 @@ export default function Game({ active }: { active: boolean }) {
   const race = useRef<RaceState | null>(null), scene = useRef<Scene | null>(null);
   /** A ride without end, or null in an ordinary race. The road beyond the next gate is made ready on the way. */
   const trip = useRef<Trip | null>(null), ahead = useRef<{ leg: number; map?: MapDef } | null>(null);
+  /** Riding together: the download, the line to the room, the race as this browser rides it, and what is shown of them. */
+  const mod = useRef<Together | null>(null), client = useRef<Client | null>(null), shared = useRef<Play | null>(null), ending = useRef(false);
+  const [view, setView] = useState<View | null>(null), [word, setWord] = useState<Word>(null), [unlinked, setUnlinked] = useState(false), code = useRef<string | null>(null), said = useRef<Word>(null);
   const passing = useRef(false), away = useRef(false); // through a gate this moment; and whether the player looked elsewhere meanwhile
   const keys = useRef<ReturnType<typeof createKeyboard> | null>(null);
   const loop = useRef<ReturnType<typeof createLoop> | null>(null);
@@ -78,6 +93,7 @@ export default function Game({ active }: { active: boolean }) {
     setScreen("loading");
     loadAssets(setProgress, saveRef.current.language).then(() => {
       const s = saveRef.current, unread = s.news < NEWS;
+      if (invited()) return void enter.current(invited());
       if (unread) keep({ ...s, news: NEWS });
       setScreen(unread ? "news" : "menu");
     }, () => setScreen("failed"));
@@ -150,7 +166,14 @@ export default function Game({ active }: { active: boolean }) {
     const lp = (loop.current = createLoop({
       step() {
         if (passing.current) return;
-        const s = race.current!, t = trip.current;
+        const s = race.current!, t = trip.current, p = shared.current;
+        if (p) {
+          const me = s.riders[0], live = p.step(now.current === "racing" && !ending.current ? kb.read(!!me.weapon) : null);
+          if (live) { sc.notice(s); au.update(s); if (s.tick % 6 === 0) setHud(readHud(s, saveRef.current.language, null, p.names)); }
+          const next: Word = client.current?.view.away ? "away" : p.waiting ? "ready" : me.mode === "finished" ? "home" : me.mode === "wrecked" || me.mode === "busted" ? `back ${Math.max(1, Math.ceil((BACK_AFTER - me.modeTicks) / TICKS))}` : null;
+          if (next !== said.current) setWord((said.current = next));
+          return;
+        }
         step(s, { player: kb.read(!!s.riders[0].weapon) });
         sc.notice(s);
         const home = s.riders[0].mode === "finished";
@@ -201,7 +224,7 @@ export default function Game({ active }: { active: boolean }) {
     const back = (e: PageTransitionEvent) => { if (e.persisted && kept) { keep(kept); owed.current = true; } kept = null; };
     window.addEventListener("pagehide", gone);
     window.addEventListener("pageshow", back);
-    return () => { bank(); window.removeEventListener("pagehide", gone); window.removeEventListener("pageshow", back); lp.stop(); kb.dispose(); ro.disconnect(); sc.dispose(); au.dispose(); race.current = trip.current = null; passing.current = away.current = false; alive.current = false; };
+    return () => { bank(); window.removeEventListener("pagehide", gone); window.removeEventListener("pageshow", back); client.current?.dispose(); client.current = shared.current = null; setMyLook("player"); lp.stop(); kb.dispose(); ro.disconnect(); sc.dispose(); au.dispose(); race.current = trip.current = null; passing.current = away.current = false; alive.current = false; };
   }, [keep, showResult, gate, bank]);
 
   const pause = useCallback(() => {
@@ -220,10 +243,15 @@ export default function Game({ active }: { active: boolean }) {
   }, []);
 
   useEffect(() => {
-    if (screen === "racing") { loop.current?.start(); audio.current?.resume(); }
+    // Together, the race goes on behind the menus.
+    if (screen === "racing" || (shared.current && (screen === "paused" || screen === "settings"))) { loop.current?.start(); audio.current?.resume(); }
     takeFocus();
     return () => { loop.current?.stop(); audio.current?.pause(); };
   }, [screen, takeFocus]);
+
+  // The room's screens change under one roof: hand on the keyboard when nothing there has it any more.
+  const part = screen === "online" && view ? `${view.where} ${!!view.table} ${!!view.room?.racing}` : "";
+  useEffect(() => { const on = document.activeElement; if (part && (on === root.current || on === document.body)) takeFocus(); }, [part, takeFocus]);
 
   // Thumbs on the glass bring up the touch controls; riding by key puts them away.
   useEffect(() => { if (keys.current) keys.current.pad.auto = touch; }, [touch]);
@@ -265,11 +293,13 @@ export default function Game({ active }: { active: boolean }) {
       to?.focus();
     };
     const key = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement && e.key !== "Escape") return; // someone is typing
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") return void setTimeout(pause); // once search is open
       if (e.code === "KeyF" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) { e.preventDefault(); return fullscreen(); }
-      if (e.key !== "Escape" || (now.current !== "racing" && now.current !== "gate" && now.current !== "choose" && now.current !== "paused" && now.current !== "over" && now.current !== "settings" && now.current !== "maps" && now.current !== "records" && now.current !== "news")) return menuKey(e);
+      if (e.key !== "Escape" || (now.current !== "racing" && now.current !== "gate" && now.current !== "choose" && now.current !== "paused" && now.current !== "over" && now.current !== "settings" && now.current !== "maps" && now.current !== "records" && now.current !== "news" && now.current !== "online")) return menuKey(e);
       e.preventDefault();
       e.stopPropagation();
+      if (now.current === "online") { if (client.current?.view.where !== "room") goHome.current(); return; } // leaving friends takes a press on the button
       if (now.current === "racing" || now.current === "gate") pause();
       else if (now.current === "settings") setScreen(back.current);
       else setScreen(now.current === "paused" ? "racing" : now.current === "maps" ? "choose" : "menu");
@@ -304,6 +334,66 @@ export default function Game({ active }: { active: boolean }) {
     document.addEventListener("fullscreenchange", change);
     return () => document.removeEventListener("fullscreenchange", change);
   }, [pause, takeFocus]);
+
+  /** Ends what is shared on this screen; the room itself may go on. */
+  const letGo = useCallback(() => { shared.current = null; ending.current = false; said.current = null; setWord(null); setMyLook("player"); scene.current?.setNames({}); setHud(null); setDim(false); }, []);
+  const goHome = useRef(() => {});
+  goHome.current = () => { client.current?.leave(); letGo(); race.current = null; code.current = null; setScreen("choose"); };
+  const onView = useCallback((v: View) => {
+    setView(v);
+    if (window.location.pathname.startsWith("/sadak-raja")) window.history.replaceState(window.history.state, "", v.room ? `?room=${v.room.code}` : v.where === "out" ? window.location.pathname : window.location.href);
+    // The race is over for this browser if its room is gone, or has stopped racing without a word.
+    if (shared.current && !ending.current && (v.where !== "room" || (!v.away && v.room && !v.room.racing))) { letGo(); setScreen("online"); }
+  }, [letGo]);
+  const onRace = useCallback((m: Extract<ToBrowser, { t: "begin" | "state" | "end" }>) => {
+    const p = shared.current;
+    if (m.t === "state") p?.receive(m);
+    else if (m.t === "begin") { if (p && p.setup.seed === m.setup.seed && !ending.current) p.again(); else void setOff.current(m); }
+    else if (p) {
+      ending.current = true;
+      setTimeout(() => { if (shared.current === p) setDim(true); }, AT_THE_LINE - 550);
+      setTimeout(() => { if (shared.current !== p) return; letGo(); setScreen("online"); }, AT_THE_LINE);
+    }
+  }, [letGo]);
+  const enter = useRef(async (_: string | null) => {});
+  /** To the room a link names, or to the door. */
+  enter.current = async (to) => {
+    leave();
+    code.current = to;
+    setUnlinked(false);
+    setScreen("online");
+    try { mod.current ??= await import("./Room"); } catch { if (alive.current) setUnlinked(true); return; }
+    if (!alive.current) return;
+    client.current ??= mod.current.connect({ onView, onRace });
+    const me = mod.current.readMe();
+    setView(client.current.view);
+    if (to && me.name) client.current.open(to, me.name, me.look);
+  };
+  /** A race together begins. The server waits for everyone a while, and rides for whoever is late. */
+  const setOff = useRef(async (_: Begin) => {});
+  setOff.current = async (m) => {
+    letGo();
+    const p = (shared.current = mod.current!.createPlay(m, (n, keys) => client.current?.send({ t: "input", n, keys }))), mine = () => alive.current && shared.current === p, map = p.state.map;
+    client.current?.seen();
+    race.current = null;
+    audio.current?.resume();
+    setScreen("place");
+    setProgress(0.15);
+    try { await loadPlace(map.id); } catch { if (mine()) { client.current?.leave(); letGo(); setScreen("failed"); } return; }
+    const trial = createRace({ map, seed: 1, playerBike: BIKES.commuter });
+    for (let i = 0; i < 3 && mine(); i++) { scene.current?.draw(trial, 1); await new Promise((r) => setTimeout(r, 30)); }
+    if (!mine()) return;
+    setProgress(1);
+    race.current = p.state;
+    setMyLook(p.look);
+    passing.current = away.current = false;
+    scene.current?.reset();
+    scene.current?.setNames(p.names);
+    setOpening(true);
+    setHud(readHud(p.state, saveRef.current.language, null, p.names));
+    track("game_online_race_started", { map: map.id, people: m.setup.people.length });
+    setScreen(focused.current && document.hasFocus() && !document.hidden ? "racing" : "paused");
+  };
 
   const endless = useRef(false);
   /** Leaving a trip halfway still counts how far it went. */
@@ -346,7 +436,7 @@ export default function Game({ active }: { active: boolean }) {
     audio.current?.setSound(next.sound);
     audio.current?.setLanguage(next.language);
     scene.current?.setLanguage(next.language);
-    if (race.current) { scene.current?.draw(race.current, 1); setHud(readHud(race.current, next.language, trip.current)); }
+    if (race.current) { scene.current?.draw(race.current, 1); setHud(readHud(race.current, next.language, trip.current, shared.current?.names)); }
     keep(next);
   };
   const settings = (from: typeof back.current) => { back.current = from; setScreen("settings"); };
@@ -366,12 +456,14 @@ export default function Game({ active }: { active: boolean }) {
       {screen === "failed" && <Sheet title={t.failed}><button className="sr-btn hot" onClick={load}>{t.retry}</button></Sheet>}
       {screen === "news" && <News onClose={() => setScreen("menu")} />}
       {screen === "menu" && <Menu save={save} persistent={persistent} onPlay={() => setScreen("choose")} onRecords={() => setScreen("records")} onSettings={() => settings("menu")} onLanguage={(language) => change({ language })} />}
-      {screen === "choose" && <Choose save={save} onEndless={() => play(true)} onLevels={() => setScreen("maps")} onBack={() => setScreen("menu")} />}
+      {screen === "choose" && <Choose save={save} onEndless={() => play(true)} onLevels={() => setScreen("maps")} onFriends={() => enter.current(null)} onBack={() => setScreen("menu")} />}
+      {screen === "online" && (mod.current && client.current && view ? <mod.current.Room view={view} client={client.current} code={code.current} onBack={() => goHome.current()} /> : unlinked ? <Sheet title={t.online.lost}><p>{t.online.lostWhy}</p><div className="sr-actions"><button className="sr-btn hot" onClick={() => enter.current(code.current)}>{t.retry}</button><button className="sr-btn" onClick={() => goHome.current()}>{t.back}</button></div></Sheet> : <Loading progress={0.5} />)}
+      {word && (screen === "racing" || screen === "paused") && <Note>{word === "ready" ? t.online.ready : word === "home" ? t.online.home : word === "away" ? t.online.away : `${t.online.back} ${digits(save.language, word.slice(5))}`}</Note>}
       {screen === "maps" && <Maps save={save} onPick={(map) => change({ map })} onLevel={(level) => change({ level })} onRide={() => play()} onBack={() => setScreen("choose")} />}
       {screen === "records" && <Records save={save} onLevel={(level) => change({ level })} onBack={() => setScreen("menu")} />}
       {screen === "settings" && <Settings save={save} persistent={persistent} midRace={back.current === "paused"} onChange={change} onBack={() => setScreen(back.current)} />}
-      {screen === "place" && <PlaceLoading map={mapById(endless.current ? placeOf(1) : save.map)} progress={progress} />}
-      {screen === "paused" && <Paused onResume={() => setScreen("racing")} onRestart={() => (endless.current ? play(true) : begin())} onSettings={() => settings("paused")} onQuit={() => { leave(); setScreen("menu"); }} />}
+      {screen === "place" && <PlaceLoading map={shared.current?.state.map ?? mapById(endless.current ? placeOf(1) : save.map)} art={shared.current ? mod.current?.START_ART : undefined} progress={progress} />}
+      {screen === "paused" && <Paused onResume={() => setScreen("racing")} onRestart={shared.current ? undefined : () => (endless.current ? play(true) : begin())} onSettings={() => settings("paused")} onQuit={() => { if (shared.current) return goHome.current(); leave(); setScreen("menu"); }} />}
       {screen === "over" && result && <Results r={result} save={save} persistent={persistent} onAgain={() => (endless.current ? play(true) : begin())} onMaps={() => setScreen("maps")} onMenu={() => setScreen("menu")} />}
       {document.fullscreenEnabled && <button className="sr-corner" onMouseDown={(e) => e.preventDefault()} onClick={fullscreen} aria-label={full ? t.exitFullScreen : t.fullScreen} title={full ? t.exitFullScreen : t.fullScreen}>{full ? "✕" : "⛶"}</button>}
     </div>

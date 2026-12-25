@@ -4,6 +4,7 @@ import { rulesVersion } from "./tools/rules-version.mjs";
 
 export default defineConfig({
   plugins: [react()],
+  server: { proxy: { "^/play$": { target: "ws://127.0.0.1:8090", ws: true } } }, // the race server: npm run server
   define: { __RULES__: JSON.stringify(rulesVersion()) },
   build: {
     chunkSizeWarningLimit: 4000,

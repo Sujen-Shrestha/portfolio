@@ -10,11 +10,11 @@ const CLOGGED = 16_000; // bytes still unsent at which a browser is spared furth
 const PULSE = 15_000; // ms between checks that a connection is alive
 const BEAT = 8, LATE = 100; // ms between turns, and when a turn counts as late
 
-export type Serving = { port: number; host?: string; origins: string[]; maxRooms: number };
+export type Serving = { port: number; host?: string; origins: string[]; maxRooms: number; perAddress?: number };
 
 /** Takes connections from the site and lets the rooms run. */
-export async function serve({ port, host = "127.0.0.1", origins, maxRooms }: Serving) {
-  const rooms = createRooms({ now: () => performance.now(), random: () => randomInt(2 ** 32) / 2 ** 32, maxRooms, log: (what, e) => console.error(what, e) });
+export async function serve({ port, host = "127.0.0.1", origins, maxRooms, perAddress }: Serving) {
+  const rooms = createRooms({ now: () => performance.now(), random: () => randomInt(2 ** 32) / 2 ** 32, maxRooms, perAddress, log: (what, e) => console.error(what, e) });
   const wss = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false }), held = new Map<string, number>();
   let late = 0, last = performance.now();
   // Only the tunnel on this machine can reach us, so its word on the address is good.

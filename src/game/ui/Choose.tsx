@@ -4,8 +4,8 @@ import type { Save } from "../save";
 import { metres } from "../text";
 import { useText } from "./lang";
 
-/** One long ride, or the six roads. */
-export function Choose({ save, onEndless, onLevels, onBack }: { save: Save; onEndless: () => void; onLevels: () => void; onBack: () => void }) {
+/** One long ride, the six roads, or a race with friends. */
+export function Choose({ save, onEndless, onLevels, onFriends, onBack }: { save: Save; onEndless: () => void; onLevels: () => void; onFriends: () => void; onBack: () => void }) {
   const { l, t } = useText(), longest = save.trips[0];
   return (
     <div className="sr-scene sr-maps sr-choose">
@@ -21,6 +21,10 @@ export function Choose({ save, onEndless, onLevels, onBack }: { save: Save; onEn
           <button className="sr-pick" onClick={onLevels}>
             <img src={THUMBS[save.map] ?? THUMBS.pokhara} alt="" />
             <b>{t.levels}</b><span className="sr-what">{t.levelsWhat}</span>
+          </button>
+          <button className="sr-pick" onClick={onFriends}>
+            <img src={THUMBS.online} alt="" />
+            <b>{t.friends}</b><span className="sr-what">{t.friendsWhat}</span>
           </button>
         </div>
         <div className="sr-actions"><button className="sr-btn" onClick={onBack}>{t.back}</button></div>

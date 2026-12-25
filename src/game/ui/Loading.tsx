@@ -30,11 +30,11 @@ export function Loading({ progress }: { progress: number }) {
 }
 
 /** Shown between the menu and the race, with that map's own painting. */
-export function PlaceLoading({ map, progress }: { map: MapDef; progress: number }) {
+export function PlaceLoading({ map, progress, art }: { map: MapDef; progress: number; art?: string }) {
   const { l, t } = useText();
   return (
     <div className="sr-scene">
-      <img className="sr-art" src={PLACE_ART[map.id]} alt="" />
+      <img className="sr-art" src={art ?? PLACE_ART[map.id]} alt="" />
       <div className="sr-foot">
         <h2 className="sr-place-name">{nameIn(l, map)}</h2>
         <RoadBar value={progress} label={`${t.loading}: ${nameIn(l, map)}`} />
