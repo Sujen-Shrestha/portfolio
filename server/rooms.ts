@@ -74,7 +74,7 @@ export function createRooms({ now, random, maxRooms, log = () => {} }: Options) 
   function advance(r: Room, race: Race) {
     const t = now(), { state } = race, there = race.racers.filter((q) => q.member?.line);
     if (race.from === null) {
-      for (const q of race.racers) if (q.ready && q.queue.length) { q.used = q.queue.at(-1)!.n; q.queue = []; }
+      for (const q of race.racers) if (q.ready && q.queue.length) { q.used = q.queue[q.queue.length - 1].n; q.queue = []; }
       if (there.some((q) => !q.ready) && t - race.asked < READY) { report(race, there); return; }
       race.from = t;
       for (const q of race.racers) q.heard = Math.max(q.heard, t);
@@ -206,7 +206,7 @@ export function createRooms({ now, random, maxRooms, log = () => {} }: Options) 
         sweep(r, t);
         if ((r.emptied !== null && t - r.emptied > EMPTY) || (!r.race && t - r.touched > IDLE_ROOM)) close(r);
       }
-      for (const [address, at] of made) if (t - at.at(-1)! > WINDOW) made.delete(address);
+      for (const [address, at] of made) if (t - at[at.length - 1] > WINDOW) made.delete(address);
     },
     /** From now on no new rooms or races; those under way may finish. */
     drain() { draining = true; },
