@@ -5,7 +5,7 @@ export type Words = Record<Language, string>;
 
 const en = {
   newsTitle: "What's new", newsOk: "Got it",
-  news: [["Endless mode", "Ride through Nepal, place after place, until something stops you."], ["Over the edge", "Kick riders and cops into the river or off the cliff."], ["Cops chase everyone", "They go after the other riders too, not only you."], ["No escape", "The cop who knocks you down comes to arrest you."], ["Fairer traffic", "A vehicle you have already passed can't knock you down."], ["Fallen bikes", "Riding into one bounces you instead of crashing you."]],
+  news: [["Ride with friends", "Make a room, send the link, and race up to eight together."], ["Endless mode", "Ride through Nepal, place after place, until something stops you."], ["Over the edge", "Kick riders and cops into the river or off the cliff."], ["Cops chase everyone", "They go after the other riders too, not only you."], ["No escape", "The cop who knocks you down comes to arrest you."], ["Fairer crashes", "Vehicles you have passed can't knock you down. Fallen bikes only bounce you."]],
   records: "Best times", steer: "Steer", brake: "Brake", punch: "Punch or weapon", kick: "Kick", pause: "Pause", runTouch: "Steer to dodge riders",
   touch: [["◀ ▶", "Steer"], ["●", "Brake"], ["Speed", "the bike goes by itself"]],
   play: "Play", settings: "Settings", back: "Back", resume: "Resume", restart: "Restart", quit: "Quit race", again: "Race again", menu: "Menu", retry: "Retry",
@@ -44,7 +44,7 @@ export type Text = typeof en;
 
 const ne: Text = {
   newsTitle: "नयाँ के छ?", newsOk: "बुझेँ",
-  news: [["अनन्त यात्रा", "केहीले नरोकुन्जेल ठाउँ-ठाउँ हुँदै नेपाल यात्रा गर।"], ["किनाराबाट तल", "सवार र प्रहरीलाई लातले हानेर नदी वा भीरमा खसाल।"], ["प्रहरी सबैको पछि", "अब प्रहरीले तिमीलाई मात्र होइन, अरू सवारलाई पनि लखेट्छ।"], ["उम्कन गाह्रो", "तिमीलाई लडाउने प्रहरी नै पक्रन आउँछ।"], ["पछाडिको गाडी", "उछिनिसकेको गाडीले अब तिमीलाई लडाउँदैन।"], ["लडेका बाइक", "लडेको बाइकमा ठोक्किँदा अब उफ्रिन्छौ, लड्दैनौ।"]],
+  news: [["साथीहरूसँग दौड", "कोठा बनाऊ, लिङ्क पठाऊ, अनि आठ जनासम्म एकसाथ दौड।"], ["अनन्त यात्रा", "केहीले नरोकुन्जेल ठाउँ-ठाउँ हुँदै नेपाल यात्रा गर।"], ["किनाराबाट तल", "सवार र प्रहरीलाई लातले हानेर नदी वा भीरमा खसाल।"], ["प्रहरी सबैको पछि", "अब प्रहरीले तिमीलाई मात्र होइन, अरू सवारलाई पनि लखेट्छ।"], ["उम्कन गाह्रो", "तिमीलाई लडाउने प्रहरी नै पक्रन आउँछ।"], ["कम लडिन्छ", "उछिनिसकेको गाडीले लडाउँदैन। लडेको बाइकमा ठोक्किँदा उफ्रिन्छौ मात्र।"]],
   records: "कीर्तिमान", steer: "मोड्ने", brake: "ब्रेक", punch: "मुक्का वा हतियार", kick: "लात", pause: "रोक", runTouch: "सवार छल्न मोड",
   touch: [["◀ ▶", "मोड्ने"], ["●", "ब्रेक"], ["गति", "बाइक आफैँ दौडिन्छ"]],
   play: "सुरु गर", settings: "सेटिङ", back: "फर्क", resume: "जारी राख", restart: "फेरि सुरु", quit: "दौड छाड", again: "फेरि दौड", menu: "मेनु", retry: "फेरि प्रयास",

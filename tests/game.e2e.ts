@@ -336,7 +336,7 @@ test("finishing shows the result, pays the prize and can go again", async ({ pag
 });
 
 test("being caught by the police ends the race with a fine", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("sadak-raja:save", '{"version":1,"money":2500,"best":{},"news":1,"sound":{"voice":false,"effects":false,"music":false}}'));
+  await page.addInitScript(() => localStorage.setItem("sadak-raja:save", '{"version":1,"money":2500,"best":{},"news":99,"sound":{"voice":false,"effects":false,"music":false}}'));
   await edit(page, /sim\/police\.ts/, "[600, 1900", "[10, 1900");
   await edit(page, /sim\/race\.ts/, "-(roadAt(opts.map, z, -1).half + 0.6)", "-3");
   await edit(page, /sim\/people\.ts/, "heat: 0", "heat: 50");

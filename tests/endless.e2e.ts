@@ -7,7 +7,7 @@ type Held = { __trip: { leg: number; before: number; race: { tick: number; vehic
 
 /** Open the game with its trip within reach, and stop at the choice of how to ride. */
 async function choose(page: Page, save: object = {}, desktop = false) {
-  await page.addInitScript((s) => { if (!localStorage.getItem("sadak-raja:save")) localStorage.setItem("sadak-raja:save", JSON.stringify({ version: 1, money: 0, best: {}, language: "en", map: "pokhara", news: 1, ...s })); }, save);
+  await page.addInitScript((s) => { if (!localStorage.getItem("sadak-raja:save")) localStorage.setItem("sadak-raja:save", JSON.stringify({ version: 1, money: 0, best: {}, language: "en", map: "pokhara", news: 99, ...s })); }, save);
   await page.route(/ui\/Game\.tsx/, async (r) => { const res = await r.fetch(), body = await res.text(), next = body.replace(/trip\.current = (t\d*);/, "window.__trip = trip.current = $1;"); if (next === body) throw new Error("no trip to hold"); await r.fulfill({ response: res, body: next }); });
   await page.goto(desktop ? "/" : "/sadak-raja/");
   if (desktop) await page.getByRole("button", { name: "Sadak Raja" }).first().click();
@@ -155,7 +155,8 @@ for (const [name, width, height] of [["upright", 390, 664], ["sideways", 844, 39
   const page = await (await browser.newContext({ ...devices["Pixel 7"], viewport: { width, height }, baseURL: info.project.use.baseURL })).newPage();
   await choose(page);
   const cards = await game(page).locator(".sr-pick").evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return [r.left >= 0, r.right <= innerWidth, r.width > 100]; }));
-  expect(cards).toEqual([[true, true, true], [true, true, true]]);
+  expect(cards).toEqual([[true, true, true], [true, true, true], [true, true, true]]);
+  await page.screenshot({ path: `test-results/choose-${name}.png` });
   // Everything written on a card starts at the same edge, and its picture reaches both sides.
   const lines = await game(page).locator(".sr-pick").evaluateAll((l) => l.map((e) => { const c = e.getBoundingClientRect(), pic = e.firstElementChild!.getBoundingClientRect(), left = [...e.querySelectorAll("b, .sr-what, small")].map((q) => Math.round(q.getBoundingClientRect().left + parseFloat(getComputedStyle(q).paddingLeft) - c.left)); return { edges: new Set(left).size, gap: Math.round(c.width - pic.width) }; }));
   for (const c of lines) { expect(c.edges).toBe(1); expect(c.gap).toBeLessThan(8); }

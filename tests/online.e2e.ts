@@ -79,22 +79,25 @@ test("solo asks nothing of the race server, and does not download the online par
   expect(lines.filter((u) => u.includes("/play"))).toEqual([]); expect(files.filter((u) => /\/play$|ui\/Room|\/online\/|assets\/online-/.test(u))).toEqual([]);
 });
 
-/** Holds the throttle until the race is over. */
+/** As on a busy computer: the page is a while behind the race. */
+const sluggish = (p: Page) => p.addInitScript(() => { const Real = window.MessageChannel; window.MessageChannel = class extends Real { constructor() { super(); const port = this.port2, post = port.postMessage.bind(port); port.postMessage = ((m: unknown) => void setTimeout(() => post(m), 120)) as typeof port.postMessage; } }; });
 const speed = async (p: Page) => Number(await game(p).getByTestId("speed").textContent());
 test("two browsers ride one race to the same finishing order, and money and records stay as they were", async ({ browser }) => {
   test.setTimeout(150_000);
-  const { a, b } = await pair(browser), before = [await saved(a), await saved(b)];
+  const { a, b } = await pair(browser); for (const p of [a, b]) { await sluggish(p); await p.reload(); await state(p, "online"); await code(p); }
+  const before = [await saved(a), await saved(b)];
   await game(a).getByRole("switch", { name: /Computer riders/ }).click(); await expect(game(b).getByText("Computer riders: Off")).toBeVisible(); await button(a, "Start race").click();
   for (const p of [a, b]) await state(p, "racing", 25_000);
   await a.bringToFront(); await a.keyboard.down("w"); await b.keyboard.down("w");
   await expect.poll(() => speed(a), { timeout: 15_000 }).toBeGreaterThan(20); await a.screenshot({ path: "test-results/online-race.png" });
   await expect(game(a).locator(".sr-place")).toContainText("Asha");
+  await b.evaluate(() => { setInterval(() => window.dispatchEvent(new Event("blur")), 100); }); // attention elsewhere, at the finish too: the computer rides on
   for (const p of [a, b]) await expect(game(p).locator(".sr-together .sr-top li")).toHaveCount(2, { timeout: 100_000 });
   const table = (p: Page) => game(p).locator(".sr-together .sr-top li").allInnerTexts(); expect(await table(a)).toEqual(await table(b));
   await a.waitForTimeout(1200); await a.screenshot({ path: "test-results/online-end-a.png" }); await b.screenshot({ path: "test-results/online-end-b.png" });
   expect([await saved(a), await saved(b)]).toEqual(before);
   for (const p of [a, b]) await button(p, "Back to the room").click();
-  await button(a, "Start race").click(); await state(b, "racing", 25_000); expect([...a.errors, ...b.errors]).toEqual([]);
+  await button(a, "Start race").click(); await state(a, "racing", 25_000); expect([...a.errors, ...b.errors]).toEqual([]);
 });
 test("a pause or a lost line stops nobody, and the bike is there on return", async ({ browser }) => {
   test.setTimeout(90_000);

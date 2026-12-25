@@ -165,8 +165,8 @@ export default function Game({ active }: { active: boolean }) {
     };
     const lp = (loop.current = createLoop({
       step() {
-        if (passing.current) return;
-        const s = race.current!, t = trip.current, p = shared.current;
+        if (passing.current || !race.current) return;
+        const s = race.current, t = trip.current, p = shared.current;
         if (p) {
           const me = s.riders[0], live = p.step(now.current === "racing" && !ending.current ? kb.read(!!me.weapon) : null);
           if (live) { sc.notice(s); au.update(s); if (s.tick % 6 === 0) setHud(readHud(s, saveRef.current.language, null, p.names)); }
@@ -231,7 +231,8 @@ export default function Game({ active }: { active: boolean }) {
     keys.current?.clear();
     if (now.current === "gate") away.current = true; // paused as soon as it is through
     if (now.current !== "racing" || passing.current) return;
-    if (race.current?.phase === "over") showResult(); else setScreen("paused");
+    if (shared.current) { if (!ending.current) setScreen("paused"); }
+    else if (race.current?.phase === "over") showResult(); else setScreen("paused");
   }, [showResult]);
 
   /** Put the keyboard where it is useful: the bike while riding, otherwise the main button. */
@@ -335,8 +336,8 @@ export default function Game({ active }: { active: boolean }) {
     return () => document.removeEventListener("fullscreenchange", change);
   }, [pause, takeFocus]);
 
-  /** Ends what is shared on this screen; the room itself may go on. */
-  const letGo = useCallback(() => { shared.current = null; ending.current = false; said.current = null; setWord(null); setMyLook("player"); scene.current?.setNames({}); setHud(null); setDim(false); }, []);
+  /** Ends what is shared on this screen; the room itself may go on. The race goes with it at once: left behind for even a frame, it would be settled as a solo one. */
+  const letGo = useCallback(() => { if (shared.current) race.current = null; shared.current = null; ending.current = false; said.current = null; setWord(null); setMyLook("player"); scene.current?.setNames({}); setHud(null); setDim(false); }, []);
   const goHome = useRef(() => {});
   goHome.current = () => { client.current?.leave(); letGo(); race.current = null; code.current = null; setScreen("choose"); };
   const onView = useCallback((v: View) => {

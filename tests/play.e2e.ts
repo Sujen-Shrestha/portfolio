@@ -125,7 +125,7 @@ for (const [name, device] of PHONES) test(`${name} can play by touch, with the g
 
 for (const [width, height] of [[360, 640], [390, 664], [430, 860]]) test(`upright at ${width}x${height}, nothing in the race covers anything else`, async ({ browser }, info) => {
   const page = await (await browser.newContext({ ...devices["Pixel 7"], viewport: { width, height }, baseURL: info.project.use.baseURL })).newPage();
-  await page.addInitScript(() => localStorage.setItem("sadak-raja:save", JSON.stringify({ version: 1, money: 0, best: {}, language: "en", map: "mustang", news: 1 })));
+  await page.addInitScript(() => localStorage.setItem("sadak-raja:save", JSON.stringify({ version: 1, money: 0, best: {}, language: "en", map: "mustang", news: 99 })));
   await page.route(/ui\/Game\.tsx/, async (r) => { const res = await r.fetch(), body = await res.text(), next = body.replace("race.current = createRace(", "race.current = window.__race = createRace("); if (next === body) throw new Error("no race to hold"); await r.fulfill({ response: res, body: next }); });
   await page.goto("/");
   await page.getByRole("button", { name: "Close About me" }).tap();

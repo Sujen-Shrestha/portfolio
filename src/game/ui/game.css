@@ -130,7 +130,7 @@
 .sr-rider:not(.in) { opacity: .74; } .sr-rider:not(.in):hover { opacity: 1; border-color: #8a63b5; } .sr-rider.in { background: #5a2f86; opacity: 1; color: #fff4e2; } .sr-rider.gone { opacity: .5; } .sr-rider[aria-pressed="true"] { border-color: var(--hot); } .sr-rider[aria-pressed="true"] b { color: var(--hot); } .sr-rider:disabled { cursor: default; } .sr-rider:focus-visible { outline: 3px solid #7fe3ff; outline-offset: 1px; }
 .sr-star { width: 1em; height: 1em; margin-right: .25em; vertical-align: -.1em; } .sr-star path { fill: var(--hot); stroke: var(--ink); stroke-width: 1; }
 .sr-setup { display: grid; gap: clamp(5px, 1.3cqh, 11px); justify-items: center; } .sr-setup p { margin: 0 !important; } .sr-road { display: flex; gap: 8px; align-items: center; justify-content: center; } .sr-road b { min-width: 6.4em; font: 400 clamp(16px, 3.2cqh, 23px)/1.2 "Yatra One", sans-serif; color: var(--hot); } .sr-room .sr-switch { font-size: clamp(12px, 2.2cqh, 15px); padding-inline: .75em; }
-.sr-together .sr-art { inset: -2% -2% auto; height: 86%; object-position: 50% 30%; }
+.sr-together .sr-art { inset: -2% -2% auto; height: 86%; object-position: 50% 30%; } .sr-together .sr-art { -webkit-mask-image: linear-gradient(#000 82%, transparent); mask-image: linear-gradient(#000 82%, transparent); }
 .sr-word { bottom: 7cqh; }
 /* Upright tablets: the riders over the rest. */
 @container (min-width: 700px) and (max-aspect-ratio: 1/1) { .sr-room .sr-card { grid-template-columns: 1fr 1fr; gap: 20px; padding: 20px; } .sr-riders { grid-column: 1 / -1; order: -1; } }

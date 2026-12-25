@@ -14,7 +14,7 @@ export type Save = { version: 1; money: number; best: Record<string, number>; /*
 
 const KEY = "sadak-raja:save";
 /** Which patch notes are current. Raise it with new ones in text.ts, and everyone who has played before sees them once. */
-export const NEWS = 1;
+export const NEWS = 2;
 export const PRIZES = [5000, 3000, 1500];
 export const FINE = 1000;
 /** For each new place reached on a trip. */

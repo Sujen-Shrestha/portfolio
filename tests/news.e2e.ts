@@ -10,6 +10,7 @@ test("someone who played before is told once what has changed", async ({ page })
   await state(page, "news");
   await expect(game(page).getByRole("heading", { name: "What's new" })).toBeVisible();
   await expect(game(page).getByRole("listitem")).toHaveCount(6);
+  await expect(game(page).getByRole("listitem").first()).toContainText("Ride with friends");
   await page.keyboard.press("Enter");
   await state(page, "menu");
   await expect(game(page).locator(".sr-purse")).toContainText("700");

@@ -1,3 +1,7 @@
+import { execFileSync, spawn } from "node:child_process";
+import { copyFileSync, mkdtempSync, renameSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join as path } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { WebSocket } from "ws";
 import { VERSION } from "../src/game/online/messages";
@@ -33,3 +37,16 @@ test("it says how busy it is, and nothing about who is there", async () => {
   const r = await fetch(`http://127.0.0.1:${server.port}/health`); expect(await r.json()).toEqual({ version: VERSION, rooms: 1, people: 1, racing: 0, late: expect.any(Number) });
 });
 test("when it stops with nobody racing it does so at once, and tells those waiting", async () => { const w = dial(); await opened(w); const end = shut(w), t = Date.now(); await server.finish(5000); await end; expect(Date.now() - t).toBeLessThan(1500); });
+test("a new version put in its place makes it stop, to be started afresh", async () => {
+  const dir = mkdtempSync(path(tmpdir(), "sadak-raja-")), file = path(dir, "main.mjs");
+  try {
+    execFileSync("node", ["server/build.mjs", file]);
+    const run = spawn("node", [file], { env: { ...process.env, PORT: "0", WATCH_MS: "50" } }), ended = new Promise<number | null>((done) => run.on("exit", done));
+    try {
+      await new Promise<void>((done) => run.stdout.on("data", (d) => String(d).includes("races on") && done()));
+      await new Promise((done) => setTimeout(done, 300)); expect(run.exitCode).toBe(null); // left alone, it stays
+      copyFileSync(file, `${file}.new`); renameSync(`${file}.new`, file); // as rsync does
+      expect(await ended).toBe(0);
+    } finally { run.kill("SIGKILL"); }
+  } finally { rmSync(dir, { recursive: true }); }
+}, 15_000);
