@@ -101,7 +101,7 @@ Play
 - Each room steps its race 60 times a second, and sends the state 20 times a second.
 - Each person is sent only what is near them, and slowly changing values only when they change. Target: at most 25 KB/s for each person.
 - Players send only their controls (throttle, brake, steer, attack), numbered. The server never accepts a position or a result.
-- Limits: 10 rooms, 8 people each; small messages only; a cap on messages a second and on rooms made per address; connections only from the site itself. Empty rooms close after 1 minute, idle ones after 15. The limit on rooms is a setting, to be raised once real load is known.
+- Limits: 20 rooms (measured: 20 full rooms ran without a stall, 40 began to slow), 8 people each; small messages only; a cap on messages a second and on rooms made per address; connections only from the site itself. Empty rooms close after 1 minute, idle ones after 15. The limit on rooms is a setting.
 - Room codes have 6 characters, chosen at random without look-alikes such as O and 0. Whoever has the code can join.
 - Names are cut to 12 characters, stripped of control characters, and only ever shown as text.
 - On joining, the browser and server compare versions. If they differ the player is told to reload.
