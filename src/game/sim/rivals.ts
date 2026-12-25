@@ -1,5 +1,6 @@
 import { RIVALS } from "../data/rivals";
 import { REACH_X, REACH_Z } from "./combat";
+import { nearestPerson } from "./people";
 import { BEND_PUSH, STEER_SPEED, WET_PUSH } from "./riding";
 import { next } from "./rng";
 import { forkNear, roadAt, sample } from "./track";
@@ -73,7 +74,7 @@ export function drive(state: RaceState, r: Rider, speed: number, wantX: number |
 
 export function rivalInput(state: RaceState, r: Rider): Input {
   const index = Number(r.id.split("-")[1]), me = RIVALS[index] ?? RIVALS[0];
-  const lead = r.z - state.riders[0].z;
+  const p = nearestPerson(state, r.z), lead = r.z - p.z; // the person they measure themselves against
   const band = 1 - 0.06 * Math.max(-1, Math.min(1, lead / 150));
   const rules = state.rules;
   const pace = (TUNING.pace + (state.map.pace ?? 0) + rules.pace) * (1 + 0.1 * (me.skill - 0.5)) * band;
@@ -100,11 +101,11 @@ export function rivalInput(state: RaceState, r: Rider): Input {
   const angry = foe && bestScore > 0.3;
   const side = foe && foe.x < r.x ? -1 : 1;
   // Hostile riders drop back or push on to reach the player.
-  const p = state.riders[0], gap = p.z - r.z;
+  const gap = p.z - r.z;
   const prowling = rules.hunts && me.hostile && p.mode === "riding" && p.safeTicks === 0 && p.speed > 20 && Math.abs(gap) < FIGHT.sight && theirTurn(state.tick, index);
   if (prowling && Math.abs(gap) < 14) foe = p;
   // Anyone you have wronged, and whoever is hunting you, will ride you down on foot.
-  if (rules.hunts && p.mode === "crashed" && gap > 0 && gap < 60 && ((r.grudges.player ?? 0) >= 1 || (me.hostile && theirTurn(state.tick, index)))) return drive(state, r, pace, p.x, p);
+  if (rules.hunts && p.mode === "crashed" && gap > 0 && gap < 60 && ((r.grudges[p.id] ?? 0) >= 1 || (me.hostile && theirTurn(state.tick, index)))) return drive(state, r, pace, p.x, p);
   const cruise = prowling ? Math.max(pace - 9, Math.min(pace + 3, p.speed + Math.max(-7, Math.min(5, gap * 0.6)))) : pace;
   const input = drive(state, r, Math.min(r.bike.topSpeed, cruise), angry || (prowling && foe) ? foe!.x - side * 1.3 : null, undefined, index % 3 === 1 ? -1 : 1);
 

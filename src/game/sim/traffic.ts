@@ -1,3 +1,4 @@
+import { peopleIn, trackOf } from "./people";
 import { crash } from "./riding";
 import { next } from "./rng";
 import { forkNear, OPENS, roadAt } from "./track";
@@ -73,7 +74,7 @@ function stepAside(v: Vehicle, moving: Vehicle[]) {
 
 export function stepTraffic(state: RaceState) {
   const end = state.map.length + 300;
-  const pz = state.riders[0].z, fallen = state.vehicles.some((v) => v.kind === "rock");
+  const people = peopleIn(state), clear = (z: number) => people.every((p) => Math.abs(z - p.z) > CLEAR), fallen = state.vehicles.some((v) => v.kind === "rock");
   comeDown(state);
   const moving = state.vehicles.filter((v) => v.speed);
   for (const v of state.vehicles) {
@@ -86,8 +87,8 @@ export function stepTraffic(state: RaceState) {
     v.z += v.speed * DT;
     if (v.speed) follow(state.map, v, was);
     if (v.speed > 0 && fallen) squeeze(state, v);
-    if (v.speed > 0 && v.z > end && Math.abs(pz) > CLEAR) v.z = 0;
-    else if (v.speed < 0 && v.z < 0 && Math.abs(end - pz) > CLEAR) v.z = end;
+    if (v.speed > 0 && v.z > end && clear(0)) v.z = 0;
+    else if (v.speed < 0 && v.z < 0 && clear(end)) v.z = end;
   }
 }
 
@@ -119,8 +120,10 @@ function follow(map: MapDef, v: Vehicle, was: number) {
 const NEAR = 230, ROLL = 75; // metres ahead of the player at which a slide starts, and ticks each rock takes to come down
 /** The hillside gives way ahead of the player, and buries all but the left of the road. */
 function comeDown(state: RaceState) {
-  const p = state.riders[0], z = state.slides[0];
-  if (z === undefined || p.z < z - NEAR) return;
+  const z = state.slides[0];
+  if (z === undefined) return;
+  const p = peopleIn(state).reduce((a, b) => (b.z > a.z ? b : a)); // whoever is furthest on
+  if (p.z < z - NEAR) return;
   state.slides = state.slides.slice(1);
   if (p.z > z - 90) return; // too close to be fair
   const { half } = roadAt(state.map, z, 0), last = Math.max(...state.vehicles.map((v) => v.id), 0);
@@ -192,11 +195,10 @@ function inTheWay(state: RaceState, v: Vehicle, fallen: boolean) {
   if (!v.speed) return false;
   const dir = Math.sign(v.speed);
   const near = (o: { z: number; x: number }) => { const gap = (o.z - v.z) * dir - v.l / 2; return gap > 0.5 && gap < 7 && Math.abs(o.x - v.x) < v.w / 2 + 0.8; };
-  const p = state.riders[0];
   // Rock across the lane, or a queue already waiting behind it.
   if (fallen && state.vehicles.some((o) => { if (o === v || (o.kind !== "rock" && !(o.stuck && o.speed * dir > 0))) return false; const gap = (o.z - v.z) * dir - (v.l + o.l) / 2; return gap > -1 && gap < (o.kind === "rock" ? 9 : 3) && Math.abs((o.aim ?? o.x) - v.x) < (v.w + o.w) / 2 - 0.1; })) return (v.stuck = true);
   v.stuck = false;
-  if (dir > 0 && p.mode === "riding" && p.speed < v.speed && near(p)) return true;
+  if (dir > 0 && peopleIn(state).some((p) => p.mode === "riding" && p.speed < v.speed && near(p))) return true;
   return state.riders.some((r) => r.mode === "crashed" && (near(r) || (r.fallen !== null && near(r.fallen))));
 }
 
@@ -239,9 +241,9 @@ export function hitVehicles(state: RaceState) {
 
 /** The player falls to heavy vehicles hit hard enough, once each. Anything else costs speed and a scrape. One already passed only nudges them aside. */
 function meetTraffic(state: RaceState, p: Rider) {
-  const last = state.vehicles.find((v) => v.id === state.shoving);
-  if (!last || Math.abs(last.z - p.z) > last.l / 2 + 2) state.shoving = null;
-  if (state.tick < state.mercyUntil) return;
+  const t = trackOf(state, p), last = state.vehicles.find((v) => v.id === t.shoving);
+  if (!last || Math.abs(last.z - p.z) > last.l / 2 + 2) t.shoving = null;
+  if (state.tick < t.mercyUntil) return;
   const v = state.vehicles.find((o) => o.z >= p.z && touching(p, o));
   if (!v) {
     const behind = state.vehicles.find((o) => touching(p, o));
@@ -249,30 +251,33 @@ function meetTraffic(state: RaceState, p: Rider) {
     return;
   }
   const impact = Math.abs(p.speed - v.speed), rules = state.rules;
-  if (v.id !== state.shoving && impact >= rules.knockAt && (v.kind === "rock" || rules.knocks.includes(v.kind)) && !state.knocked.includes(v.id)) {
-    state.knocked.push(v.id);
+  if (v.id !== t.shoving && impact >= rules.knockAt && (v.kind === "rock" || rules.knocks.includes(v.kind)) && !t.knocked.includes(v.id)) {
+    t.knocked.push(v.id);
     crash(state, p, `vehicle-${v.id}`);
     return;
   }
   p.x += p.x >= v.x ? SHOVE : -SHOVE;
-  if (v.id === state.shoving) return;
-  state.shoving = v.id;
+  if (v.id === t.shoving) return;
+  t.shoving = v.id;
   p.speed *= 1 - Math.min(0.4, impact * 0.025);
   state.events.push({ type: "bump", rider: p.id, other: `vehicle-${v.id}` });
 }
 
 /** Tells of a vehicle passed at speed with barely a hand's width to spare, once it is safely behind. */
 export function nearMiss(state: RaceState) {
-  const p = state.riders[0];
-  if (p.mode !== "riding" || p.safeTicks > 0 || state.tick < state.mercyUntil) { state.brush = null; return; }
+  for (const p of peopleIn(state)) squeezePast(state, p);
+}
+function squeezePast(state: RaceState, p: Rider) {
+  const t = trackOf(state, p);
+  if (p.mode !== "riding" || p.safeTicks > 0 || state.tick < t.mercyUntil) { t.brush = null; return; }
   const beside = (v: Vehicle) => Math.abs(v.z - p.z) < v.l / 2 + 0.9;
-  const last = state.vehicles.find((v) => v.id === state.brush);
-  if (last && last.id === state.shoving) state.brush = null; // touched after all
+  const last = state.vehicles.find((v) => v.id === t.brush);
+  if (last && last.id === t.shoving) t.brush = null; // touched after all
   else if (last) {
     if (beside(last)) return;
-    state.brush = null;
+    t.brush = null;
     state.events.push({ type: "nearmiss", rider: p.id, other: `vehicle-${last.id}` });
   }
-  const v = state.vehicles.find((o) => o.kind !== "pedestrian" && o.kind !== "rock" && o.id !== state.shoving && p.y < 1 && beside(o) && Math.abs(o.x - p.x) < o.w / 2 + 1.1 && Math.abs(p.speed - o.speed) > 12);
-  state.brush = v?.id ?? null;
+  const v = state.vehicles.find((o) => o.kind !== "pedestrian" && o.kind !== "rock" && o.id !== t.shoving && p.y < 1 && beside(o) && Math.abs(o.x - p.x) < o.w / 2 + 1.1 && Math.abs(p.speed - o.speed) > 12);
+  t.brush = v?.id ?? null;
 }

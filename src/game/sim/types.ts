@@ -2,7 +2,7 @@ import type { Difficulty, Rules } from "../data/difficulty";
 import type { Words } from "../text";
 
 /** Units: metres, seconds, m/s. x = 0 is the road centre, positive is right. */
-export type RiderId = string; // "player", "rival-0".."rival-6", "police-0"...
+export type RiderId = string; // "player", "rival-0".."rival-6", "police-0"...; together, "person-yeti" and so on
 export type AttackKind = "punch" | "kick" | "weapon";
 export type Weapon = "lathi" | "chain" | "umbrella";
 export type Input = { throttle: boolean; brake: boolean; steer: number; attack: AttackKind | null };
@@ -122,16 +122,8 @@ export type MapDef = { id: string; /** Key for best times; change it when the ro
 export type ThemeId = "pokhara" | "kathmandu" | "prithvi" | "mustang" | "chitwan" | "sindhuli";
 export type Edge = "lake" | "river" | "cliff";
 
-export type RaceState = {
-  tick: number;
-  rng: number;
-  map: MapDef;
-  level: Difficulty;
-  /** How hard it is: those of the level, or a leg's own. */
-  rules: Rules;
-  riders: Rider[];
-  vehicles: Vehicle[];
-  prowlers: Prowler[];
+/** What the race remembers about one person. */
+export type Track = {
   heat: number;
   unseenTicks: number;
   /** Tick of the player's latest offence. */
@@ -140,8 +132,6 @@ export type RaceState = {
   pursuers: RiderId[];
   /** The officer who brought the player down, until they are up again. */
   arresting: RiderId | null;
-  /** Ticks each rider has been within an officer's grasp. */
-  busts: Record<RiderId, number>;
   /** Tick someone last shouted that the police are coming. */
   lastAlarm: number;
   /** The vehicle the player is squeezing past right now. */
@@ -154,6 +144,24 @@ export type RaceState = {
   mercyUntil: number;
   /** Whether the player was in front last tick. */
   leading: boolean;
+};
+
+export type RaceState = Track & {
+  tick: number;
+  rng: number;
+  map: MapDef;
+  level: Difficulty;
+  /** How hard it is: those of the level, or a leg's own. */
+  rules: Rules;
+  riders: Rider[];
+  vehicles: Vehicle[];
+  prowlers: Prowler[];
+  /** Ticks each rider has been within an officer's grasp. */
+  busts: Record<RiderId, number>;
+  /** A record for each person when several ride together. Alone it is null, and the race itself is the record. */
+  people: Record<RiderId, Track> | null;
+  /** Together: the tick at which the race is called off, set once someone has finished. */
+  endsAt: number | null;
   roadblock: { z: number; gapX: number } | null;
   /** How hard it rains and how wet the road is, 0 to 1, and when showers come, in ticks. */
   rain: number; wet: number; showers: [number, number][];

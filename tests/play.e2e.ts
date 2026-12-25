@@ -112,6 +112,7 @@ for (const [name, device] of PHONES) test(`${name} can play by touch, with the g
   await expect(game(page).locator(".sr-steer")).toHaveAttribute("data-way", "left");
   await touch("touchEnd", []);
   await expect(game(page).locator(".sr-steer")).toHaveAttribute("data-way", "");
+  await expect.poll(async () => Number(await game(page).getByTestId("speed").textContent()), { timeout: 15_000 }).toBeGreaterThan(30); // on a slow machine that long turn may have ended in the bushes
   const before = Number(await game(page).getByTestId("speed").textContent()), stop = (await button(page, "Brake").boundingBox())!;
   await touch("touchStart", [{ x: stop.x + stop.width / 2, y: stop.y + stop.height / 2 }]);
   await expect.poll(async () => Number(await game(page).getByTestId("speed").textContent()), { timeout: 4000 }).toBeLessThan(before * 0.6);

@@ -1,3 +1,4 @@
+import { trackOf } from "./people";
 import { snappingAt } from "./prowlers";
 import { crash } from "./riding";
 import { brink } from "./track";
@@ -25,7 +26,7 @@ const inReach = (a: Rider, b: Rider) =>
 
 /** Officers only strike whoever they are after, or whoever they are fighting off. */
 const isMark = (state: RaceState, a: Rider, b: Rider) =>
-  a.kind !== "police" || (b.kind !== "police" && (b.kind === "player" ? state.pursuers.includes(a.id) : b.id === a.target));
+  a.kind !== "police" || (b.kind !== "police" && (b.kind === "player" ? trackOf(state, b).pursuers.includes(a.id) : b.id === a.target));
 
 /** Who a blow is meant for: the closest rider in reach, on the preferred side if anyone is there. */
 function target(state: RaceState, a: Rider, side: number): Rider | undefined {

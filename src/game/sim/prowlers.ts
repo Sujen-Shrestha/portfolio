@@ -1,4 +1,5 @@
 import { moveOf, REACH_X, REACH_Z } from "./combat";
+import { nearestPerson, trackOf } from "./people";
 import { crash } from "./riding";
 import { roadAt } from "./track";
 import { DT, type ProwlerKind, type Prowler, type RaceState, type Rider } from "./types";
@@ -31,14 +32,13 @@ export function placeProwlers(state: RaceState) {
 }
 
 export function stepProwlers(state: RaceState) {
-  const p = state.riders[0];
   for (const b of state.prowlers) {
-    const n = NATURE[b.kind], gap = b.z - p.z;
+    const p = nearestPerson(state, b.z), n = NATURE[b.kind], gap = b.z - p.z;
     if (Math.abs(gap) > 260) continue;
     const road = roadAt(state.map, b.z, b.x), mine = roadAt(state.map, p.z, p.x), split = !!state.map.segments[Math.floor(b.z / 5)]?.ways;
     b.ticks++;
     if (b.rest > 0) b.rest--;
-    const prey = p.mode === "riding" && state.tick >= state.mercyUntil && p.safeTicks === 0 && (!split || Math.sign(mine.x) === Math.sign(road.x));
+    const prey = p.mode === "riding" && state.tick >= trackOf(state, p).mercyUntil && p.safeTicks === 0 && (!split || Math.sign(mine.x) === Math.sign(road.x));
     if (b.mode === "wait") {
       if (!prey || gap < 6 || gap > Math.max(n.least, p.speed * n.notice) || p.speed < 3) continue;
       Object.assign(b, { mode: "run", ticks: 0 });
