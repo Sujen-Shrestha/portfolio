@@ -6,8 +6,9 @@
   "description": "Sujen Shrestha's portfolio, built as a working VS Code clone.",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "test": "vitest run src",
+    "build": "tsc --noEmit && tsc -p server && vite build",
+    "server": "node server/build.mjs && ORIGINS=http://localhost:5173,http://localhost:5398,http://localhost:5197 node server/dist/main.mjs",
+    "test": "vitest run src server",
     "preview": "vite preview --port 4173",
     "deploy": "npm run build && rsync -az --delete dist/ knightmare@192.168.1.152:/var/www/portfolio/",
     "sprites": "node tools/sprites/build.mjs",
@@ -24,7 +25,8 @@
     "posthog-js": "^1.460.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "simple-icons": "^13.21.0"
+    "simple-icons": "^13.21.0",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@fontsource/yatra-one": "^5.3.1",
@@ -33,7 +35,9 @@
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@types/three": "^0.180.0",
+    "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^4.3.4",
+    "esbuild": "^0.21.5",
     "three": "^0.180.0",
     "typescript": "^5.6.3",
     "vite": "^5.4.11",

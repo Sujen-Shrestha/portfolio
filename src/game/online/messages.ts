@@ -28,7 +28,9 @@ export type RoomInfo = { t: "room"; code: string; you: number; token: string; ho
 export type Refusal = "gone" | "full" | "version" | "taken" | "busy";
 export type Placing = { look: string; name: string | null; /** Ticks from the start; null if still on the road. */ time: number | null };
 export type Begin = { t: "begin"; setup: Setup; names: Record<string, string>; you: string };
-export type ToBrowser = RoomInfo | Begin | { t: "state"; s: Packed } | { t: "end"; table: Placing[] } | { t: "no"; why: Refusal };
+/** How the race stands, and the number of the last of your controls it includes. */
+export type Told = { t: "state"; s: Packed; n: number | null };
+export type ToBrowser = RoomInfo | Begin | Told | { t: "end"; table: Placing[] } | { t: "no"; why: Refusal };
 
 const LIMIT = 512, BATCH = 60, ATTACKS = [null, "punch", "kick", "weapon"] as const, TOP = 200 * 16 + 15;
 const LEVELS: Difficulty[] = ["easy", "normal", "hard"];
