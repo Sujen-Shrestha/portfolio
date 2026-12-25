@@ -1,8 +1,10 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { rulesVersion } from "./tools/rules-version.mjs";
 
 export default defineConfig({
   plugins: [react()],
+  define: { __RULES__: JSON.stringify(rulesVersion()) },
   build: {
     chunkSizeWarningLimit: 4000,
     rollupOptions: {
