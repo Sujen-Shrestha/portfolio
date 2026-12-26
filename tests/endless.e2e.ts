@@ -173,3 +173,15 @@ for (const [name, width, height] of [["upright", 390, 664], ["sideways", 844, 39
   const a = await read(page);
   await expect.poll(() => read(page).then((t) => t.z)).toBeGreaterThan(a.z + 20);
 });
+
+for (const [size, device] of [["wide", { viewport: { width: 1280, height: 800 } }], ["window", { viewport: { width: 860, height: 560 } }], ["upright", devices["iPhone SE"]], ["sideways", devices["iPhone SE landscape"]], ["tablet", devices["iPad Mini"]]] as [string, object][]) test(`the Endless card shows all six roads side by side: ${size}`, async ({ browser }) => {
+  const { defaultBrowserType: _, ...d } = device as { defaultBrowserType?: string }, context = await browser.newContext({ baseURL: "http://localhost:5197", ...d }), page = await context.newPage();
+  await page.goto("/sadak-raja/"); await page.locator(".sadak").getByRole("button", { name: /^\s*Play/ }).first().click();
+  const strip = page.locator(".sr-strip"); await expect(strip).toBeVisible(); await expect.poll(() => strip.locator("img").evaluateAll((all) => all.every((i) => (i as HTMLImageElement).naturalWidth > 0))).toBe(true);
+  const seen = await strip.evaluate((el) => {
+    const s = el.getBoundingClientRect(), r = [...el.querySelectorAll("img")].map((i) => i.getBoundingClientRect()), beside = el.closest(".sr-picks")!.querySelector(".sr-pick:nth-child(2) > img")!.getBoundingClientRect();
+    return { columns: new Set(r.map((q) => Math.round(q.left))).size, rows: new Set(r.map((q) => Math.round(q.top))).size, even: r.every((q) => Math.abs(q.width - s.width / 3) < 2 && Math.abs(q.height - s.height / 2) < 2), sameHeight: Math.abs(s.height - beside.height) < 2 };
+  });
+  await page.screenshot({ path: `test-results/choose-${size}.png` }); await context.close();
+  expect(seen).toEqual({ columns: 3, rows: 2, even: true, sameHeight: true });
+});
